@@ -1,0 +1,521 @@
+/**
+ * Bornomala Ideal School - Next.js Unified API Client
+ * Connects to Node.js / Express backend at http://localhost:5000/api/v1
+ * Features automatic fallback to local seed data for seamless offline/development mode.
+ */
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+
+/* ═══════════════════════════════════════════════════════════════
+   SEED FALLBACK DATA (matches MongoDB seed records)
+   ═══════════════════════════════════════════════════════════════ */
+
+export const INITIAL_STUDENTS = [
+  {
+    id: "BIS-2026-001", name: "Rahim Ahmed", class: "10", section: "A", roll: "01",
+    gender: "Male", dob: "2009-04-12", bloodGroup: "B+", classTeacher: "Mr. Farhan Hossain",
+    email: "rahim.ahmed@student.bornomala.edu.bd", phone: "+880 1711-234567",
+    address: "House 42, Road 7/A, Dhanmondi, Dhaka", avatarColor: "#4f46e5", avatarInitial: "RA",
+    attendance: 96.5, feeStatus: "paid",
+    guardian: { name: "Md. Kamal Ahmed", relation: "Father", phone: "+880 1711-987654", email: "kamal.ahmed@gmail.com", occupation: "Deputy Director, Bangladesh Bank" },
+    attendanceMonthly: [
+      { month: "January", present: 22, absent: 1, late: 1, total: 24, rate: 91.7 },
+      { month: "February", present: 21, absent: 0, late: 1, total: 22, rate: 95.5 },
+      { month: "March", present: 23, absent: 1, late: 0, total: 24, rate: 95.8 },
+      { month: "April", present: 20, absent: 0, late: 1, total: 21, rate: 95.2 },
+      { month: "May", present: 24, absent: 0, late: 0, total: 24, rate: 100.0 },
+      { month: "June", present: 21, absent: 1, late: 0, total: 22, rate: 95.5 },
+      { month: "July", present: 23, absent: 0, late: 1, total: 24, rate: 95.8 },
+      { month: "August", present: 22, absent: 1, late: 0, total: 23, rate: 95.7 },
+      { month: "September", present: 23, absent: 0, late: 0, total: 23, rate: 100.0 },
+      { month: "October", present: 12, absent: 0, late: 0, total: 12, rate: 100.0 }
+    ],
+    marks: [
+      { subject: "Bangla", examType: "Half-Yearly", marks: 88, total: 100, percentage: 88, grade: "A+" },
+      { subject: "English", examType: "Half-Yearly", marks: 92, total: 100, percentage: 92, grade: "A+" },
+      { subject: "Mathematics", examType: "Half-Yearly", marks: 96, total: 100, percentage: 96, grade: "A+" },
+      { subject: "Higher Mathematics", examType: "Half-Yearly", marks: 94, total: 100, percentage: 94, grade: "A+" },
+      { subject: "Physics", examType: "Half-Yearly", marks: 90, total: 100, percentage: 90, grade: "A+" },
+      { subject: "Chemistry", examType: "Half-Yearly", marks: 86, total: 100, percentage: 86, grade: "A+" },
+      { subject: "Biology", examType: "Half-Yearly", marks: 89, total: 100, percentage: 89, grade: "A+" },
+      { subject: "ICT", examType: "Half-Yearly", marks: 98, total: 100, percentage: 98, grade: "A+" },
+      { subject: "Religion & Moral Ed.", examType: "Half-Yearly", marks: 94, total: 100, percentage: 94, grade: "A+" }
+    ]
+  },
+  {
+    id: "BIS-2026-002", name: "Fatima Zahra", class: "10", section: "A", roll: "02",
+    gender: "Female", dob: "2009-08-19", bloodGroup: "O+", classTeacher: "Mr. Farhan Hossain",
+    email: "fatima.zahra@student.bornomala.edu.bd", phone: "+880 1819-345678",
+    address: "Flat 4B, Green Park Apt, Kalabagan, Dhaka", avatarColor: "#ec4899", avatarInitial: "FZ",
+    attendance: 98.2, feeStatus: "paid",
+    guardian: { name: "Dr. Tariqul Islam", relation: "Father", phone: "+880 1819-112233", email: "tariq.islam@med.du.ac.bd", occupation: "Professor of Medicine, DMC" },
+    marks: [
+      { subject: "Bangla", examType: "Half-Yearly", marks: 94, total: 100, percentage: 94, grade: "A+" },
+      { subject: "English", examType: "Half-Yearly", marks: 95, total: 100, percentage: 95, grade: "A+" },
+      { subject: "Mathematics", examType: "Half-Yearly", marks: 98, total: 100, percentage: 98, grade: "A+" },
+      { subject: "Physics", examType: "Half-Yearly", marks: 94, total: 100, percentage: 94, grade: "A+" },
+      { subject: "Chemistry", examType: "Half-Yearly", marks: 92, total: 100, percentage: 92, grade: "A+" },
+      { subject: "ICT", examType: "Half-Yearly", marks: 99, total: 100, percentage: 99, grade: "A+" }
+    ]
+  },
+  {
+    id: "BIS-2026-003", name: "Tanvir Hasan", class: "10", section: "B", roll: "03",
+    gender: "Male", dob: "2009-11-05", bloodGroup: "A+", classTeacher: "Ms. Nazneen Akter",
+    email: "tanvir.hasan@student.bornomala.edu.bd", phone: "+880 1722-456789",
+    address: "House 18, Road 3, Mohammadpur, Dhaka", avatarColor: "#0ea5e9", avatarInitial: "TH",
+    attendance: 88.5, feeStatus: "pending",
+    guardian: { name: "Alhaj Anisur Rahman", relation: "Father", phone: "+880 1722-654321", email: "anisur.traders@gmail.com", occupation: "Business Owner" },
+    marks: [
+      { subject: "Bangla", examType: "Half-Yearly", marks: 76, total: 100, percentage: 76, grade: "A" },
+      { subject: "English", examType: "Half-Yearly", marks: 82, total: 100, percentage: 82, grade: "A+" },
+      { subject: "Mathematics", examType: "Half-Yearly", marks: 74, total: 100, percentage: 74, grade: "A" },
+      { subject: "Physics", examType: "Half-Yearly", marks: 70, total: 100, percentage: 70, grade: "A" },
+      { subject: "Chemistry", examType: "Half-Yearly", marks: 68, total: 100, percentage: 68, grade: "A-" },
+      { subject: "ICT", examType: "Half-Yearly", marks: 85, total: 100, percentage: 85, grade: "A+" }
+    ]
+  },
+  {
+    id: "BIS-2026-004", name: "Sadia Sultana", class: "9", section: "A", roll: "01",
+    gender: "Female", dob: "2010-02-14", bloodGroup: "AB+", classTeacher: "Mr. Shafiqul Alam",
+    email: "sadia.sultana@student.bornomala.edu.bd", phone: "+880 1913-567890",
+    address: "House 28, Lane 4, Mirpur DOHS, Dhaka", avatarColor: "#8b5cf6", avatarInitial: "SS",
+    attendance: 95.0, feeStatus: "paid",
+    guardian: { name: "Begum Shirin Akhter", relation: "Mother", phone: "+880 1913-987123", email: "shirin.akhter@gov.bd", occupation: "Assistant Commissioner" }
+  },
+  {
+    id: "BIS-2026-005", name: "Abrar Fayyaz", class: "9", section: "B", roll: "02",
+    gender: "Male", dob: "2010-06-25", bloodGroup: "B+", classTeacher: "Mr. Shafiqul Alam",
+    email: "abrar.fayyaz@student.bornomala.edu.bd", phone: "+880 1515-678901",
+    address: "Road 12, Sector 4, Uttara, Dhaka", avatarColor: "#10b981", avatarInitial: "AF",
+    attendance: 93.6, feeStatus: "paid",
+    guardian: { name: "Engr. Fayyaz Morshed", relation: "Father", phone: "+880 1515-112244", email: "fayyaz.morshed@desco.org.bd" }
+  },
+  {
+    id: "BIS-2026-006", name: "Kazi Nabil", class: "9", section: "B", roll: "06",
+    gender: "Male", dob: "2010-09-17", bloodGroup: "O-", classTeacher: "Mr. Shafiqul Alam",
+    email: "kazi.nabil@student.bornomala.edu.bd", phone: "+880 1616-789012",
+    address: "22 Central Road, Hatirpool, Dhaka", avatarColor: "#f97316", avatarInitial: "KN",
+    attendance: 79.5, feeStatus: "overdue",
+    guardian: { name: "Kazi Moniruzzaman", relation: "Father", phone: "+880 1616-554433", email: "monir.kazi@yahoo.com" }
+  },
+  {
+    id: "BIS-2026-007", name: "Tahsina Akter", class: "8", section: "A", roll: "01",
+    gender: "Female", dob: "2011-03-08", bloodGroup: "A-", classTeacher: "Ms. Rumana Parvin",
+    email: "tahsina.akter@student.bornomala.edu.bd", phone: "+880 1733-890123",
+    address: "Block D, Bashundhara R/A, Dhaka", avatarColor: "#06b6d4", avatarInitial: "TA",
+    attendance: 97.4, feeStatus: "paid",
+    guardian: { name: "Abu Taleb Mia", relation: "Father", phone: "+880 1733-445566", email: "abu.taleb@corporate.com" }
+  },
+  {
+    id: "BIS-2026-009", name: "Raihan Kabir", class: "7", section: "A", roll: "01",
+    gender: "Male", dob: "2012-01-15", bloodGroup: "O+", classTeacher: "Mr. Jahangir Alam",
+    email: "raihan.kabir@student.bornomala.edu.bd", phone: "+880 1955-012345",
+    address: "House 12, Road 4, Banani, Dhaka", avatarColor: "#3b82f6", avatarInitial: "RK",
+    attendance: 96.0, feeStatus: "paid",
+    guardian: { name: "Md. Kabir Hossain", relation: "Father", phone: "+880 1955-778899", email: "kabir.hossain@bankasia.com" }
+  },
+  {
+    id: "BIS-2026-024", name: "Tasnim Zerin", class: "4", section: "B", roll: "07",
+    gender: "Female", dob: "2015-08-03", bloodGroup: "O+", classTeacher: "Ms. Farzana Yeasmin",
+    email: "tasnim.zerin@student.bornomala.edu.bd", phone: "+880 1822-567890",
+    address: "House 42, Road 7/A, Dhanmondi, Dhaka", avatarColor: "#f59e0b", avatarInitial: "TZ",
+    attendance: 91.2, feeStatus: "pending",
+    guardian: { name: "Md. Kamal Ahmed", relation: "Father", phone: "+880 1711-987654", email: "kamal.ahmed@gmail.com", occupation: "Deputy Director, Bangladesh Bank" },
+    attendanceMonthly: [
+      { month: "July", present: 22, absent: 2, late: 0, total: 24, rate: 91.7 },
+      { month: "August", present: 21, absent: 2, late: 0, total: 23, rate: 91.3 },
+      { month: "September", present: 21, absent: 2, late: 0, total: 23, rate: 91.3 },
+      { month: "October", present: 11, absent: 1, late: 0, total: 12, rate: 91.7 }
+    ],
+    marks: [
+      { subject: "Bangla", examType: "Half-Yearly", marks: 84, total: 100, percentage: 84, grade: "A+" },
+      { subject: "English", examType: "Half-Yearly", marks: 82, total: 100, percentage: 82, grade: "A+" },
+      { subject: "Mathematics", examType: "Half-Yearly", marks: 86, total: 100, percentage: 86, grade: "A+" },
+      { subject: "Science", examType: "Half-Yearly", marks: 85, total: 100, percentage: 85, grade: "A+" }
+    ]
+  }
+];
+
+export const INITIAL_TEACHERS = [
+  { id: "T-01", name: "Farhan Hossain", designation: "Senior Teacher (Mathematics & Physics)", classTeacher: "Class 10 - Section A", email: "farhan.hossain@bornomala.edu.bd", phone: "+880 1711-001122", experience: "12 Years", qualification: "M.Sc in Applied Mathematics, DU", status: "Active", avatarBg: "#4f46e5", salary: 52000, joiningDate: "2014-01-15", subjects: ["Mathematics", "Higher Mathematics", "Physics"] },
+  { id: "T-02", name: "Nazneen Akter", designation: "Assistant Headmistress (English)", classTeacher: "Class 10 - Section B", email: "nazneen.akter@bornomala.edu.bd", phone: "+880 1811-002233", experience: "15 Years", qualification: "M.A in English Literature, JU", status: "Active", avatarBg: "#ec4899", salary: 58000, joiningDate: "2011-06-01", subjects: ["English"] },
+  { id: "T-03", name: "Shafiqul Alam", designation: "Senior Teacher (Chemistry & Science)", classTeacher: "Class 9 - Section A & B", email: "shafiqul.alam@bornomala.edu.bd", phone: "+880 1911-003344", experience: "10 Years", qualification: "M.Sc in Chemistry, RU", status: "Active", avatarBg: "#10b981", salary: 50000, joiningDate: "2016-02-20", subjects: ["Chemistry", "General Science"] },
+  { id: "T-04", name: "Rumana Parvin", designation: "Senior Teacher (Bangla & Literature)", classTeacher: "Class 8 - Section A", email: "rumana.parvin@bornomala.edu.bd", phone: "+880 1722-004455", experience: "8 Years", qualification: "M.A in Bengali Language & Lit, DU", status: "Active", avatarBg: "#f97316", salary: 46000, joiningDate: "2018-07-01", subjects: ["Bangla"] },
+  { id: "T-05", name: "Jahangir Alam", designation: "Teacher (ICT & Computer Science)", classTeacher: "Class 7 - Section A", email: "jahangir.alam@bornomala.edu.bd", phone: "+880 1833-005566", experience: "7 Years", qualification: "B.Sc in CSE, BUET", status: "Active", avatarBg: "#06b6d4", salary: 48000, joiningDate: "2019-01-10", subjects: ["ICT"] },
+  { id: "T-06", name: "Monirul Islam", designation: "Teacher (Social Studies & History)", classTeacher: "Class 6 - Section A", email: "monirul.islam@bornomala.edu.bd", phone: "+880 1944-006677", experience: "6 Years", qualification: "M.S.S in Sociology, DU", status: "Active", avatarBg: "#8b5cf6", salary: 42000, joiningDate: "2020-01-15", subjects: ["Social Studies", "Bangladesh & Global Studies"] },
+  { id: "T-07", name: "Dilruba Begum", designation: "Primary Wing Coordinator", classTeacher: "Class 5 - Section A", email: "dilruba.begum@bornomala.edu.bd", phone: "+880 1755-007788", experience: "11 Years", qualification: "B.Ed, M.A in Education", status: "Active", avatarBg: "#eab308", salary: 49000, joiningDate: "2015-03-01", subjects: ["All Primary Subjects"] },
+  { id: "T-08", name: "Farzana Yeasmin", designation: "Assistant Teacher (General Science)", classTeacher: "Class 4 - Section A", email: "farzana.yeasmin@bornomala.edu.bd", phone: "+880 1866-008899", experience: "5 Years", qualification: "B.Sc (Hons) in Botany, DU", status: "Active", avatarBg: "#14b8a6", salary: 38000, joiningDate: "2021-06-15", subjects: ["Science", "Environment Studies"] }
+];
+
+export const INITIAL_STAFF = [
+  { id: "S-01", name: "Mr. Akram Khan", type: "Staff", designation: "Chief Accountant", department: "Finance & Accounts", email: "accounts@bornomala.edu.bd", phone: "+880 1711-889900", experience: "9 Years", qualification: "M.Com in Accounting, DU", status: "Active", avatarBg: "#0d9488", salary: 45000, joiningDate: "2017-03-01" },
+  { id: "S-02", name: "Md. Rafiqul Islam", type: "Staff", designation: "Senior Office Administrator", department: "Administration", email: "office@bornomala.edu.bd", phone: "+880 1811-776655", experience: "11 Years", qualification: "MBA in Management, JU", status: "Active", avatarBg: "#6366f1", salary: 40000, joiningDate: "2015-08-10" },
+  { id: "S-03", name: "Ms. Taslima Khatun", type: "Staff", designation: "Head Librarian", department: "Central Library", email: "library@bornomala.edu.bd", phone: "+880 1911-554433", experience: "7 Years", qualification: "M.A in Information Science, DU", status: "Active", avatarBg: "#d97706", salary: 34000, joiningDate: "2019-02-01" },
+  { id: "S-04", name: "Md. Tariqul Haque", type: "Staff", designation: "Science & ICT Lab Assistant", department: "Laboratories", email: "lab@bornomala.edu.bd", phone: "+880 1722-332211", experience: "5 Years", qualification: "B.Sc in Physics, NU", status: "Active", avatarBg: "#0284c7", salary: 28000, joiningDate: "2021-04-15" }
+];
+
+export const INITIAL_CLASSES = [
+  { classId: "1", name: "Class 1", sections: ["A", "B"], totalStudents: 140, classTeacher: "Ms. Shahana Sultana", sectionTeachers: { A: "Ms. Shahana Sultana", B: "Ms. Dilruba Begum" }, room: "Room 101" },
+  { classId: "2", name: "Class 2", sections: ["A", "B"], totalStudents: 145, classTeacher: "Ms. Yasmin Ara", sectionTeachers: { A: "Ms. Yasmin Ara", B: "Ms. Farzana Yeasmin" }, room: "Room 102" },
+  { classId: "3", name: "Class 3", sections: ["A", "B"], totalStudents: 150, classTeacher: "Ms. Shamsun Nahar", sectionTeachers: { A: "Ms. Shamsun Nahar", B: "Ms. Shahana Sultana" }, room: "Room 103" },
+  { classId: "4", name: "Class 4", sections: ["A", "B"], totalStudents: 152, classTeacher: "Farzana Yeasmin", sectionTeachers: { A: "Farzana Yeasmin", B: "Dilruba Begum" }, room: "Room 104" },
+  { classId: "5", name: "Class 5", sections: ["A", "B"], totalStudents: 158, classTeacher: "Dilruba Begum", sectionTeachers: { A: "Dilruba Begum", B: "Monirul Islam" }, room: "Room 201" },
+  { classId: "6", name: "Class 6", sections: ["A", "B"], totalStudents: 148, classTeacher: "Monirul Islam", sectionTeachers: { A: "Monirul Islam", B: "Jahangir Alam" }, room: "Room 202" },
+  { classId: "7", name: "Class 7", sections: ["A", "B"], totalStudents: 145, classTeacher: "Jahangir Alam", sectionTeachers: { A: "Jahangir Alam", B: "Rumana Parvin" }, room: "Room 203" },
+  { classId: "8", name: "Class 8", sections: ["A", "B"], totalStudents: 152, classTeacher: "Rumana Parvin", sectionTeachers: { A: "Rumana Parvin", B: "Shafiqul Alam" }, room: "Room 204" },
+  { classId: "9", name: "Class 9", sections: ["A", "B"], totalStudents: 145, classTeacher: "Shafiqul Alam", sectionTeachers: { A: "Shafiqul Alam", B: "Nazneen Akter" }, room: "Room 301" },
+  { classId: "10", name: "Class 10", sections: ["A", "B"], totalStudents: 150, classTeacher: "Farhan Hossain", sectionTeachers: { A: "Farhan Hossain", B: "Nazneen Akter" }, room: "Room 302" }
+];
+
+export const INITIAL_INVOICES = [
+  {
+    invoiceId: "INV-2026-1001", studentId: "BIS-2026-001", studentName: "Rahim Ahmed",
+    class: "Class 10", section: "A", roll: "01", month: "October 2026",
+    items: [
+      { name: "Monthly Tuition Fee", amount: 2500 },
+      { name: "Half-Yearly Exam Fee", amount: 800 },
+      { name: "Science Lab Fee", amount: 500 },
+      { name: "Transport Facility Fee", amount: 1000 }
+    ],
+    totalAmount: 4800, paidAmount: 4800, dueAmount: 0, status: "paid", dueDate: "2026-10-20", lastPaymentDate: "2026-10-15"
+  },
+  {
+    invoiceId: "INV-2026-1002", studentId: "BIS-2026-003", studentName: "Tanvir Hasan",
+    class: "Class 10", section: "B", roll: "03", month: "October 2026",
+    items: [
+      { name: "Monthly Tuition Fee", amount: 2500 },
+      { name: "Half-Yearly Exam Fee", amount: 800 },
+      { name: "Science Lab Fee", amount: 500 },
+      { name: "Transport Facility Fee", amount: 700 }
+    ],
+    totalAmount: 4500, paidAmount: 0, dueAmount: 4500, status: "pending", dueDate: "2026-10-20"
+  },
+  {
+    invoiceId: "INV-2026-1003", studentId: "BIS-2026-006", studentName: "Kazi Nabil",
+    class: "Class 9", section: "B", roll: "06", month: "October 2026",
+    items: [
+      { name: "Monthly Tuition Fee", amount: 2500 },
+      { name: "Examination Fee", amount: 800 },
+      { name: "Library & Tech Fee", amount: 900 }
+    ],
+    totalAmount: 4200, paidAmount: 1500, dueAmount: 2700, status: "partial", dueDate: "2026-10-10", lastPaymentDate: "2026-10-08"
+  },
+  {
+    invoiceId: "INV-2026-1004", studentId: "BIS-2026-024", studentName: "Tasnim Zerin",
+    class: "Class 4", section: "B", roll: "07", month: "October 2026",
+    items: [
+      { name: "Monthly Tuition Fee", amount: 1500 },
+      { name: "Second Term Exam Fee", amount: 500 },
+      { name: "Transport & Activities", amount: 600 }
+    ],
+    totalAmount: 2600, paidAmount: 2600, dueAmount: 0, status: "paid", dueDate: "2026-10-25", lastPaymentDate: "2026-10-12"
+  }
+];
+
+export const INITIAL_PAYMENTS = [
+  {
+    receiptNo: "REC-2026-9810", invoiceId: "INV-2026-1001", studentId: "BIS-2026-001",
+    studentName: "Rahim Ahmed", class: "Class 10", roll: "01", amount: 4800,
+    method: "bKash", trxId: "BK9X841A7M", date: "2026-10-15 11:24 AM",
+    receivedBy: "Mr. Akram Khan (Chief Accountant)", status: "Confirmed"
+  },
+  {
+    receiptNo: "REC-2026-9809", invoiceId: "INV-2026-1004", studentId: "BIS-2026-024",
+    studentName: "Tasnim Zerin", class: "Class 4", roll: "07", amount: 2600,
+    method: "Nagad", trxId: "NG88721BC4", date: "2026-10-12 02:40 PM",
+    receivedBy: "Mr. Akram Khan (Chief Accountant)", status: "Confirmed"
+  },
+  {
+    receiptNo: "REC-2026-9808", invoiceId: "INV-2026-1003", studentId: "BIS-2026-006",
+    studentName: "Kazi Nabil", class: "Class 9", roll: "06", amount: 1500,
+    method: "Cash", trxId: "CASH-281009", date: "2026-10-08 10:15 AM",
+    receivedBy: "Mr. Akram Khan (Chief Accountant)", status: "Confirmed"
+  }
+];
+
+export const INITIAL_NOTICES = [
+  { id: 1, title: "Annual Science, ICT & Robotics Fair 2026", date: "Oct 14, 2026", category: "Academic", priority: "High", author: "Principal Rahman", content: "All students from Class 6 to Class 10 are invited to submit science and robotics project proposals by October 28, 2026." },
+  { id: 2, title: "Half-Yearly Examination Routine & Guidelines Published", date: "Oct 12, 2026", category: "Examination", priority: "High", author: "Exam Controller", content: "The schedule for Half-Yearly Examinations 2026 has been published. Admit cards are available in the school portal for students with cleared tuition dues." },
+  { id: 3, title: "Parent-Teacher Conference for Classes 8, 9 & 10", date: "Oct 10, 2026", category: "General", priority: "Medium", author: "Academic Coordinator", content: "A special progress review meeting will be held on Saturday, Oct 27 at 3:30 PM in the School Auditorium." },
+  { id: 4, title: "Inter-School Football & Cricket Tournament Trials", date: "Oct 05, 2026", category: "Sports", priority: "Medium", author: "Physical Education Dept", content: "Selection trials for the school cricket and football teams will commence from Monday at 4:00 PM." },
+  { id: 5, title: "Winter Uniform Enforcement Notice", date: "Sep 28, 2026", category: "Notice", priority: "Low", author: "Administration", content: "From November 01, 2026, students must wear the designated navy blue blazer with school crest." }
+];
+
+export const INITIAL_ADMISSIONS = [
+  { appId: "ADM-2026-081", studentName: "Samiul Haque", applyingClass: "Class 6", gender: "Male", guardianName: "Enamul Haque", phone: "+880 1819-334455", date: "2026-10-14", status: "Pending Verification" },
+  { appId: "ADM-2026-082", studentName: "Mariam Akter", applyingClass: "Class 1", gender: "Female", guardianName: "Jashim Uddin", phone: "+880 1912-778899", date: "2026-10-15", status: "Approved" },
+  { appId: "ADM-2026-083", studentName: "Ayman Sadiq", applyingClass: "Class 9", gender: "Male", guardianName: "Dr. Rafiqul Islam", phone: "+880 1715-112233", date: "2026-10-15", status: "Under Review" }
+];
+
+export const INITIAL_HOMEWORK = [
+  { id: "HW-001", title: "Chapter 7: Trigonometry Practice Problems", description: "Solve exercises 7.1 to 7.5 from NCTB Mathematics textbook", subject: "Mathematics", class: "10", section: "A", teacherId: "T-01", teacherName: "Mr. Farhan Hossain", dueDate: "2026-10-25", status: "Active", submissions: [] },
+  { id: "HW-002", title: "Essay: Climate Change Impact on Bangladesh", description: "Write a 500-word essay on the effects of climate change on Bangladesh's agriculture", subject: "English", class: "10", section: "A", teacherId: "T-02", teacherName: "Ms. Nazneen Akter", dueDate: "2026-10-28", status: "Active", submissions: [] },
+  { id: "HW-003", title: "Lab Report: Acid-Base Titration", description: "Complete the lab report for today's titration experiment", subject: "Chemistry", class: "10", section: "A", teacherId: "T-03", teacherName: "Mr. Shafiqul Alam", dueDate: "2026-10-22", status: "Active", submissions: [] }
+];
+
+export const INITIAL_FEE_STRUCTURES = [
+  { classGroup: "Primary (Class 1-5)", tuition: 1500, exam: 500, transport: 800, computer: 300, other: 0, total: 3100 },
+  { classGroup: "Junior Secondary (Class 6-8)", tuition: 2000, exam: 600, transport: 900, computer: 400, other: 0, total: 3900 },
+  { classGroup: "Secondary (Class 9-10)", tuition: 2500, exam: 800, transport: 1000, lab: 500, other: 0, total: 4800 }
+];
+
+export interface RoutineSlot {
+  subject: string;
+  teacher: string;
+}
+
+export interface RoutinePeriod {
+  period: number;
+  time: string;
+  sat: RoutineSlot;
+  sun: RoutineSlot;
+  mon: RoutineSlot;
+  tue: RoutineSlot;
+  wed: RoutineSlot;
+  thu: RoutineSlot;
+}
+
+export const INITIAL_EXAMS = [
+  { id: "EXM-2026-01", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Mathematics", date: "2026-10-22", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 33, invigilator: "Farhan Hossain", syllabus: "Chapters 1-8 (Algebra, Geometry, Trigonometry)", status: "Upcoming" },
+  { id: "EXM-2026-02", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Physics", date: "2026-10-24", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 33, invigilator: "Shafiqul Alam", syllabus: "Chapters 1-6 (Motion, Force, Work & Energy, Optics)", status: "Upcoming" },
+  { id: "EXM-2026-03", examName: "Half-Yearly Examination", className: "Class 9", section: "A", subject: "English", date: "2026-10-26", time: "10:00 AM - 01:00 PM", room: "Exam Hall 2 (Room 301)", totalMarks: 100, passMarks: 33, invigilator: "Nazneen Akter", syllabus: "Grammar, Essay Writing, Seen & Unseen Comprehension", status: "Upcoming" },
+  { id: "EXM-2026-04", examName: "First Term Examination", className: "Class 10", section: "All", subject: "All Subjects", date: "2026-07-15", time: "09:30 AM - 12:30 PM", room: "Main Examination Block", totalMarks: 100, passMarks: 33, invigilator: "Rumana Parvin", syllabus: "First Term Complete Syllabus", status: "Published" },
+  { id: "EXM-2026-05", examName: "Monthly Class Test", className: "Class 8", section: "B", subject: "Mathematics", date: "2026-10-10", time: "09:00 AM - 10:00 AM", room: "Room 204", totalMarks: 50, passMarks: 17, invigilator: "Jahangir Alam", syllabus: "Algebraic Expressions & Factorization", status: "Published" }
+];
+
+export const INITIAL_ROUTINE: Record<string, RoutinePeriod[]> = {
+  "10-A": [
+    { period: 1, time: "8:00 - 8:45", sat: { subject: "Bangla", teacher: "Rumana Parvin" }, sun: { subject: "Mathematics", teacher: "Farhan Hossain" }, mon: { subject: "English", teacher: "Nazneen Akter" }, tue: { subject: "Physics", teacher: "Farhan Hossain" }, wed: { subject: "Chemistry", teacher: "Shafiqul Alam" }, thu: { subject: "Higher Math", teacher: "Farhan Hossain" } },
+    { period: 2, time: "8:45 - 9:30", sat: { subject: "English", teacher: "Nazneen Akter" }, sun: { subject: "Physics", teacher: "Farhan Hossain" }, mon: { subject: "Mathematics", teacher: "Farhan Hossain" }, tue: { subject: "Bangla", teacher: "Rumana Parvin" }, wed: { subject: "Biology", teacher: "Farzana Yeasmin" }, thu: { subject: "ICT", teacher: "Jahangir Alam" } },
+    { period: 3, time: "9:30 - 10:15", sat: { subject: "Mathematics", teacher: "Farhan Hossain" }, sun: { subject: "Chemistry", teacher: "Shafiqul Alam" }, mon: { subject: "Physics", teacher: "Farhan Hossain" }, tue: { subject: "Higher Math", teacher: "Farhan Hossain" }, wed: { subject: "English", teacher: "Nazneen Akter" }, thu: { subject: "Bangla", teacher: "Rumana Parvin" } },
+    { period: 4, time: "10:30 - 11:15", sat: { subject: "Physics", teacher: "Farhan Hossain" }, sun: { subject: "English", teacher: "Nazneen Akter" }, mon: { subject: "Chemistry", teacher: "Shafiqul Alam" }, tue: { subject: "ICT", teacher: "Jahangir Alam" }, wed: { subject: "Mathematics", teacher: "Farhan Hossain" }, thu: { subject: "Religion", teacher: "Monirul Islam" } },
+    { period: 5, time: "11:15 - 12:00", sat: { subject: "Chemistry", teacher: "Shafiqul Alam" }, sun: { subject: "Biology", teacher: "Farzana Yeasmin" }, mon: { subject: "Higher Math", teacher: "Farhan Hossain" }, tue: { subject: "English", teacher: "Nazneen Akter" }, wed: { subject: "Religion", teacher: "Monirul Islam" }, thu: { subject: "Physical Ed.", teacher: "Monirul Islam" } },
+    { period: 6, time: "12:00 - 12:45", sat: { subject: "ICT", teacher: "Jahangir Alam" }, sun: { subject: "Higher Math", teacher: "Farhan Hossain" }, mon: { subject: "Biology", teacher: "Farzana Yeasmin" }, tue: { subject: "Religion", teacher: "Monirul Islam" }, wed: { subject: "Bangla", teacher: "Rumana Parvin" }, thu: { subject: "English", teacher: "Nazneen Akter" } },
+    { period: 7, time: "12:45 - 1:30", sat: { subject: "Religion", teacher: "Monirul Islam" }, sun: { subject: "Bangla", teacher: "Rumana Parvin" }, mon: { subject: "ICT", teacher: "Jahangir Alam" }, tue: { subject: "Chemistry", teacher: "Shafiqul Alam" }, wed: { subject: "Physical Ed.", teacher: "Monirul Islam" }, thu: { subject: "Mathematics", teacher: "Farhan Hossain" } }
+  ]
+};
+
+export const INITIAL_EXPENSES = [
+  {
+    voucherNo: "EXP-2026-101", title: "Faculty Monthly Payroll (October)", category: "Teacher Salaries",
+    amount: 520000, paymentMethod: "Bank", expenseDate: "2026-10-05", vendor: "Teaching Staff Payroll",
+    notes: "Automated bank disbursement for 84 teachers", recordedBy: "Mr. Akram Khan", recordedByRole: "Accountant", status: "Verified"
+  },
+  {
+    voucherNo: "EXP-2026-102", title: "Support & Admin Staff Payroll", category: "Staff Salaries",
+    amount: 120000, paymentMethod: "Bank", expenseDate: "2026-10-05", vendor: "Support Staff Payroll",
+    notes: "Office, library, and lab staff salaries", recordedBy: "Mr. Akram Khan", recordedByRole: "Accountant", status: "Verified"
+  },
+  {
+    voucherNo: "EXP-2026-103", title: "DESCO Electricity, WASA & Internet", category: "Utilities",
+    amount: 65000, paymentMethod: "bKash", expenseDate: "2026-10-10", vendor: "Utility Providers",
+    notes: "Monthly campus utilities settlement", recordedBy: "Mr. Akram Khan", recordedByRole: "Accountant", status: "Verified"
+  },
+  {
+    voucherNo: "EXP-2026-104", title: "Smart Classroom & Lab Equipment Servicing", category: "Maintenance",
+    amount: 55000, paymentMethod: "Cash", expenseDate: "2026-10-12", vendor: "Dhaka Tech Care",
+    notes: "Annual servicing & AC maintenance", recordedBy: "Mr. Akram Khan", recordedByRole: "Accountant", status: "Verified"
+  },
+  {
+    voucherNo: "EXP-2026-105", title: "Stationery, Exam Scripts & Lab Consumables", category: "Supplies & Other",
+    amount: 60000, paymentMethod: "Cash", expenseDate: "2026-10-14", vendor: "Banglabazar Paper House",
+    notes: "Half-yearly exam stationary purchase", recordedBy: "Mr. Akram Khan", recordedByRole: "Accountant", status: "Verified"
+  }
+];
+
+/* ═══════════════════════════════════════════════════════════════
+   GENERIC API FETCHER WITH FALLBACK + STRICT SECURE MUTATION HELPER
+   ═══════════════════════════════════════════════════════════════ */
+
+async function apiFetch<T>(endpoint: string, fallbackData: T, options?: RequestInit): Promise<T> {
+  try {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('bornomala_token') : null;
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers: { ...headers, ...options?.headers as Record<string, string> }
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    return json.data !== undefined ? json.data : json;
+  } catch {
+    return fallbackData;
+  }
+}
+
+export async function apiSecureRequest<T = any>(
+  endpoint: string,
+  options?: RequestInit
+): Promise<{ ok: boolean; status?: number; data?: T; message?: string; networkError?: boolean }> {
+  try {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('bornomala_token') : null;
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers: { ...headers, ...options?.headers as Record<string, string> }
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: res.status,
+        message: json.message || `Request rejected with HTTP ${res.status}`
+      };
+    }
+    return {
+      ok: true,
+      status: res.status,
+      data: json.data !== undefined ? json.data : json,
+      message: json.message
+    };
+  } catch {
+    return {
+      ok: false,
+      networkError: true,
+      message: 'Backend server unreachable'
+    };
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   API CLIENT
+   ═══════════════════════════════════════════════════════════════ */
+
+export const api = {
+  // Auth
+  login: (identifier: string, password: string) =>
+    apiSecureRequest('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, email: identifier, password })
+    }),
+
+  // Students
+  getStudents: (params?: string) => apiFetch(`/students${params ? '?' + params : ''}`, INITIAL_STUDENTS),
+  getStudentById: (id: string) => apiFetch(`/students/${id}`, INITIAL_STUDENTS.find(s => s.id === id) || INITIAL_STUDENTS[0]),
+  createStudent: (student: any) => apiFetch('/students', student, { method: 'POST', body: JSON.stringify(student) }),
+  updateStudent: (id: string, data: any) => apiFetch(`/students/${id}`, data, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteStudent: (id: string) => apiFetch(`/students/${id}`, { success: true }, { method: 'DELETE' }),
+  promoteStudents: (payload: {
+    studentIds: string[];
+    targetClass: string;
+    targetSection?: string;
+    academicYear?: string;
+    resetFeeStatus?: boolean;
+    newClassTeacher?: string;
+    newRoll?: string;
+  }) =>
+    apiSecureRequest('/students/promote', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+
+  // Teachers
+  getTeachers: () => apiFetch('/teachers', INITIAL_TEACHERS),
+  createTeacher: (teacher: any) => apiFetch('/teachers', teacher, { method: 'POST', body: JSON.stringify(teacher) }),
+  updateTeacher: (id: string, data: any) => apiFetch(`/teachers/${id}`, data, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteTeacher: (id: string) => apiFetch(`/teachers/${id}`, { success: true }, { method: 'DELETE' }),
+
+  // Classes
+  getClasses: () => apiFetch('/classes', INITIAL_CLASSES),
+  updateClass: (classId: string, data: any) => apiFetch(`/classes/${classId}`, data, { method: 'PUT', body: JSON.stringify(data) }),
+
+  // Exams
+  getExams: () => apiFetch('/exams', INITIAL_EXAMS),
+  createExam: (exam: any) => apiFetch('/exams', exam, { method: 'POST', body: JSON.stringify(exam) }),
+  updateExam: (id: string, data: any) => apiFetch(`/exams/${id}`, data, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteExam: (id: string) => apiFetch(`/exams/${id}`, { success: true }, { method: 'DELETE' }),
+
+  // Routines
+  getRoutines: () => apiFetch('/routines', INITIAL_ROUTINE),
+  saveRoutine: (key: string, periods: any[]) => apiFetch(`/routines/${key}`, { success: true }, { method: 'PUT', body: JSON.stringify({ periods }) }),
+
+  // Finance & Expenses
+  getInvoices: (params?: string) => apiFetch(`/finance/invoices${params ? '?' + params : ''}`, INITIAL_INVOICES),
+  createPayment: (payment: any) => apiFetch('/finance/payments', payment, { method: 'POST', body: JSON.stringify(payment) }),
+  createPaymentSecure: (payment: any) =>
+    apiSecureRequest('/finance/payments', { method: 'POST', body: JSON.stringify(payment) }),
+  getPayments: () => apiFetch('/finance/payments', INITIAL_PAYMENTS),
+  getExpenses: () => apiFetch('/finance/expenses', INITIAL_EXPENSES),
+  createExpenseSecure: (expense: any) =>
+    apiSecureRequest('/finance/expenses', { method: 'POST', body: JSON.stringify(expense) }),
+  deleteExpenseSecure: (voucherNo: string) =>
+    apiSecureRequest(`/finance/expenses/${voucherNo}`, { method: 'DELETE' }),
+  getFinanceAuditLogs: () => apiFetch('/finance/audit-logs', []),
+  getFinanceStats: () => apiFetch('/finance/stats', {
+    todayCollection: 35500, monthlyCollection: 1280500,
+    totalExpenses: 820000, netBalance: 460500,
+    totalOutstandingDues: 125000, paidStudentsCount: 920
+  }),
+
+  // Notices
+  getNotices: () => apiFetch('/notices', INITIAL_NOTICES),
+  createNotice: (notice: any) => apiFetch('/notices', notice, { method: 'POST', body: JSON.stringify(notice) }),
+  deleteNotice: (id: number) => apiFetch(`/notices/${id}`, { success: true }, { method: 'DELETE' }),
+
+  // Admissions
+  getAdmissions: () => apiFetch('/admissions', INITIAL_ADMISSIONS),
+  applyAdmission: (app: any) => apiFetch('/admissions/apply', { success: true, trackingId: `ADM-2026-${Math.floor(1000 + Math.random() * 9000)}` }, { method: 'POST', body: JSON.stringify(app) }),
+  updateAdmissionStatus: (id: string, status: string) => apiFetch(`/admissions/${id}/status`, { success: true }, { method: 'PUT', body: JSON.stringify({ status }) }),
+
+  // Attendance
+  getAttendance: (params?: string) => apiFetch(`/attendance${params ? '?' + params : ''}`, []),
+  createAttendance: (records: any[]) => apiFetch('/attendance', { success: true }, { method: 'POST', body: JSON.stringify({ records }) }),
+  getStudentAttendance: (studentId: string) => apiFetch(`/attendance/student/${studentId}`, []),
+
+  // Homework
+  getHomework: (params?: string) => apiFetch(`/homework${params ? '?' + params : ''}`, INITIAL_HOMEWORK),
+  createHomework: (hw: any) => apiFetch('/homework', hw, { method: 'POST', body: JSON.stringify(hw) }),
+
+  // Results
+  getResults: (params?: string) => apiFetch(`/results${params ? '?' + params : ''}`, []),
+  createResult: (result: any) => apiFetch('/results', result, { method: 'POST', body: JSON.stringify(result) }),
+
+  // Dashboard
+  getDashboardStats: () => apiFetch('/dashboard/stats', {
+    totalStudents: 1485, totalTeachers: 84, totalStaff: 24,
+    todayPresent: 1395, todayAbsent: 90, monthlyRevenue: 1280500,
+    monthlyExpenses: 820000, outstandingFees: 125000,
+    recentPayments: INITIAL_PAYMENTS.slice(0, 5),
+    recentAdmissions: INITIAL_ADMISSIONS.slice(0, 5)
+  }),
+  getAnalytics: () => apiFetch('/dashboard/analytics', {
+    classPerformance: [
+      { class: "Class 1", avgScore: 92.4 }, { class: "Class 2", avgScore: 89.8 },
+      { class: "Class 3", avgScore: 86.5 }, { class: "Class 4", avgScore: 84.2 },
+      { class: "Class 5", avgScore: 88.0 }, { class: "Class 6", avgScore: 82.5 },
+      { class: "Class 7", avgScore: 79.4 }, { class: "Class 8", avgScore: 83.1 },
+      { class: "Class 9", avgScore: 85.6 }, { class: "Class 10", avgScore: 89.1 }
+    ],
+    attendanceByClass: [
+      { class: "Class 1", rate: 96.2 }, { class: "Class 2", rate: 95.1 },
+      { class: "Class 3", rate: 94.5 }, { class: "Class 4", rate: 93.8 },
+      { class: "Class 5", rate: 95.0 }, { class: "Class 6", rate: 92.3 },
+      { class: "Class 7", rate: 91.7 }, { class: "Class 8", rate: 93.4 },
+      { class: "Class 9", rate: 90.5 }, { class: "Class 10", rate: 94.8 }
+    ],
+    monthlyCollection: [
+      { month: "Jan", collected: 1150000 }, { month: "Feb", collected: 1210000 },
+      { month: "Mar", collected: 1280000 }, { month: "Apr", collected: 1190000 },
+      { month: "May", collected: 1340000 }, { month: "Jun", collected: 1260000 },
+      { month: "Jul", collected: 1310000 }, { month: "Aug", collected: 1240000 },
+      { month: "Sep", collected: 1390000 }, { month: "Oct", collected: 1280500 }
+    ]
+  }),
+
+  // Users
+  getUsers: () => apiFetch('/users', [
+    { id: "U-01", userId: "ADM-001", name: "Principal Md. Mizanur Rahman", email: "admin@bornomala.edu.bd", password: "admin123", role: "Admin", status: "Active", avatar: "PR", department: "Administration" },
+    { id: "U-02", userId: "ACC-001", name: "Mr. Akram Khan", email: "accounts@bornomala.edu.bd", password: "accounts123", role: "Accountant", status: "Active", avatar: "AK", department: "Finance & Accounts" },
+    { id: "U-03", userId: "STF-001", name: "Md. Rafiqul Islam", email: "office@bornomala.edu.bd", password: "staff123", role: "Staff", status: "Active", avatar: "RI", department: "Office Admin" },
+    { id: "U-04", userId: "TCH-001", name: "Mr. Farhan Hossain", email: "farhan.hossain@bornomala.edu.bd", password: "teacher123", role: "Teacher", status: "Active", avatar: "FH", department: "Mathematics & Physics" },
+    { id: "U-05", userId: "TCH-002", name: "Ms. Nazneen Akter", email: "nazneen.akter@bornomala.edu.bd", password: "teacher123", role: "Teacher", status: "Active", avatar: "NA", department: "English" },
+    { id: "U-06", userId: "STD-2026-001", studentId: "BIS-2026-001", name: "Rahim Ahmed", email: "rahim.ahmed@student.bornomala.edu.bd", password: "student123", role: "Student", status: "Active", avatar: "RA", department: "Class 10 - A" }
+  ]),
+  createUser: (user: any) => apiFetch('/users', user, { method: 'POST', body: JSON.stringify(user) }),
+  updateUserStatus: (id: string, status: string) => apiFetch(`/users/${id}/status`, { success: true }, { method: 'PUT', body: JSON.stringify({ status }) }),
+  deleteUser: (id: string) => apiFetch(`/users/${id}`, { success: true }, { method: 'DELETE' }),
+};

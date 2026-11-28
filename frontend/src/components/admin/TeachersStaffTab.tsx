@@ -1,0 +1,436 @@
+'use client';
+
+import React, { useState } from 'react';
+import {
+  UserPlus, Trash2, Search, School, Mail, Phone, Briefcase,
+  DollarSign, Users, X, Check
+} from 'lucide-react';
+import { api } from '@/lib/api';
+
+interface TeachersStaffTabProps {
+  teachers: any[];
+  setTeachers: React.Dispatch<React.SetStateAction<any[]>>;
+  staff: any[];
+  setStaff: React.Dispatch<React.SetStateAction<any[]>>;
+}
+
+export default function TeachersStaffTab({
+  teachers,
+  setTeachers,
+  staff,
+  setStaff
+}: TeachersStaffTabProps) {
+  const [filterType, setFilterType] = useState<'all' | 'teacher' | 'staff'>('all');
+  const [search, setSearch] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [showAddModal, setShowAddModal] = useState(false);
+
+  const [newMember, setNewMember] = useState({
+    memberType: 'Teacher' as 'Teacher' | 'Staff',
+    name: '',
+    designation: '',
+    classOrDept: '',
+    email: '',
+    phone: '',
+    experience: '3 Years',
+    qualification: '',
+    salary: '40000'
+  });
+
+  const combined = [
+    ...teachers.map(t => ({ ...t, _category: 'Teacher' as const })),
+    ...staff.map(s => ({ ...s, _category: 'Staff' as const }))
+  ];
+
+  const filtered = combined.filter(m => {
+    const matchCategory =
+      filterType === 'all' ||
+      (filterType === 'teacher' && m._category === 'Teacher') ||
+      (filterType === 'staff' && m._category === 'Staff');
+    const q = search.toLowerCase();
+    const matchSearch =
+      !q ||
+      m.name?.toLowerCase().includes(q) ||
+      m.designation?.toLowerCase().includes(q) ||
+      m.email?.toLowerCase().includes(q) ||
+      m.id?.toLowerCase().includes(q);
+    return matchCategory && matchSearch;
+  });
+
+  const handleDelete = (id: string, category: 'Teacher' | 'Staff') => {
+    if (category === 'Teacher') {
+      const updated = teachers.filter(t => t.id !== id);
+      setTeachers(updated);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('bornomala_teachers', JSON.stringify(updated));
+      }
+      api.deleteTeacher(id);
+    } else {
+      const updated = staff.filter(s => s.id !== id);
+      setStaff(updated);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('bornomala_staff', JSON.stringify(updated));
+      }
+    }
+    setConfirmDeleteId(null);
+  };
+
+  const handleAddMember = (e: React.FormEvent) => {
+    e.preventDefault();
+    const isTeacher = newMember.memberType === 'Teacher';
+    const colors = ['#4f46e5', '#0d9488', '#ec4899', '#10b981', '#f97316', '#0284c7', '#8b5cf6'];
+    const avatarBg = colors[Math.floor(Math.random() * colors.length)];
+
+    if (isTeacher) {
+      const id = `T-${String(teachers.length + 1).padStart(2, '0')}-${Date.now().toString().slice(-3)}`;
+      const created = {
+        id,
+        name: newMember.name.trim(),
+        designation: newMember.designation.trim() || 'Assistant Teacher',
+        classTeacher: newMember.classOrDept.trim() || 'Subject Faculty',
+        email: newMember.email.trim(),
+        phone: newMember.phone.trim() || '+880 1700-000000',
+        experience: newMember.experience.trim() || '2 Years',
+        qualification: newMember.qualification.trim() || 'Masters',
+        status: 'Active',
+        avatarBg,
+        salary: Number(newMember.salary) || 40000,
+        joiningDate: new Date().toISOString().split('T')[0],
+        subjects: []
+      };
+      const updated = [created, ...teachers];
+      setTeachers(updated);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('bornomala_teachers', JSON.stringify(updated));
+      }
+      api.createTeacher(created);
+    } else {
+      const id = `S-${String(staff.length + 1).padStart(2, '0')}-${Date.now().toString().slice(-3)}`;
+      const created = {
+        id,
+        type: 'Staff',
+        name: newMember.name.trim(),
+        designation: newMember.designation.trim() || 'Administrative Staff',
+        department: newMember.classOrDept.trim() || 'Administration',
+        email: newMember.email.trim(),
+        phone: newMember.phone.trim() || '+880 1700-000000',
+        experience: newMember.experience.trim() || '2 Years',
+        qualification: newMember.qualification.trim() || 'Graduate',
+        status: 'Active',
+        avatarBg,
+        salary: Number(newMember.salary) || 30000,
+        joiningDate: new Date().toISOString().split('T')[0]
+      };
+      const updated = [created, ...staff];
+      setStaff(updated);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('bornomala_staff', JSON.stringify(updated));
+      }
+    }
+
+    setNewMember({
+      memberType: 'Teacher',
+      name: '',
+      designation: '',
+      classOrDept: '',
+      email: '',
+      phone: '',
+      experience: '3 Years',
+      qualification: '',
+      salary: '40000'
+    });
+    setShowAddModal(false);
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Top Action & Filter Bar */}
+      <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl p-1 text-xs font-bold">
+            <button
+              onClick={() => setFilterType('all')}
+              className={`px-3 py-1.5 rounded-lg transition ${filterType === 'all' ? 'bg-indigo-600 text-white shadow' : 'text-gray-500 hover:text-gray-800 dark:hover:text-slate-200'}`}
+            >
+              All ({teachers.length + staff.length})
+            </button>
+            <button
+              onClick={() => setFilterType('teacher')}
+              className={`px-3 py-1.5 rounded-lg transition ${filterType === 'teacher' ? 'bg-indigo-600 text-white shadow' : 'text-gray-500 hover:text-gray-800 dark:hover:text-slate-200'}`}
+            >
+              Teachers ({teachers.length})
+            </button>
+            <button
+              onClick={() => setFilterType('staff')}
+              className={`px-3 py-1.5 rounded-lg transition ${filterType === 'staff' ? 'bg-teal-600 text-white shadow' : 'text-gray-500 hover:text-gray-800 dark:hover:text-slate-200'}`}
+            >
+              Staff ({staff.length})
+            </button>
+          </div>
+
+          <div className="relative flex-1 sm:flex-initial">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Search teacher or staff..."
+              className="pl-9 pr-4 py-2 border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-xl text-xs sm:text-sm w-full sm:w-56 outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+        </div>
+
+        <button
+          onClick={() => setShowAddModal(true)}
+          className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow transition"
+        >
+          <UserPlus size={16} />
+          <span>Add Teacher / Staff</span>
+        </button>
+      </div>
+
+      {/* Member Cards Grid */}
+      {filtered.length === 0 ? (
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-10 text-center border border-gray-100 dark:border-slate-800 text-gray-400 text-sm">
+          No matching teachers or staff members found.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filtered.map((m: any) => {
+            const isConfirming = confirmDeleteId === m.id;
+            return (
+              <div
+                key={m.id}
+                className="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-gray-100 dark:border-slate-800 shadow-sm space-y-3 flex flex-col justify-between"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-start gap-3">
+                    <div
+                      className="w-12 h-12 rounded-2xl flex items-center justify-center text-white font-bold shrink-0"
+                      style={{ background: m.avatarBg || '#4f46e5' }}
+                    >
+                      {m.name?.replace(/^(Mr\.|Ms\.|Md\.)\s*/i, '').slice(0, 2).toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="font-bold text-gray-800 dark:text-slate-100 truncate text-sm">{m.name}</p>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                            m._category === 'Teacher'
+                              ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
+                              : 'bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300'
+                          }`}
+                        >
+                          {m._category}
+                        </span>
+                      </div>
+                      <p className="text-xs text-gray-500 truncate">{m.designation}</p>
+                      <div className="mt-1 flex items-center gap-2">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700">
+                          {m.status || 'Active'}
+                        </span>
+                        <span className="text-[10px] font-mono text-gray-400">{m.id}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5 text-xs text-gray-600 dark:text-slate-300 pt-2 border-t border-gray-100 dark:border-slate-800">
+                    <p className="flex items-center gap-2 truncate">
+                      <School size={13} className="text-indigo-600 shrink-0" />
+                      <span>{m._category === 'Teacher' ? m.classTeacher : m.department}</span>
+                    </p>
+                    <p className="flex items-center gap-2 truncate">
+                      <Mail size={13} className="text-indigo-600 shrink-0" />
+                      <span>{m.email}</span>
+                    </p>
+                    <p className="flex items-center gap-2 truncate">
+                      <Phone size={13} className="text-indigo-600 shrink-0" />
+                      <span>{m.phone}</span>
+                    </p>
+                    <p className="flex items-center gap-2 truncate">
+                      <Briefcase size={13} className="text-indigo-600 shrink-0" />
+                      <span>{m.experience} &bull; {m.qualification?.split(',')[0]}</span>
+                    </p>
+                    {m.salary && (
+                      <p className="flex items-center gap-2 font-bold text-indigo-600 dark:text-indigo-400">
+                        <DollarSign size={13} className="shrink-0" />
+                        <span>৳{Number(m.salary).toLocaleString()}/month</span>
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Delete Footer */}
+                <div className="pt-2 border-t border-gray-100 dark:border-slate-800 flex items-center justify-end gap-2">
+                  {isConfirming ? (
+                    <div className="flex items-center gap-1.5 w-full justify-between bg-red-50 dark:bg-red-950/40 px-3 py-1.5 rounded-xl border border-red-200 dark:border-red-900">
+                      <span className="text-[11px] font-bold text-red-700 dark:text-red-300">
+                        Delete {m._category}?
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => handleDelete(m.id, m._category)}
+                          className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg text-[11px] font-bold flex items-center gap-1"
+                        >
+                          <Check size={12} /> Yes
+                        </button>
+                        <button
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-2.5 py-1 bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-slate-200 rounded-lg text-[11px] font-bold"
+                        >
+                          No
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => setConfirmDeleteId(m.id)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 border border-transparent hover:border-red-200 transition"
+                    >
+                      <Trash2 size={14} />
+                      <span>Delete {m._category}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Add Teacher / Staff Modal */}
+      {showAddModal && (
+        <div
+          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          onClick={() => setShowAddModal(false)}
+        >
+          <div
+            className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl border border-gray-100 dark:border-slate-800 p-5 sm:p-6"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4 border-b border-gray-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                <Users size={18} className="text-indigo-600" />
+                <h2 className="text-base sm:text-lg font-bold text-gray-800 dark:text-slate-100">
+                  Add Teacher or Staff Member
+                </h2>
+              </div>
+              <button
+                onClick={() => setShowAddModal(false)}
+                className="p-1 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg text-gray-400"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddMember} className="space-y-4 text-xs sm:text-sm">
+              <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+                {(['Teacher', 'Staff'] as const).map(type => (
+                  <button
+                    type="button"
+                    key={type}
+                    onClick={() => setNewMember({ ...newMember, memberType: type })}
+                    className={`py-2 rounded-lg font-bold transition ${
+                      newMember.memberType === type
+                        ? 'bg-indigo-600 text-white shadow'
+                        : 'text-gray-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {type === 'Teacher' ? '👨‍🏫 Teacher (Faculty)' : '💼 Staff (Admin/Support)'}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Full Name *</label>
+                  <input
+                    required
+                    value={newMember.name}
+                    onChange={e => setNewMember({ ...newMember, name: e.target.value })}
+                    placeholder="e.g. Dr. Kamrul Hasan"
+                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Designation *</label>
+                  <input
+                    required
+                    value={newMember.designation}
+                    onChange={e => setNewMember({ ...newMember, designation: e.target.value })}
+                    placeholder={newMember.memberType === 'Teacher' ? 'Senior Teacher (Biology)' : 'Accounts Officer'}
+                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">
+                    {newMember.memberType === 'Teacher' ? 'Assigned Class / Subject' : 'Department'}
+                  </label>
+                  <input
+                    value={newMember.classOrDept}
+                    onChange={e => setNewMember({ ...newMember, classOrDept: e.target.value })}
+                    placeholder={newMember.memberType === 'Teacher' ? 'Class 9 - Section A' : 'Administration'}
+                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Email Address *</label>
+                  <input
+                    type="email"
+                    required
+                    value={newMember.email}
+                    onChange={e => setNewMember({ ...newMember, email: e.target.value })}
+                    placeholder="name@bornomala.edu.bd"
+                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Phone Number</label>
+                  <input
+                    value={newMember.phone}
+                    onChange={e => setNewMember({ ...newMember, phone: e.target.value })}
+                    placeholder="+880 1711-000000"
+                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Monthly Salary (৳)</label>
+                  <input
+                    type="number"
+                    value={newMember.salary}
+                    onChange={e => setNewMember({ ...newMember, salary: e.target.value })}
+                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Experience</label>
+                  <input
+                    value={newMember.experience}
+                    onChange={e => setNewMember({ ...newMember, experience: e.target.value })}
+                    placeholder="5 Years"
+                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Qualification</label>
+                  <input
+                    value={newMember.qualification}
+                    onChange={e => setNewMember({ ...newMember, qualification: e.target.value })}
+                    placeholder="M.Sc, DU"
+                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl font-bold shadow transition"
+              >
+                Save {newMember.memberType}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

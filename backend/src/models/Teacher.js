@@ -1,0 +1,17 @@
+const mongoose = require('mongoose');
+
+const teacherSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true },
+  name: { type: String, required: true },
+  designation: { type: String, required: true },
+  classTeacher: { type: String },
+  email: { type: String, required: true },
+  phone: { type: String },
+  experience: { type: String },
+  qualification: { type: String },
+  status: { type: String, default: 'Active' },
+  avatarBg: { type: String, default: '#4f46e5' },
+  salary: { type: Number, default: 45000 }
+}, { timestamps: true });
+
+module.exports = mongoose.model('Teacher', teacherSchema);

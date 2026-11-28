@@ -1,0 +1,28 @@
+{
+  "name": "bornomala-school-backend",
+  "version": "2.0.0",
+  "description": "Enterprise School Management System Backend for Bornomala Ideal School",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node src/server.js",
+    "seed": "node src/seeds/seed.js"
+  },
+  "keywords": [
+    "school-management",
+    "erp",
+    "express",
+    "mongodb",
+    "bornomala"
+  ],
+  "author": "Bornomala Ideal School IT Team",
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.5",
+    "dotenv": "^17.3.1",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.3.4"
+  }
+}
