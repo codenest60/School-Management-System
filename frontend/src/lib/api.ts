@@ -1,10 +1,18 @@
 /**
  * Bornomala Ideal School - Next.js Unified API Client
- * Connects to Node.js / Express backend at http://localhost:5000/api/v1
+ * Connects to the Render production backend (https://school-management-system-fi95.onrender.com/api/v1).
  * Features automatic fallback to local seed data for seamless offline/development mode.
  */
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+const RENDER_API_URL = 'https://school-management-system-fi95.onrender.com/api/v1';
+
+export function getApiBaseUrl(): string {
+  const envUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (envUrl) {
+    return envUrl.replace(/\/+$/, '');
+  }
+  return RENDER_API_URL;
+}
 
 /* ═══════════════════════════════════════════════════════════════
    SEED FALLBACK DATA (matches MongoDB seed records)
@@ -426,7 +434,7 @@ async function apiFetch<T>(endpoint: string, fallbackData: T, options?: RequestI
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const res = await fetch(`${getApiBaseUrl()}${endpoint}`, {
       ...options,
       headers: { ...headers, ...options?.headers as Record<string, string> }
     });
@@ -447,7 +455,7 @@ export async function apiSecureRequest<T = any>(
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const res = await fetch(`${getApiBaseUrl()}${endpoint}`, {
       ...options,
       headers: { ...headers, ...options?.headers as Record<string, string> }
     });
