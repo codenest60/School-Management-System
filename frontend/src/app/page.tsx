@@ -1,13 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { 
-  Clock, Phone, Mail, Award, BookOpen, Users, Calendar, 
-  MapPin, ChevronRight, ChevronLeft, ArrowRight,
-  Shield, DollarSign, UserCheck, Bell, Sparkles, Building, Laptop, Microscope,
-  Menu, X, Download, ExternalLink, GraduationCap, FileText, CreditCard,
-  AlertCircle, Image as ImageIcon, Play, ShieldAlert, LogOut, RotateCcw
+  Clock, Phone, Mail, Calendar, MapPin, ChevronRight, ChevronLeft,
+  Bell, Menu, X, Download, ExternalLink, GraduationCap, FileText, CreditCard,
+  ShieldAlert, LogOut
 } from 'lucide-react';
 import { api, INITIAL_NOTICES, INITIAL_CLASSES } from '@/lib/api';
 import StudentForm, { StudentFormData } from '@/components/shared/StudentForm';
@@ -23,26 +21,12 @@ export default function PublicHomePage() {
     {
       id: 1,
       image: '/banner/banner1.jpg',
-      badge: 'স্বাগতম • বর্ণমালা আইডিয়াল স্কুল',
-      enBadge: 'ESTD 2000 • EIIN: 134215 • DHANMONDI, DHAKA',
-      titleBn: 'জ্ঞানের আলোয় আলোকিত হোক প্রতিটি ভবিষ্যৎ',
-      titleEn: 'Excellence in Education, Leadership & Character',
-      descBn: 'আধুনিক বিজ্ঞান, আইসিটি ও নৈতিক মূল্যবোধের সমন্বয়ে গড়ে তোলা এক সমৃদ্ধ বিদ্যাপীঠ। বিগত ২৬ বছর ধরে গুণগত মানসম্পন্ন শিক্ষার আলোকবর্তিকা।',
-      descEn: 'Empowering future leaders through world-class national curriculum, STEM robotics, and character building since 2000.',
-      primaryBtn: 'ভর্তির জন্য আবেদন করুন',
-      secondaryBtn: 'ইআরপি পোর্টাল লগইন'
+      alt: 'Bornomala Ideal School Campus Banner 1'
     },
     {
       id: 2,
       image: '/banner/banner2.jpg',
-      badge: 'স্মার্ট ক্যাম্পাস ও আধুনিক শিক্ষা',
-      enBadge: 'INNOVATION • ROBOTICS • HOLISTIC LEARNING',
-      titleBn: 'ডিজিটাল ও স্মার্ট শিক্ষায় এগিয়ে চলার অঙ্গীকার',
-      titleEn: 'Nurturing 21st-Century Innovators with National Pride',
-      descBn: 'মাল্টিমিডিয়া স্মার্ট ক্লাসরুম, আধুনিক সায়েন্স ল্যাব, রোবোটিক্স ল্যাব ও সমৃদ্ধ লাইব্রেরির মাধ্যমে শিক্ষার্থীদের সার্বিক মেধা বিকাশ।',
-      descEn: 'Equipped with smart digital classrooms, advanced science & robotics laboratories, and extensive co-curricular programs.',
-      primaryBtn: 'একাডেমিক কার্যক্রম দেখুন',
-      secondaryBtn: 'নোটিশ বোর্ড দেখুন'
+      alt: 'Bornomala Ideal School Campus Banner 2'
     }
   ];
 
@@ -313,12 +297,12 @@ export default function PublicHomePage() {
   return (
     <div className="flex flex-col min-h-dvh bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans selection:bg-blue-600 selection:text-white">
       
-      {/* 1. TOP BAR (KCPSC Institutional Top Ribbon) */}
-      <div className="bg-[#0b1c34] text-slate-200 text-xs py-2 px-4 border-b border-white/10 shadow-sm">
-        <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2 sm:gap-3">
+      {/* 1. TOP BAR (Compact Institutional Top Ribbon) */}
+      <div className="bg-[#0b1c34] text-slate-200 text-xs py-1 px-4 border-b border-white/10 shadow-sm">
+        <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
           {/* Left: Dhaka Realtime Clock (BST) & Date */}
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <div className="flex items-center gap-2 bg-blue-950/80 border border-blue-500/40 px-2.5 sm:px-3 py-1 rounded-full font-mono font-bold text-blue-300 shadow-inner">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 bg-blue-950/80 border border-blue-500/40 px-2.5 py-0.5 rounded-full font-mono font-bold text-blue-300 shadow-inner">
               <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] pulse-dot"></span>
               <span>{dhakaTime}</span>
               <span className="text-[10px] text-blue-400 font-sans">BST</span>
@@ -327,8 +311,8 @@ export default function PublicHomePage() {
             <span className="text-slate-400 hidden md:inline">• {dhakaDateEn}</span>
           </div>
 
-          {/* Right: Quick Contacts & EIIN & ERP Quick Access */}
-          <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-slate-300">
+          {/* Right: Quick Contacts & EIIN */}
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-slate-300">
             <span className="hidden lg:inline-flex items-center gap-1.5 hover:text-white transition">
               <Phone className="w-3.5 h-3.5 text-amber-400" />
               <span>+৮৮০ ২-৯৮৭৬৫৪৩</span>
@@ -337,77 +321,54 @@ export default function PublicHomePage() {
               <Mail className="w-3.5 h-3.5 text-amber-400" />
               <span>info@bornomalaschool.edu.bd</span>
             </span>
-            <span className="bg-blue-900/60 border border-blue-500/30 px-2 sm:px-2.5 py-0.5 rounded text-[11px] font-semibold text-blue-200">
+            <span className="bg-blue-900/60 border border-blue-500/30 px-2 py-0.5 rounded text-[11px] font-semibold text-blue-200">
               EIIN: 134215
             </span>
             <span className="hidden sm:inline-block bg-slate-800/80 border border-slate-700 px-2 py-0.5 rounded text-[11px]">
               কোড: ১৪২১
             </span>
-            <Link 
-              href="/login"
-              className="bg-amber-600 hover:bg-amber-500 text-white font-bold px-3 py-1.5 rounded-full transition shadow flex items-center gap-1.5 text-xs"
-            >
-              <Shield className="w-3.5 h-3.5" />
-              <span>ইআরপি লগইন</span>
-            </Link>
+
           </div>
         </div>
       </div>
 
-      {/* 2. INSTITUTION BRANDING HEADER (KCPSC Logo & Title Layout) */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 py-3 sm:py-4 px-4 transition-colors">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+      {/* 2. INSTITUTION BRANDING HEADER (Compact Logo & Title Layout) */}
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 py-1.5 sm:py-2 px-4 transition-colors">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-2 sm:gap-3">
           
           {/* Logo & School Name */}
-          <Link href="/" className="flex items-center gap-3 sm:gap-4 group text-center md:text-left">
+          <Link href="/" className="flex items-center gap-3 group text-left">
             <div className="relative">
               <img 
                 src="/logo.png" 
                 alt="Bornomala Ideal School Logo" 
-                className="w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow-md group-hover:scale-105 transition transform duration-300"
+                className="w-12 h-12 sm:w-14 sm:h-14 object-contain drop-shadow-md group-hover:scale-105 transition transform duration-300"
               />
             </div>
             <div>
-              <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-[#0f2e5a] dark:text-blue-400 font-bengali tracking-tight leading-tight">
+              <h1 className="text-lg sm:text-xl md:text-2xl font-extrabold text-[#0f2e5a] dark:text-blue-400 font-bengali tracking-tight leading-tight">
                 বর্ণমালা আইডিয়াল স্কুল
               </h1>
-              <h2 className="text-xs sm:text-sm md:text-base font-bold text-slate-700 dark:text-slate-300 font-outfit uppercase tracking-wider">
+              <h2 className="text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-300 font-outfit uppercase tracking-wider">
                 Bornomala Ideal School &bull; Dhaka
               </h2>
-              <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 mt-1 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+              <div className="flex flex-wrap items-center justify-start gap-1.5 mt-0.5 text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                 <span className="text-blue-700 dark:text-blue-400 font-semibold font-bengali">স্থাপিত: ২০০০ খ্রিষ্টাব্দ</span>
-                <span>•</span>
-                <span>EIIN: 134215</span>
                 <span>•</span>
                 <span>মাধ্যমিক ও উচ্চ মাধ্যমিক শিক্ষা বোর্ড, ঢাকা</span>
               </div>
             </div>
           </Link>
 
-          {/* Quick Header Badges / CTAs */}
-          <div className="hidden lg:flex items-center gap-4">
-            <div className="flex items-center gap-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 p-2.5 rounded-2xl shadow-sm">
-              <div className="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shadow">
-                <GraduationCap className="w-5 h-5" />
+          {/* Emergency Helpline */}
+          <div className="hidden lg:flex items-center">
+            <div className="flex items-center gap-2.5 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 px-3 py-1.5 rounded-xl shadow-sm">
+              <div className="w-8 h-8 rounded-lg bg-[#0f2e5a] text-white flex items-center justify-center shadow">
+                <Phone className="w-4 h-4" />
               </div>
               <div>
-                <div className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-400">ভর্তি কার্যক্রম ২০২৬</div>
-                <button 
-                  onClick={() => setIsAdmissionOpen(true)}
-                  className="text-xs font-extrabold text-slate-800 dark:text-slate-100 hover:text-amber-600 transition flex items-center gap-1"
-                >
-                  অনলাইনে আবেদন করুন &rarr;
-                </button>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 p-2.5 rounded-2xl shadow-sm">
-              <div className="w-10 h-10 rounded-xl bg-[#0f2e5a] text-white flex items-center justify-center shadow">
-                <Phone className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="text-[10px] uppercase font-bold text-blue-800 dark:text-blue-400">জরুরি হেল্পলাইন</div>
-                <div className="text-xs font-extrabold text-slate-800 dark:text-slate-100 font-mono">
+                <div className="text-[10px] uppercase font-bold text-blue-800 dark:text-blue-400 leading-tight">জরুরি হেল্পলাইন</div>
+                <div className="text-xs font-extrabold text-slate-800 dark:text-slate-100 font-mono leading-tight">
                   +৮৮০ ১৭১১-২৩৪৫৬৭
                 </div>
               </div>
@@ -417,9 +378,9 @@ export default function PublicHomePage() {
         </div>
       </div>
 
-      {/* 3. MAIN NAVIGATION BAR (Deep Navy Blue KCPSC Aesthetic) */}
+      {/* 3. MAIN NAVIGATION BAR (Compact Deep Navy Blue Aesthetic) */}
       <header className="bg-[#0f2e5a] text-white sticky top-0 z-40 shadow-lg border-y border-blue-900/60">
-        <div className="max-w-7xl mx-auto px-4 flex justify-between items-center min-h-[3.5rem] gap-3">
+        <div className="max-w-7xl mx-auto px-4 flex justify-between items-center min-h-[2.75rem] gap-3">
           
           {/* Desktop Navigation Links with dynamic yellow underline indicator */}
           <nav className="hidden lg:flex items-center flex-wrap gap-1 font-semibold text-sm" aria-label="Primary">
@@ -436,7 +397,7 @@ export default function PublicHomePage() {
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }
                   }}
-                  className={`px-3.5 py-3.5 transition-all duration-200 border-b-2 flex items-center gap-1.5 cursor-pointer ${
+                  className={`px-3.5 py-2.5 transition-all duration-200 border-b-2 flex items-center gap-1.5 cursor-pointer ${
                     isActive
                       ? 'text-amber-300 font-bold border-amber-400 bg-blue-800/80'
                       : 'text-white/90 hover:text-amber-300 hover:bg-blue-800/60 border-transparent font-medium'
@@ -448,46 +409,32 @@ export default function PublicHomePage() {
             })}
           </nav>
 
-          {/* Desktop Quick Buttons */}
+          {/* Desktop Quick Button */}
           <div className="hidden lg:flex items-center gap-2 shrink-0">
             <button 
               onClick={() => setIsAdmissionOpen(true)}
-              className="bg-amber-500 hover:bg-amber-400 text-[#0f2e5a] text-xs font-extrabold px-3.5 py-2 rounded-lg transition shadow flex items-center gap-1.5"
+              className="bg-amber-500 hover:bg-amber-400 text-[#0f2e5a] text-xs font-extrabold px-3.5 py-1.5 rounded-lg transition shadow flex items-center gap-1.5"
             >
               <span>অনলাইন ভর্তি</span>
             </button>
-            <Link 
-              href="/login"
-              className="bg-blue-700/80 hover:bg-blue-600 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition flex items-center gap-1 border border-blue-400/30"
-            >
-              <Shield className="w-3.5 h-3.5" />
-              <span>পোর্টাল</span>
-            </Link>
           </div>
 
           {/* Mobile & Tablet Bar */}
-          <div className="lg:hidden flex items-center justify-between w-full py-2 gap-2">
+          <div className="lg:hidden flex items-center justify-between w-full py-1.5 gap-2">
             <span className="text-xs font-bold text-amber-300 uppercase tracking-wider font-bengali truncate">
               মেন্যু নির্বাচন করুন
             </span>
             <div className="flex items-center gap-2 shrink-0">
               <button 
                 onClick={() => setIsAdmissionOpen(true)}
-                className="hidden sm:inline-flex bg-amber-500 hover:bg-amber-400 text-[#0f2e5a] text-xs font-extrabold px-3 py-2 rounded-lg transition shadow items-center gap-1.5"
+                className="hidden sm:inline-flex bg-amber-500 hover:bg-amber-400 text-[#0f2e5a] text-xs font-extrabold px-3 py-1.5 rounded-lg transition shadow items-center gap-1.5"
               >
                 <span>অনলাইন ভর্তি</span>
               </button>
-              <Link 
-                href="/login"
-                className="hidden sm:inline-flex bg-blue-700/80 hover:bg-blue-600 text-white text-xs font-bold px-3 py-2 rounded-lg transition items-center gap-1 border border-blue-400/30"
-              >
-                <Shield className="w-3.5 h-3.5" />
-                <span>পোর্টাল</span>
-              </Link>
               <button
                 type="button"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="p-2 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg bg-blue-800/80 border border-blue-600 text-white hover:bg-blue-700"
+                className="p-1.5 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg bg-blue-800/80 border border-blue-600 text-white hover:bg-blue-700"
                 aria-label="Toggle Navigation Menu"
                 aria-expanded={isMobileMenuOpen}
                 aria-controls="mobile-site-menu"
@@ -530,30 +477,22 @@ export default function PublicHomePage() {
               })}
             </nav>
 
-            <div className="pt-3 border-t border-blue-800 grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="pt-3 border-t border-blue-800 sm:hidden">
               <button 
                 onClick={() => { setIsAdmissionOpen(true); setIsMobileMenuOpen(false); }}
-                className="bg-amber-500 hover:bg-amber-400 text-[#0f2e5a] text-xs font-bold py-2.5 min-h-[44px] rounded-lg text-center shadow"
+                className="w-full bg-amber-500 hover:bg-amber-400 text-[#0f2e5a] text-xs font-bold py-2.5 min-h-[44px] rounded-lg text-center shadow"
               >
                 অনলাইনে ভর্তি আবেদন
               </button>
-              <Link 
-                href="/login"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="bg-blue-700 hover:bg-blue-600 text-white text-xs font-bold py-2.5 min-h-[44px] rounded-lg text-center flex items-center justify-center gap-1.5 shadow"
-              >
-                <Shield className="w-3.5 h-3.5" />
-                <span>ইআরপি লগইন</span>
-              </Link>
             </div>
           </div>
         )}
       </header>
 
-      {/* 4. BREAKING / SCROLLING NOTICE TICKER (KCPSC Style Marquee) */}
-      <div className="bg-gradient-to-r from-red-700 via-rose-700 to-red-800 text-white py-1.5 px-4 shadow-sm border-b border-red-900 overflow-hidden">
+      {/* 4. BREAKING / SCROLLING NOTICE TICKER */}
+      <div className="bg-gradient-to-r from-red-700 via-rose-700 to-red-800 text-white py-1 px-4 shadow-sm border-b border-red-900 overflow-hidden">
         <div className="max-w-7xl mx-auto flex items-center gap-3">
-          <div className="flex items-center gap-1.5 bg-black/30 backdrop-blur-sm px-3 py-1 rounded-md text-xs font-extrabold shrink-0 border border-white/20 tracking-wide font-bengali">
+          <div className="flex items-center gap-1.5 bg-black/30 backdrop-blur-sm px-2.5 py-0.5 rounded-md text-xs font-extrabold shrink-0 border border-white/20 tracking-wide font-bengali">
             <span className="w-2 h-2 rounded-full bg-yellow-300 pulse-dot"></span>
             <span>জরুরি নোটিশ:</span>
           </div>
@@ -567,7 +506,7 @@ export default function PublicHomePage() {
           </div>
           <a 
             href="#notices" 
-            className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded transition shrink-0"
+            className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold bg-white/20 hover:bg-white/30 px-2.5 py-0.5 rounded transition shrink-0"
           >
             <span>সকল নোটিশ</span>
             <ChevronRight className="w-3 h-3" />
@@ -575,84 +514,34 @@ export default function PublicHomePage() {
         </div>
       </div>
 
-      {/* 5. HERO BANNER SLIDER WITH SMOOTH TRANSITION (User Request) */}
+      {/* 5. HERO BANNER SLIDER WITH SMOOTH TRANSITION */}
       <section 
         className="relative w-full overflow-hidden bg-slate-900 text-white select-none group"
         onMouseEnter={() => setIsSliderPaused(true)}
         onMouseLeave={() => setIsSliderPaused(false)}
       >
-        {/* Slider Container (Grid overlap prevents vertical clipping on small phones) */}
-        <div className="relative w-full grid grid-cols-1 grid-rows-1 min-h-[430px] sm:min-h-[490px] md:min-h-[560px] lg:min-h-[620px]">
+        {/* Slider Container */}
+        <div className="relative w-full grid grid-cols-1 grid-rows-1 h-[240px] sm:h-[340px] md:h-[440px] lg:h-[520px]">
           
           {bannerSlides.map((slide, idx) => {
             const isActive = idx === currentSlide;
             return (
               <div 
                 key={slide.id}
-                className={`col-start-1 row-start-1 relative flex items-center transition-opacity duration-1000 ease-in-out ${
+                role="img"
+                aria-label={slide.alt}
+                className={`col-start-1 row-start-1 relative transition-opacity duration-1000 ease-in-out ${
                   isActive ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
                 }`}
               >
-                {/* Background Image with Ken Burns Zoom Effect */}
+                {/* Background Image with Slow Ken Burns Zoom Effect */}
                 <div 
-                  className={`absolute inset-0 bg-cover bg-center transition-transform duration-7000 ease-out transform ${
+                  className={`absolute inset-0 bg-cover bg-center transition-transform [transition-duration:7000ms] ease-out transform ${
                     isActive ? 'scale-105' : 'scale-100'
                   }`}
                   style={{ backgroundImage: `url('${slide.image}')` }}
                 />
-
-                {/* Dark Vignette Overlay for Readability */}
-                <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/60 to-black/35" />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-black/40" />
-
-                {/* Slide Text Content */}
-                <div className="relative z-10 w-full py-12 pb-20 sm:py-16 sm:pb-20">
-                  <div className="max-w-7xl mx-auto px-4 sm:px-14 lg:px-16 w-full">
-                    <div className="max-w-2xl sm:max-w-3xl space-y-3 sm:space-y-4">
-                      
-                      {/* Top Badges */}
-                      <div className="inline-flex items-center gap-2 bg-amber-500/90 text-slate-950 font-extrabold px-3.5 py-1 rounded-full text-xs shadow-lg backdrop-blur-sm">
-                        <Sparkles className="w-3.5 h-3.5 text-slate-950 shrink-0" />
-                        <span>{slide.badge}</span>
-                      </div>
-                      <div className="text-[11px] sm:text-xs text-blue-300 font-mono tracking-widest font-bold block">
-                        {slide.enBadge}
-                      </div>
-
-                      {/* Main Titles */}
-                      <h2 className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-black font-bengali text-white leading-tight drop-shadow-md">
-                        {slide.titleBn}
-                      </h2>
-                      <p className="text-sm sm:text-lg md:text-xl font-bold text-amber-300 font-outfit drop-shadow">
-                        {slide.titleEn}
-                      </p>
-
-                      {/* Descriptions */}
-                      <p className="text-xs sm:text-sm md:text-base text-slate-200 font-bengali leading-relaxed max-w-2xl drop-shadow">
-                        {slide.descBn}
-                      </p>
-
-                      {/* Call to Actions */}
-                      <div className="pt-2 sm:pt-4 flex flex-wrap gap-2.5 sm:gap-3">
-                        <button 
-                          onClick={() => setIsAdmissionOpen(true)}
-                          className="bg-amber-600 hover:bg-amber-500 text-white font-bold px-4 py-2.5 sm:px-6 sm:py-3.5 rounded-xl text-xs sm:text-sm shadow-xl shadow-amber-600/30 transition transform hover:-translate-y-0.5 flex items-center gap-2 min-h-[44px]"
-                        >
-                          <GraduationCap className="w-4 h-4 shrink-0" />
-                          <span>{slide.primaryBtn}</span>
-                        </button>
-                        <Link 
-                          href="/login"
-                          className="bg-white/20 hover:bg-white/30 backdrop-blur-md text-white font-bold px-4 py-2.5 sm:px-6 sm:py-3.5 rounded-xl text-xs sm:text-sm border border-white/40 transition transform hover:-translate-y-0.5 flex items-center gap-2 min-h-[44px]"
-                        >
-                          <Shield className="w-4 h-4 text-blue-300 shrink-0" />
-                          <span>{slide.secondaryBtn}</span>
-                        </Link>
-                      </div>
-
-                    </div>
-                  </div>
-                </div>
+                <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/45 to-transparent pointer-events-none" />
 
               </div>
             );
@@ -675,7 +564,7 @@ export default function PublicHomePage() {
           </button>
 
           {/* Slide Indicator Dots & Mobile Arrows */}
-          <div className="absolute bottom-6 sm:bottom-8 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-black/50 backdrop-blur-md px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-white/20">
+          <div className="absolute bottom-10 sm:bottom-14 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-black/50 backdrop-blur-md px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-white/20">
             <button
               type="button"
               onClick={prevSlide}
@@ -710,7 +599,7 @@ export default function PublicHomePage() {
       </section>
 
       {/* 6. QUICK SERVICES / IMPORTANT FEATURES RIBBON (KCPSC 6-Card Grid) */}
-      <section className="max-w-7xl mx-auto px-4 -mt-8 sm:-mt-12 relative z-30">
+      <section className="max-w-7xl mx-auto px-4 -mt-6 sm:-mt-10 relative z-30">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
           
           {/* 1. Exam Routine */}
@@ -1294,81 +1183,84 @@ export default function PublicHomePage() {
         </div>
       </section>
 
-      {/* 14. COMPREHENSIVE INSTITUTIONAL FOOTER (KCPSC Aesthetic) */}
-      <footer className="bg-[#0b1c34] text-slate-400 py-12 px-4 text-xs sm:text-sm mt-auto border-t-4 border-amber-500">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 mb-8">
-          
-          {/* Col 1: About School */}
-          <div>
-            <div className="flex items-center gap-3 mb-3">
-              <img src="/logo.png" alt="Logo" className="w-10 h-10 object-contain drop-shadow" />
-              <div>
-                <h5 className="text-white font-extrabold text-base font-bengali leading-tight">বর্ণমালা আইডিয়াল স্কুল</h5>
-                <span className="text-[10px] text-blue-300 font-mono">ESTD 2000 &bull; DHANMONDI</span>
+      {/* 14. SIMPLE INSTITUTIONAL FOOTER */}
+      <footer className="bg-[#0b1c34] text-slate-300 mt-auto border-t-4 border-amber-500">
+        <div className="max-w-7xl mx-auto px-4 py-8 sm:py-10">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-center">
+            
+            {/* Col 1: Important Links */}
+            <div className="text-center md:text-left">
+              <h5 className="text-base sm:text-lg font-bold text-white mb-3 font-outfit">Important Links</h5>
+              <ul className="space-y-2 text-xs sm:text-sm inline-block md:block text-left">
+                <li>
+                  <a
+                    href="http://www.educationboard.gov.bd/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-amber-400 transition inline-flex items-center gap-2"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span>Education Board</span>
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://moedu.gov.bd/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-amber-400 transition inline-flex items-center gap-2"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span>Ministry of Education</span>
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="http://www.dshe.gov.bd/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-amber-400 transition inline-flex items-center gap-2"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span>Directorate of Secondary &amp; Higher Education</span>
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            {/* Col 2: School Logo & Name */}
+            <div className="flex flex-col items-center text-center">
+              <img 
+                src="/logo.png" 
+                alt="Bornomala Ideal School Logo" 
+                className="w-20 h-20 object-contain drop-shadow-md mb-2.5"
+              />
+              <h5 className="text-lg sm:text-xl font-extrabold text-white font-bengali leading-tight">
+                বর্ণমালা আইডিয়াল স্কুল
+              </h5>
+              <p className="text-xs sm:text-sm font-bold tracking-wider uppercase text-blue-300 mt-0.5">
+                Bornomala Ideal School
+              </p>
+            </div>
+
+            {/* Col 3: Our Address */}
+            <div className="text-center md:text-left md:justify-self-end">
+              <h5 className="text-base sm:text-lg font-bold text-white mb-3 font-outfit">Our Address</h5>
+              <div className="text-xs sm:text-sm space-y-1 text-slate-300">
+                <p className="font-semibold text-white">Bornomala Ideal School</p>
+                <p>House 14, Road 5, Dhanmondi, Dhaka - 1205, Bangladesh.</p>
+                <p className="font-mono">+880 2-9876543, +880 1711-234567</p>
+                <p>Email: info@bornomalaschool.edu.bd</p>
               </div>
             </div>
-            <p className="text-xs leading-relaxed text-slate-400 font-bengali">
-              শিক্ষা, শৃঙ্খলা ও নৈতিক চরিত্রের এক অনন্য সমন্বয়। জাতীয় শিক্ষাক্রম অনুসারে মানসম্মত ও আধুনিক ডিজিটাল শিক্ষায় রাজধানী ঢাকার অন্যতম শীর্ষ বিদ্যাপীঠ।
-            </p>
-            <div className="mt-3 text-[11px] text-slate-400 space-y-0.5">
-              <p>EIIN: 134215 &bull; স্কুল কোড: ১৪২১</p>
-              <p>মাধ্যমিক ও উচ্চ মাধ্যমিক শিক্ষা বোর্ড, ঢাকা</p>
-            </div>
-          </div>
 
-          {/* Col 2: Quick Links */}
-          <div>
-            <h5 className="text-white font-bold mb-3.5 pb-1 border-b border-white/10 font-bengali text-sm">
-              গুরুত্বপূর্ণ লিঙ্ক সমূহ
-            </h5>
-            <ul className="space-y-2 text-xs font-bengali">
-              <li><a href="#about" className="hover:text-amber-400 transition flex items-center gap-1.5"><ChevronRight className="w-3 h-3 text-amber-500" /> স্কুল পরিচিতি ও ইতিহাস</a></li>
-              <li><Link href="/class-routine" className="hover:text-amber-400 transition flex items-center gap-1.5"><ChevronRight className="w-3 h-3 text-amber-500" /> ক্লাস রুটিন ও সময়সূচি</Link></li>
-              <li><Link href="/exam-routine" className="hover:text-amber-400 transition flex items-center gap-1.5"><ChevronRight className="w-3 h-3 text-amber-500" /> পরীক্ষার রুটিন</Link></li>
-              <li><Link href="/results" className="hover:text-amber-400 transition flex items-center gap-1.5"><ChevronRight className="w-3 h-3 text-amber-500" /> পরীক্ষার ফলাফল ও মার্কশিট</Link></li>
-              <li><a href="#calendar" className="hover:text-amber-400 transition flex items-center gap-1.5"><ChevronRight className="w-3 h-3 text-amber-500" /> বার্ষিক একাডেমিক ক্যালেন্ডার</a></li>
-              <li><a href="#notices" className="hover:text-amber-400 transition flex items-center gap-1.5"><ChevronRight className="w-3 h-3 text-amber-500" /> অফিসিয়াল নোটিশ বোর্ড</a></li>
-            </ul>
           </div>
-
-          {/* Col 3: Portal Links */}
-          <div>
-            <h5 className="text-white font-bold mb-3.5 pb-1 border-b border-white/10 font-bengali text-sm">
-              ইআরপি ম্যানেজমেন্ট পোর্টাল
-            </h5>
-            <ul className="space-y-2 text-xs font-bengali">
-              <li><Link href="/admin" className="hover:text-amber-400 transition flex items-center gap-1.5"><Shield className="w-3 h-3 text-blue-400" /> সুপার অ্যাডমিন প্যানেল</Link></li>
-              <li><Link href="/teacher" className="hover:text-amber-400 transition flex items-center gap-1.5"><UserCheck className="w-3 h-3 text-emerald-400" /> শিক্ষক পোর্টাল (হাজিরা ও নম্বর)</Link></li>
-              <li><Link href="/accountant" className="hover:text-amber-400 transition flex items-center gap-1.5"><CreditCard className="w-3 h-3 text-amber-400" /> হিসাব বিভাগ (ফি ও পেমেন্ট)</Link></li>
-            </ul>
-          </div>
-
-          {/* Col 4: Emergency Contacts & Admission */}
-          <div>
-            <h5 className="text-white font-bold mb-3.5 pb-1 border-b border-white/10 font-bengali text-sm">
-              যোগাযোগ ও জরুরি হেল্পলাইন
-            </h5>
-            <p className="text-xs text-slate-300 mb-2 font-mono">+৮৮০ ২-৯৮৭৬৫৪৩ (অফিস)</p>
-            <p className="text-xs text-slate-300 mb-4 font-mono">+৮৮০ ১৭১১-২৩৪৫৬৭ (ভর্তি)</p>
-            <button 
-              onClick={() => setIsAdmissionOpen(true)}
-              className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold py-2.5 rounded-xl text-xs transition shadow-md font-bengali"
-            >
-              অনলাইনে ভর্তি আবেদন ২০২৬-২৭
-            </button>
-          </div>
-
         </div>
 
-        {/* Bottom Bar */}
-        <div className="max-w-7xl mx-auto pt-6 border-t border-slate-800 flex flex-wrap justify-between items-center text-xs text-slate-500 font-bengali gap-2">
-          <div>
+        {/* Bottom Copyright Bar */}
+        <div className="bg-[#071326] border-t border-slate-800">
+          <div className="max-w-7xl mx-auto px-4 py-2.5 text-center text-xs text-slate-400 font-bengali">
             &copy; ২০২৬ বর্ণমালা আইডিয়াল স্কুল (Bornomala Ideal School). সর্বস্বত্ব সংরক্ষিত।
-          </div>
-          <div className="flex items-center gap-3">
-            <span>ঢাকা, বাংলাদেশ</span>
-            <span>•</span>
-            <span className="font-sans text-[11px]">Next.js 14 & Express MongoDB Production Architecture</span>
           </div>
         </div>
       </footer>
