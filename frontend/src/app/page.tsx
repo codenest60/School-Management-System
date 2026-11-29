@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { 
   Clock, Phone, Mail, Calendar, MapPin, ChevronRight, ChevronLeft,
   Bell, Menu, X, Download, ExternalLink, GraduationCap, FileText, CreditCard,
-  Shield, ShieldAlert, LogOut
+  Shield, ShieldAlert, LogOut, Users, User
 } from 'lucide-react';
 import { api, INITIAL_NOTICES, INITIAL_CLASSES } from '@/lib/api';
 import StudentForm, { StudentFormData } from '@/components/shared/StudentForm';
@@ -130,12 +130,29 @@ export default function PublicHomePage() {
   const [activeNav, setActiveNav] = useState<string>('#home');
   const NAV_ITEMS = [
     { id: '#home', label: 'প্রচ্ছদ', isHome: true },
-    { id: '#about', label: 'পরিচিতি' },
+    { id: '#committee', label: 'পরিচালনা পর্ষদ' },
     { id: '#messages', label: 'বাণী' },
     { id: '#calendar', label: 'ক্যালেন্ডার' },
-    { id: '#notices', label: 'বিজ্ঞপ্তি ফলক' },
+    { id: '#notices', label: 'বিজ্ঞপ্তি ফলক', isNoticeModal: true },
     { id: '#gallery', label: 'গ্যালারি' },
     { id: '#contact', label: 'যোগাযোগ' },
+  ];
+
+  // Managing Committee Members — Bornomala Bohumukhi Shomobay Shomity
+  // Add member portrait image paths in `photo` (e.g. '/committee/1.jpg') when ready.
+  const COMMITTEE_MEMBERS = [
+    { id: 1, name: 'Mohammad Saifullah', role: 'President', photo: '' },
+    { id: 2, name: 'Khorshed Alam', role: 'Senior Vice-President', photo: '' },
+    { id: 3, name: 'Rabi Deb', role: 'Vice-President', photo: '' },
+    { id: 4, name: 'Swagatom Dewan', role: 'General Secretary', photo: '' },
+    { id: 5, name: 'Ratan Kumar Roy', role: 'Member', photo: '' },
+    { id: 6, name: 'Bhabatosh Saha', role: 'Member', photo: '' },
+    { id: 7, name: 'Abul Kalam', role: 'Member', photo: '' },
+    { id: 8, name: 'Rowshan Ara', role: 'Member', photo: '' },
+    { id: 9, name: 'Saifuddin Abu Ansari', role: 'Member', photo: '' },
+    { id: 10, name: 'Raihan Akter', role: 'Member', photo: '' },
+    { id: 11, name: 'Liton Kumar Baidya', role: 'Member', photo: '' },
+    { id: 12, name: 'Akra Marma', role: 'Member', photo: '' },
   ];
 
   // 2-Minute Public Website Auto-Logout for Logged-In Users
@@ -197,6 +214,7 @@ export default function PublicHomePage() {
 
   // 6. Navigation & Modals State
   const [isAdmissionOpen, setIsAdmissionOpen] = useState<boolean>(false);
+  const [isNoticeOpen, setIsNoticeOpen] = useState<boolean>(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
   const [admSubmittedId, setAdmSubmittedId] = useState<string | null>(null);
 
@@ -205,6 +223,7 @@ export default function PublicHomePage() {
       if (e.key === 'Escape') {
         setIsMobileMenuOpen(false);
         setIsAdmissionOpen(false);
+        setIsNoticeOpen(false);
         setAdmSubmittedId(null);
       }
     };
@@ -395,6 +414,9 @@ export default function PublicHomePage() {
                     if (item.isHome) {
                       e.preventDefault();
                       window.scrollTo({ top: 0, behavior: 'smooth' });
+                    } else if (item.isNoticeModal) {
+                      e.preventDefault();
+                      setIsNoticeOpen(true);
                     }
                   }}
                   className={`px-3.5 py-2.5 transition-all duration-200 border-b-2 flex items-center gap-1.5 cursor-pointer ${
@@ -476,6 +498,9 @@ export default function PublicHomePage() {
                       if (item.isHome) {
                         e.preventDefault();
                         window.scrollTo({ top: 0, behavior: 'smooth' });
+                      } else if (item.isNoticeModal) {
+                        e.preventDefault();
+                        setIsNoticeOpen(true);
                       }
                     }}
                     className={`px-3 py-2.5 min-h-[44px] rounded-lg flex items-center justify-between transition cursor-pointer ${
@@ -518,7 +543,10 @@ export default function PublicHomePage() {
             <span className="w-2 h-2 rounded-full bg-yellow-300 pulse-dot"></span>
             <span>জরুরি নোটিশ:</span>
           </div>
-          <div className="overflow-hidden relative flex-1 text-xs sm:text-sm font-medium">
+          <div
+            onClick={() => setIsNoticeOpen(true)}
+            className="overflow-hidden relative flex-1 text-xs sm:text-sm font-medium"
+          >
             <div className="animate-marquee hover:pause cursor-pointer whitespace-nowrap">
               ★ শিক্ষাবর্ষ ২০২৬-২০২৭-এর ১ম থেকে ১০ম শ্রেণিতে অনলাইন ভর্তি কার্যক্রম পুরোদমে চলমান রয়েছে।&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
               ★ অর্ধ-বার্ষিক পরীক্ষা ২০২৬ এর সংশোধিত সময়সূচি ও প্রবেশপত্র ডাউনলোডের বিজ্ঞপ্তি প্রকাশ।&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
@@ -526,13 +554,14 @@ export default function PublicHomePage() {
               ★ শিক্ষার্থীদের বকেয়া বেতন ও সেশন ফি অনলাইনে বা হিসাব বিভাগে পরিশোধের আহ্বান জানানো হলো।
             </div>
           </div>
-          <a 
-            href="#notices" 
+          <button 
+            type="button"
+            onClick={() => setIsNoticeOpen(true)}
             className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold bg-white/20 hover:bg-white/30 px-2.5 py-0.5 rounded transition shrink-0"
           >
             <span>সকল নোটিশ</span>
             <ChevronRight className="w-3 h-3" />
-          </a>
+          </button>
         </div>
       </div>
 
@@ -684,328 +713,312 @@ export default function PublicHomePage() {
             <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">ছুটি ও পরীক্ষা</p>
           </a>
 
-          {/* 6. Notices */}
-          <a 
-            href="#notices"
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-xl hover:shadow-2xl transition transform hover:-translate-y-1.5 cursor-pointer text-center group border-t-4 border-t-rose-500"
+          {/* 6. Notices (Opens Notice Board Popup) */}
+          <button 
+            type="button"
+            onClick={() => setIsNoticeOpen(true)}
+            className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-xl hover:shadow-2xl transition transform hover:-translate-y-1.5 cursor-pointer text-center group border-t-4 border-t-rose-500"
           >
             <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950 text-rose-600 mx-auto flex items-center justify-center mb-2.5 group-hover:scale-110 transition">
               <Bell className="w-6 h-6" />
             </div>
             <h3 className="font-extrabold text-xs sm:text-sm text-slate-800 dark:text-slate-100 font-bengali">নোটিশ বোর্ড</h3>
             <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">সকল সার্কুলার</p>
-          </a>
+          </button>
 
         </div>
       </section>
 
-      {/* 7. INSTITUTIONAL MESSAGES (Chairman & Principal's Desk - KCPSC Style) */}
-      <section id="messages" className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-14">
-        <div className="text-center max-w-2xl mx-auto mb-12">
-          <span className="text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-100 dark:bg-blue-950 px-3 py-1 rounded-full font-bengali">
-            নেতৃত্ব ও দিকনির্দেশনা
-          </span>
-          <h3 className="text-2xl sm:text-3xl font-extrabold text-[#0f2e5a] dark:text-blue-400 mt-2 font-bengali">
-            চেয়ারম্যান ও অধ্যক্ষ মহোদয়ের বাণী
-          </h3>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            প্রতিষ্ঠানের লক্ষ্য, শিক্ষাদর্শ ও ভবিষ্যৎ পরিকল্পনা সম্পর্কিত দিকনির্দেশনা
-          </p>
-        </div>
+      {/* 7. MANAGING COMMITTEE (LEFT) + PRESIDENT, HEADMASTER & CALENDAR (RIGHT) */}
+      <section className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-12 sm:py-14">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-stretch">
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          
-          {/* Chairman Desk */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl flex flex-col justify-between relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 rounded-bl-full pointer-events-none" />
-            <div>
-              <div className="flex items-center gap-4 mb-4">
-                <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-[#0f2e5a] to-blue-600 text-white flex items-center justify-center font-bold text-2xl shadow-md border-2 border-amber-400 shrink-0">
-                  CH
+          {/* LEFT COLUMN (7 Cols): Bornomala Bohumukhi Shomobay Shomity — Full Height */}
+          <div id="committee" className="scroll-mt-16 lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-xl flex flex-col">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#0f2e5a] to-blue-600 text-white flex items-center justify-center shadow shrink-0">
+                  <Users className="w-5 h-5" />
                 </div>
                 <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600 bg-amber-50 dark:bg-amber-950/60 px-2.5 py-0.5 rounded-full">
-                    চেয়ারম্যানের বাণী
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 rounded-full font-bengali">
+                    পরিচালনা পর্ষদ
                   </span>
-                  <h4 className="text-lg font-bold text-slate-800 dark:text-slate-100 mt-1 font-bengali">
-                    ব্রিগেডিয়ার জেনারেল (অব.) ড. আসাদুল হক
-                  </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">সভাপতি, পরিচালনা পর্ষদ &bull; বর্ণমালা আইডিয়াল স্কুল</p>
+                  <h3 className="text-lg sm:text-xl font-extrabold text-[#0f2e5a] dark:text-blue-300 mt-1 font-outfit leading-tight">
+                    Bornomala Bohumukhi Shomobay Shomity
+                  </h3>
                 </div>
               </div>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-bengali italic border-l-4 border-amber-500 pl-4 py-1">
-                "শিক্ষাই একটি জাতির আত্মমর্যাদা ও সমৃদ্ধির প্রধান চালিকাশক্তি। বর্ণমালা আইডিয়াল স্কুল কেবল প্রাতিষ্ঠানিক সনদ প্রদানের লক্ষ্যে পরিচালিত হয় না; বরং শিক্ষার্থীদের মেধা, সৃজনশীলতা, দেশপ্রেম ও নৈতিক মূল্যবোধের সমন্বয়ে একবিংশ শতাব্দীর আলোকিত মানুষ হিসেবে গড়ে তুলতে আমরা প্রতিজ্ঞাবদ্ধ। আমি বিশ্বাস করি, সুশৃঙ্খল পরিবেশ ও আধুনিক প্রযুক্তির সর্বোচ্চ ব্যবহারে আমাদের শিক্ষার্থীরা বিশ্বমঞ্চে সাফল্য অর্জন করবে।"
-              </p>
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-full font-bengali">
+                ১২ জন সদস্য
+              </span>
             </div>
-            <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center text-xs">
-              <span className="text-slate-400 font-semibold font-outfit">Governing Body &bull; Khagrachari Sadar, Khagrachari</span>
-              <span className="text-amber-600 font-bold hover:underline cursor-pointer">সম্পূর্ণ বাণী পড়ুন &rarr;</span>
-            </div>
-          </div>
 
-          {/* Principal Desk */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl flex flex-col justify-between relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-bl-full pointer-events-none" />
-            <div>
-              <div className="flex items-center gap-4 mb-4">
-                <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-blue-700 to-indigo-800 text-white flex items-center justify-center font-bold text-2xl shadow-md border-2 border-blue-400 shrink-0">
-                  PR
-                </div>
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 rounded-full">
-                    অধ্যক্ষের বাণী
-                  </span>
-                  <h4 className="text-lg font-bold text-slate-800 dark:text-slate-100 mt-1 font-bengali">
-                    অধ্যক্ষ মোঃ মিজানুর রহমান
-                  </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">প্রতিষ্ঠান প্রধান &bull; এম.এড (ঢাকা বিশ্ববিদ্যালয়)</p>
-                </div>
-              </div>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-bengali italic border-l-4 border-blue-600 pl-4 py-1">
-                "সম্মানিত অভিভাবক ও প্রিয় শিক্ষার্থীবৃন্দ, বর্ণমালা আইডিয়াল স্কুলে আপনাদের সকলকে আন্তরিক শুভেচ্ছা। ২০১৬ সালে প্রতিষ্ঠিত এ বিদ্যাপীঠ আজ খাগড়াছড়ির অন্যতম শ্রেষ্ঠ শিক্ষাপ্রতিষ্ঠান হিসেবে স্বীকৃত। আমরা প্রতিটি শিক্ষার্থীর অন্তর্নিহিত সুপ্ত প্রতিভাকে বিকশিত করতে নিরলস কাজ করে যাচ্ছি। আধুনিক আইসিটি ল্যাব, বিজ্ঞান গবেষণাগার ও দক্ষ শিক্ষক মণ্ডলীর আন্তরিক পাঠদান নিশ্চিত করে প্রতিটি শিক্ষার্থীকে আগামীর জন্য প্রস্তুত করছি।"
-              </p>
-            </div>
-            <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center text-xs">
-              <span className="text-slate-400 font-semibold font-outfit">Principal's Secretariat &bull; Bornomala School</span>
-              <span className="text-blue-600 font-bold hover:underline cursor-pointer">সম্পূর্ণ বাণী পড়ুন &rarr;</span>
-            </div>
-          </div>
+            {/* 12 Committee Member Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-4 flex-1 auto-rows-fr">
+              {COMMITTEE_MEMBERS.map((member) => {
+                const isPresident = member.role === 'President';
+                const isExecutive = member.role !== 'Member';
+                return (
+                  <div
+                    key={member.id}
+                    className={`relative rounded-2xl border p-3.5 sm:p-4 flex flex-col items-center justify-center text-center transition hover:shadow-md ${
+                      isPresident
+                        ? 'bg-amber-50/70 dark:bg-amber-950/20 border-amber-300/80 dark:border-amber-700/60 hover:border-amber-400'
+                        : isExecutive
+                        ? 'bg-blue-50/60 dark:bg-blue-950/20 border-blue-200/80 dark:border-blue-800/60 hover:border-blue-400'
+                        : 'bg-slate-50/80 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-700/70 hover:border-blue-300'
+                    }`}
+                  >
+                    <span className="absolute top-2.5 left-2.5 text-[10px] font-mono font-bold text-slate-400 dark:text-slate-500">
+                      {String(member.id).padStart(2, '0')}
+                    </span>
 
-        </div>
-      </section>
-
-      {/* 8. NOTICE BOARD & ACADEMIC CALENDAR (Split Columns Layout) */}
-      <section id="notices" className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 pt-2 pb-14">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          
-          {/* Left Column: Official Notice Board (7 Cols) */}
-          <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-8 shadow-xl flex flex-col justify-between">
-            <div>
-              <div className="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-red-100 dark:bg-red-950 text-red-600 flex items-center justify-center shrink-0">
-                    <Bell className="w-4 h-4" />
-                  </div>
-                  <h4 className="text-lg sm:text-xl font-extrabold text-[#0f2e5a] dark:text-blue-400 font-bengali">
-                    অফিসিয়াল নোটিশ বোর্ড
-                  </h4>
-                </div>
-
-                {/* Tabs */}
-                <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
-                  {(['All', 'Academic', 'Exam', 'Admission'] as const).map(tab => (
-                    <button
-                      key={tab}
-                      onClick={() => setNoticeTab(tab)}
-                      className={`px-2.5 py-1.5 rounded-lg transition ${
-                        noticeTab === tab
-                          ? 'bg-blue-600 text-white shadow'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                    {/* Member Photo Frame */}
+                    <div
+                      className={`w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border-2 mb-3 flex flex-col items-center justify-center shrink-0 shadow-sm ${
+                        isPresident
+                          ? 'border-amber-400 bg-white dark:bg-slate-900'
+                          : isExecutive
+                          ? 'border-blue-400 bg-white dark:bg-slate-900'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900'
                       }`}
                     >
-                      {tab === 'All' ? 'সকল' : tab === 'Academic' ? 'একাডেমিক' : tab === 'Exam' ? 'পরীক্ষা' : 'ভর্তি'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Notice List */}
-              <div className="space-y-3.5">
-                {filteredNotices.slice(0, 5).map(n => (
-                  <div 
-                    key={n.id}
-                    className="p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700 hover:bg-blue-50/40 dark:hover:bg-blue-950/20 transition flex items-start justify-between gap-3 group"
-                  >
-                    <div className="flex items-start gap-3 min-w-0">
-                      {/* Date Badge */}
-                      <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center flex flex-col justify-center shrink-0">
-                        <span className="text-xs font-black text-blue-700 dark:text-blue-400 leading-tight">
-                          {n.date.split(' ')[1]?.replace(',', '') || '15'}
-                        </span>
-                        <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tighter">
-                          {n.date.split(' ')[0] || 'OCT'}
-                        </span>
-                      </div>
-
-                      {/* Content */}
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 mb-1">
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            n.priority === 'High' 
-                              ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300' 
-                              : 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
-                          }`}>
-                            {n.category}
-                          </span>
-                          <span className="text-[11px] text-slate-400 font-mono">• {n.date}</span>
+                      {member.photo ? (
+                        <img
+                          src={member.photo}
+                          alt={member.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex flex-col items-center justify-center text-slate-400 dark:text-slate-500">
+                          <User className="w-8 h-8 sm:w-9 sm:h-9" />
+                          <span className="text-[9px] uppercase tracking-wider font-semibold mt-0.5">Photo</span>
                         </div>
-                        <h5 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 group-hover:text-blue-600 transition line-clamp-2">
-                          {n.title}
-                        </h5>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-                          {n.content}
-                        </p>
-                      </div>
+                      )}
                     </div>
 
-                    {/* Download Button */}
-                    <button 
-                      onClick={() => alert(`ডাউনলোড হচ্ছে: ${n.title} (PDF Document)`)}
-                      className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white text-slate-600 dark:text-slate-300 transition shrink-0"
-                      title="Download PDF"
-                      aria-label={`Download ${n.title}`}
+                    <h4 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 leading-snug">
+                      {member.name}
+                    </h4>
+                    <span
+                      className={`mt-1.5 inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                        isPresident
+                          ? 'bg-amber-500 text-slate-950'
+                          : isExecutive
+                          ? 'bg-[#0f2e5a] text-white dark:bg-blue-700'
+                          : 'bg-slate-200/80 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
+                      }`}
                     >
-                      <Download className="w-4 h-4" />
-                    </button>
+                      {member.role}
+                    </span>
                   </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap justify-between items-center gap-2 text-xs">
-              <span className="text-slate-400">সর্বমোট {filteredNotices.length} টি বিজ্ঞপ্তি প্রদর্শিত হচ্ছে</span>
-              <a href="#notices" className="text-blue-600 dark:text-blue-400 font-bold hover:underline flex items-center gap-1">
-                <span>নোটিশ আর্কাইভ দেখুন</span>
-                <ChevronRight className="w-4 h-4" />
-              </a>
+                );
+              })}
             </div>
           </div>
 
-          {/* Right Column: Academic Calendar & Events (5 Cols) */}
-          <div id="calendar" className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-8 shadow-xl flex flex-col justify-between">
-            <div>
-              <div className="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-600 flex items-center justify-center shrink-0">
-                    <Calendar className="w-4 h-4" />
+          {/* RIGHT COLUMN (5 Cols): President (Top) -> Headmaster (Middle) -> Academic Calendar (Bottom) */}
+          <div className="lg:col-span-5 flex flex-col gap-6">
+            
+            {/* Leadership Messages Stack */}
+            <div id="messages" className="scroll-mt-16 flex flex-col gap-5">
+              {/* 1. President Desk */}
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col justify-between relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-28 h-28 bg-amber-500/10 rounded-bl-full pointer-events-none" />
+                <div>
+                  <div className="flex items-center gap-3.5 mb-3.5">
+                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#0f2e5a] to-blue-600 text-white flex items-center justify-center font-bold text-xl shadow-md border-2 border-amber-400 shrink-0">
+                      MS
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600 bg-amber-50 dark:bg-amber-950/60 px-2.5 py-0.5 rounded-full">
+                        সভাপতির বাণী
+                      </span>
+                      <h4 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 mt-1 truncate">
+                        Mohammad Shaifullah
+                      </h4>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 font-bengali">
+                        সভাপতি, পরিচালনা পর্ষদ &bull; বর্ণমালা আইডিয়াল স্কুল
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h4 className="text-lg sm:text-xl font-extrabold text-[#0f2e5a] dark:text-blue-400 font-bengali">
-                      একাডেমিক ক্যালেন্ডার
-                    </h4>
-                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                      লাইভ রিয়েলটাইম
-                    </span>
-                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-bengali italic border-l-4 border-amber-500 pl-3.5 py-0.5">
+                    "শিক্ষাই একটি জাতির আত্মমর্যাদা ও সমৃদ্ধির প্রধান চালিকাশক্তি। বর্ণমালা আইডিয়াল স্কুল কেবল প্রাতিষ্ঠানিক সনদ প্রদানের লক্ষ্যে পরিচালিত হয় না; বরং শিক্ষার্থীদের মেধা, সৃজনশীলতা, দেশপ্রেম ও নৈতিক মূল্যবোধের সমন্বয়ে একবিংশ শতাব্দীর আলোকিত মানুষ হিসেবে গড়ে তুলতে আমরা প্রতিজ্ঞাবদ্ধ।"
+                  </p>
                 </div>
-                <div className="flex items-center gap-1 flex-wrap">
-                  <button 
-                    onClick={handlePrevCalMonth} 
-                    className="p-2 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-700 dark:text-slate-300"
-                    title="পূর্ববর্তী মাস"
-                    aria-label="Previous month"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <span className="text-xs font-bold px-2 text-[#0f2e5a] dark:text-blue-300 font-bengali min-w-[96px] sm:min-w-[110px] text-center">
-                    {bnMonths[calMonth]} {toBnDigits(calYear)}
-                  </span>
-                  <button 
-                    onClick={handleNextCalMonth} 
-                    className="p-2 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-700 dark:text-slate-300"
-                    title="পরবর্তী মাস"
-                    aria-label="Next month"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={handleJumpToToday}
-                    className="ml-1 text-[11px] font-bold bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 text-blue-700 dark:text-blue-300 px-2.5 py-1.5 rounded-lg border border-blue-200 dark:border-blue-800 transition font-bengali"
-                    title="আজকের দিনে ফিরে যান"
-                  >
-                    আজ
-                  </button>
+                <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center text-[11px]">
+                  <span className="text-slate-400 font-semibold font-outfit">President &bull; Khagrachari Sadar, Khagrachari</span>
                 </div>
               </div>
 
-              {/* Calendar Grid */}
-              <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center mb-4">
-                {bnDays.map((d, idx) => (
-                  <div key={d} className={`text-[11px] font-bold py-1 font-bengali ${idx === 5 ? 'text-red-500' : 'text-slate-400'}`}>
-                    {d}
+              {/* 2. Headmaster Desk */}
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col justify-between relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-28 h-28 bg-blue-500/10 rounded-bl-full pointer-events-none" />
+                <div>
+                  <div className="flex items-center gap-3.5 mb-3.5">
+                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-700 to-indigo-800 text-white flex items-center justify-center font-bold text-xl shadow-md border-2 border-blue-400 shrink-0">
+                      SD
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 rounded-full">
+                        প্রধান শিক্ষকের বাণী
+                      </span>
+                      <h4 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 mt-1 truncate">
+                        Shagatom Dewan
+                      </h4>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 font-bengali">
+                        প্রতিষ্ঠান প্রধান
+                      </p>
+                    </div>
                   </div>
-                ))}
-                
-                {/* Empty padding slots before day 1 */}
-                {Array.from({ length: firstDayIndex }).map((_, i) => (
-                  <div key={`empty-${i}`} className="h-9"></div>
-                ))}
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-bengali italic border-l-4 border-blue-600 pl-3.5 py-0.5">
+                    "সম্মানিত অভিভাবক ও প্রিয় শিক্ষার্থীবৃন্দ, বর্ণমালা আইডিয়াল স্কুলে আপনাদের সকলকে আন্তরিক শুভেচ্ছা। ২০১৬ সালে প্রতিষ্ঠিত এ বিদ্যাপীঠ খাগড়াছড়ির অন্যতম শ্রেষ্ঠ শিক্ষাপ্রতিষ্ঠান। আমরা প্রতিটি শিক্ষার্থীর অন্তর্নিহিত সুপ্ত প্রতিভা বিকশিত করতে নিরলস কাজ করে যাচ্ছি।"
+                  </p>
+                </div>
+                <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center text-[11px]">
+                  <span className="text-slate-400 font-semibold font-outfit">Headmaster&apos;s Secretariat &bull; Bornomala Ideal School</span>
+                </div>
+              </div>
+            </div>
 
-                {/* Days of Current Month */}
-                {Array.from({ length: totalDaysInMonth }, (_, i) => i + 1).map(day => {
-                  const isToday = isCurrentMonth && day === realTodayDate;
-                  const isSelected = day === selectedDay;
-                  const dayOfWeek = new Date(calYear, calMonth, day).getDay();
-                  const isFriday = dayOfWeek === 5;
-                  const isExam = day === 15 || day === 22;
-                  const isMeeting = day === 28;
-
-                  return (
-                    <button
-                      key={day}
-                      onClick={() => handleSelectDay(day)}
-                      className={`h-9 rounded-xl text-xs font-bold flex flex-col items-center justify-center transition relative ${
-                        isToday 
-                          ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30 font-black ring-2 ring-blue-400' 
-                          : isSelected
-                          ? 'bg-amber-500 text-[#0f2e5a] shadow font-black ring-2 ring-amber-400'
-                          : isExam
-                          ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-                          : isFriday
-                          ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-300'
-                          : isMeeting
-                          ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                          : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
-                      }`}
+            {/* 3. Academic Calendar & Events */}
+            <div id="calendar" className="scroll-mt-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl flex-1 flex flex-col justify-between">
+              <div>
+                <div className="flex flex-wrap justify-between items-center gap-3 mb-5 pb-3.5 border-b border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-600 flex items-center justify-center shrink-0">
+                      <Calendar className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-base sm:text-lg font-extrabold text-[#0f2e5a] dark:text-blue-400 font-bengali">
+                        একাডেমিক ক্যালেন্ডার
+                      </h4>
+                      <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                        লাইভ রিয়েলটাইম
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 flex-wrap">
+                    <button 
+                      onClick={handlePrevCalMonth} 
+                      className="p-2 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-700 dark:text-slate-300"
+                      title="পূর্ববর্তী মাস"
+                      aria-label="Previous month"
                     >
-                      <span>{day}</span>
-                      {isToday && (
-                        <span className="w-1 h-1 rounded-full bg-white absolute bottom-1"></span>
-                      )}
+                      <ChevronLeft className="w-4 h-4" />
                     </button>
-                  );
-                })}
-              </div>
-
-              {/* Event Details Card */}
-              <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-2xl p-4 mt-4">
-                <div className="flex items-center justify-between mb-1">
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${
-                    selectedEvent.type === 'exam' ? 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300' :
-                    selectedEvent.type === 'holiday' ? 'bg-rose-100 text-rose-700 dark:bg-rose-900 dark:text-rose-300' :
-                    selectedEvent.type === 'meeting' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300' :
-                    'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300'
-                  }`}>
-                    {selectedEvent.type === 'exam' ? 'পরীক্ষা' : selectedEvent.type === 'holiday' ? 'ছুটি' : selectedEvent.type === 'meeting' ? 'সভা / ক্লাব' : 'একাডেমিক'}
-                  </span>
-                  <span className="text-[10px] text-slate-400 font-bengali">ইভেন্ট বিবরণী</span>
+                    <span className="text-xs font-bold px-2 text-[#0f2e5a] dark:text-blue-300 font-bengali min-w-[96px] sm:min-w-[110px] text-center">
+                      {bnMonths[calMonth]} {toBnDigits(calYear)}
+                    </span>
+                    <button 
+                      onClick={handleNextCalMonth} 
+                      className="p-2 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-700 dark:text-slate-300"
+                      title="পরবর্তী মাস"
+                      aria-label="Next month"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={handleJumpToToday}
+                      className="ml-1 text-[11px] font-bold bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 text-blue-700 dark:text-blue-300 px-2.5 py-1.5 rounded-lg border border-blue-200 dark:border-blue-800 transition font-bengali"
+                      title="আজকের দিনে ফিরে যান"
+                    >
+                      আজ
+                    </button>
+                  </div>
                 </div>
-                <h5 className="font-bold text-sm text-slate-800 dark:text-slate-100 font-bengali">
-                  {selectedEvent.title}
-                </h5>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-bengali">
-                  {selectedEvent.meta}
-                </p>
+
+                {/* Calendar Grid */}
+                <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center mb-4">
+                  {bnDays.map((d, idx) => (
+                    <div key={d} className={`text-[11px] font-bold py-1 font-bengali ${idx === 5 ? 'text-red-500' : 'text-slate-400'}`}>
+                      {d}
+                    </div>
+                  ))}
+                  
+                  {/* Empty padding slots before day 1 */}
+                  {Array.from({ length: firstDayIndex }).map((_, i) => (
+                    <div key={`empty-${i}`} className="h-9"></div>
+                  ))}
+
+                  {/* Days of Current Month */}
+                  {Array.from({ length: totalDaysInMonth }, (_, i) => i + 1).map(day => {
+                    const isToday = isCurrentMonth && day === realTodayDate;
+                    const isSelected = day === selectedDay;
+                    const dayOfWeek = new Date(calYear, calMonth, day).getDay();
+                    const isFriday = dayOfWeek === 5;
+                    const isExam = day === 15 || day === 22;
+                    const isMeeting = day === 28;
+
+                    return (
+                      <button
+                        key={day}
+                        onClick={() => handleSelectDay(day)}
+                        className={`h-9 rounded-xl text-xs font-bold flex flex-col items-center justify-center transition relative ${
+                          isToday 
+                            ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30 font-black ring-2 ring-blue-400' 
+                            : isSelected
+                            ? 'bg-amber-500 text-[#0f2e5a] shadow font-black ring-2 ring-amber-400'
+                            : isExam
+                            ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+                            : isFriday
+                            ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-300'
+                            : isMeeting
+                            ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                            : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        <span>{day}</span>
+                        {isToday && (
+                          <span className="w-1 h-1 rounded-full bg-white absolute bottom-1"></span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Event Details Card */}
+                <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-2xl p-3.5 mt-3">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${
+                      selectedEvent.type === 'exam' ? 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300' :
+                      selectedEvent.type === 'holiday' ? 'bg-rose-100 text-rose-700 dark:bg-rose-900 dark:text-rose-300' :
+                      selectedEvent.type === 'meeting' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300' :
+                      'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300'
+                    }`}>
+                      {selectedEvent.type === 'exam' ? 'পরীক্ষা' : selectedEvent.type === 'holiday' ? 'ছুটি' : selectedEvent.type === 'meeting' ? 'সভা / ক্লাব' : 'একাডেমিক'}
+                    </span>
+                    <span className="text-[10px] text-slate-400 font-bengali">ইভেন্ট বিবরণী</span>
+                  </div>
+                  <h5 className="font-bold text-sm text-slate-800 dark:text-slate-100 font-bengali">
+                    {selectedEvent.title}
+                  </h5>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-bengali">
+                    {selectedEvent.meta}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-center">
+                <button 
+                  onClick={() => alert("বার্ষিক ক্যালেন্ডার ২০২৬ (PDF) ডাউনলোড হচ্ছে...")}
+                  className="w-full py-2 bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>সম্পূর্ণ একাডেমিক ক্যালেন্ডার (PDF) ডাউনলোড</span>
+                </button>
               </div>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-center">
-              <button 
-                onClick={() => alert("বার্ষিক ক্যালেন্ডার ২০২৬ (PDF) ডাউনলোড হচ্ছে...")}
-                className="w-full py-2 bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>সম্পূর্ণ একাডেমিক ক্যালেন্ডার (PDF) ডাউনলোড</span>
-              </button>
-            </div>
           </div>
 
         </div>
       </section>
 
       {/* 9. PHOTO GALLERY SECTION */}
-      <section id="gallery" className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0">
+      <section id="gallery" className="scroll-mt-16 w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0">
         <div className="bg-white dark:bg-slate-900 py-10 sm:py-12 px-5 sm:px-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl">
           <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-10">
             <div>
@@ -1092,7 +1105,7 @@ export default function PublicHomePage() {
       </section>
 
       {/* 13. CONTACT & CAMPUS LOCATION */}
-      <section id="contact" className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-14">
+      <section id="contact" className="scroll-mt-16 w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-14">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
           
           {/* Contact Details */}
@@ -1340,6 +1353,128 @@ export default function PublicHomePage() {
               />
             )}
 
+          </div>
+        </div>
+      )}
+
+      {/* 16. OFFICIAL NOTICE BOARD POPUP MODAL */}
+      {isNoticeOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsNoticeOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="notice-board-modal-title"
+            className="bg-white dark:bg-slate-900 max-w-3xl w-full rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[90dvh] flex flex-col overflow-hidden"
+          >
+            {/* Modal Header with Top Close Icon */}
+            <div className="flex items-center justify-between gap-3 px-5 sm:px-7 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-red-100 dark:bg-red-950 text-red-600 flex items-center justify-center shrink-0">
+                  <Bell className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h4 id="notice-board-modal-title" className="text-base sm:text-xl font-extrabold text-[#0f2e5a] dark:text-blue-400 font-bengali truncate">
+                    অফিসিয়াল নোটিশ বোর্ড
+                  </h4>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bengali">
+                    বর্ণমালা আইডিয়াল স্কুল &bull; সকল সার্কুলার ও বিজ্ঞপ্তি
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsNoticeOpen(false)}
+                aria-label="Close Notice Board"
+                className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950 dark:hover:text-rose-400 text-slate-600 dark:text-slate-300 flex items-center justify-center transition shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Category Tabs */}
+            <div className="px-5 sm:px-7 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
+                {(['All', 'Academic', 'Exam', 'Admission'] as const).map(tab => (
+                  <button
+                    key={tab}
+                    onClick={() => setNoticeTab(tab)}
+                    className={`px-3 py-1.5 rounded-lg transition ${
+                      noticeTab === tab
+                        ? 'bg-blue-600 text-white shadow'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {tab === 'All' ? 'সকল' : tab === 'Academic' ? 'একাডেমিক' : tab === 'Exam' ? 'পরীক্ষা' : 'ভর্তি'}
+                  </button>
+                ))}
+              </div>
+              <span className="text-xs text-slate-400 font-bengali">
+                সর্বমোট {filteredNotices.length} টি বিজ্ঞপ্তি
+              </span>
+            </div>
+
+            {/* Scrollable Notice List */}
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-3 flex-1">
+              {filteredNotices.length === 0 ? (
+                <div className="text-center py-10 text-sm text-slate-500 font-bengali">
+                  এই বিভাগে কোনো নোটিশ পাওয়া যায়নি।
+                </div>
+              ) : (
+                filteredNotices.map(n => (
+                  <div
+                    key={n.id}
+                    className="p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700 hover:bg-blue-50/40 dark:hover:bg-blue-950/20 transition flex items-start justify-between gap-3 group"
+                  >
+                    <div className="flex items-start gap-3 min-w-0">
+                      {/* Date Badge */}
+                      <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center flex flex-col justify-center shrink-0">
+                        <span className="text-xs font-black text-blue-700 dark:text-blue-400 leading-tight">
+                          {n.date.split(' ')[1]?.replace(',', '') || '15'}
+                        </span>
+                        <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tighter">
+                          {n.date.split(' ')[0] || 'OCT'}
+                        </span>
+                      </div>
+
+                      {/* Content */}
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            n.priority === 'High'
+                              ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
+                              : 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
+                          }`}>
+                            {n.category}
+                          </span>
+                          <span className="text-[11px] text-slate-400 font-mono">• {n.date}</span>
+                        </div>
+                        <h5 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 group-hover:text-blue-600 transition">
+                          {n.title}
+                        </h5>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          {n.content}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Download Button */}
+                    <button
+                      onClick={() => alert(`ডাউনলোড হচ্ছে: ${n.title} (PDF Document)`)}
+                      className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white text-slate-600 dark:text-slate-300 transition shrink-0"
+                      title="Download PDF"
+                      aria-label={`Download ${n.title}`}
+                    >
+                      <Download className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>
       )}
