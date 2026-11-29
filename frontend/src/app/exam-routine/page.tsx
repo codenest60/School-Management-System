@@ -295,7 +295,7 @@ export default function ExamRoutinePage() {
                       বর্ণমালা আইডিয়াল স্কুল (Bornomala Ideal School)
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Dhanmondi, Dhaka-1205 &bull; EIIN: 134215 &bull; Office of the Controller of Examinations
+                      Mahadibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400 &bull; EIIN: 134215 &bull; Office of the Controller of Examinations
                     </p>
                   </div>
                 </div>

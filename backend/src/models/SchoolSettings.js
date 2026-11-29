@@ -6,7 +6,7 @@ const schoolSettingsSchema = new mongoose.Schema({
   bengaliName: { type: String, default: 'বর্ণমালা আইডিয়াল স্কুল' },
   eiin: { type: String, default: '134215' },
   academicYear: { type: String, default: '2026' },
-  address: { type: String, default: 'House 14, Road 5, Dhanmondi, Dhaka - 1205' },
+  address: { type: String, default: 'Mahadibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400' },
   phone: { type: String, default: '+880 2-9876543' },
   email: { type: String, default: 'info@bornomala.edu.bd' }
 }, { timestamps: true });

@@ -472,7 +472,7 @@ export default function PublicResultsPage() {
                       বর্ণমালা আইডিয়াল স্কুল (Bornomala Ideal School)
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      House 14, Road 5, Dhanmondi, Dhaka-1205 &bull; EIIN: 134215
+                      Mahadibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400 &bull; EIIN: 134215
                     </p>
                   </div>
                 </div>

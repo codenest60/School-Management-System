@@ -557,7 +557,7 @@ export default function AccountantPortalPage() {
                 </span>
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block truncate">
-                Bornomala Ideal School &bull; Dhanmondi Campus &bull; Academic Year 2026
+                Bornomala Ideal School &bull; Khagrachari Campus &bull; Academic Year 2026
               </p>
             </div>
           </div>
@@ -1821,8 +1821,8 @@ export default function AccountantPortalPage() {
                 <div className="text-xl font-black tracking-tight text-emerald-700 dark:text-emerald-400">
                   BORNOMALA IDEAL SCHOOL
                 </div>
-                <div className="text-xs font-bangla font-semibold text-slate-600 dark:text-slate-300">
-                  বর্ণমালা আইডিয়াল স্কুল &bull; ধানমন্ডি, ঢাকা-১২০৫
+                <div className="text-xs font-bengla font-semibold text-slate-600 dark:text-slate-300">
+                  বর্ণমালা আইডিয়াল স্কুল &bull; মহাদিবাগ, গঞ্জপাড়া রোড, খাগড়াছড়ি সদর, খাগড়াছড়ি - ৪৪০০
                 </div>
                 <div className="text-[11px] text-slate-400">
                   EIIN: 134215 &bull; Phone: +880 2-9661234 &bull; accounts@bornomala.edu.bd

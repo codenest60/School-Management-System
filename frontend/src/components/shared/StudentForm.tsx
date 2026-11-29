@@ -81,7 +81,7 @@ export default function StudentForm({
   const [form, setForm] = useState<StudentFormData>({
     ...EMPTY_STUDENT_FORM,
     class: isAdmission ? '6' : '10',
-    address: isAdmission ? '' : 'Dhanmondi, Dhaka',
+    address: isAdmission ? '' : 'Khagrachari Sadar, Khagrachari',
     ...initialData,
   });
   const [sameAddress, setSameAddress] = useState(false);

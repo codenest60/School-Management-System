@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { 
   Clock, Phone, Mail, Calendar, MapPin, ChevronRight, ChevronLeft,
   Bell, Menu, X, Download, ExternalLink, GraduationCap, FileText, CreditCard,
-  ShieldAlert, LogOut
+  Shield, ShieldAlert, LogOut
 } from 'lucide-react';
 import { api, INITIAL_NOTICES, INITIAL_CLASSES } from '@/lib/api';
 import StudentForm, { StudentFormData } from '@/components/shared/StudentForm';
@@ -295,11 +295,11 @@ export default function PublicHomePage() {
   });
 
   return (
-    <div className="flex flex-col min-h-dvh bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans selection:bg-blue-600 selection:text-white">
+    <div className="flex flex-col min-h-dvh bg-slate-50 lg:bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans selection:bg-blue-600 selection:text-white">
       
       {/* 1. TOP BAR (Compact Institutional Top Ribbon) */}
-      <div className="bg-[#0b1c34] text-slate-200 text-xs py-1 px-4 border-b border-white/10 shadow-sm">
-        <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
+      <div className="bg-[#0b1c34] text-slate-200 text-xs py-1 px-4 lg:px-0 border-b border-white/10 shadow-sm">
+        <div className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto flex flex-wrap justify-between items-center gap-2">
           {/* Left: Dhaka Realtime Clock (BST) & Date */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1.5 bg-blue-950/80 border border-blue-500/40 px-2.5 py-0.5 rounded-full font-mono font-bold text-blue-300 shadow-inner">
@@ -333,8 +333,8 @@ export default function PublicHomePage() {
       </div>
 
       {/* 2. INSTITUTION BRANDING HEADER (Compact Logo & Title Layout) */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 py-1.5 sm:py-2 px-4 transition-colors">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-2 sm:gap-3">
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 py-1.5 sm:py-2 px-4 lg:px-0 transition-colors">
+        <div className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto flex flex-col md:flex-row justify-between items-center gap-2 sm:gap-3">
           
           {/* Logo & School Name */}
           <Link href="/" className="flex items-center gap-3 group text-left">
@@ -350,12 +350,12 @@ export default function PublicHomePage() {
                 বর্ণমালা আইডিয়াল স্কুল
               </h1>
               <h2 className="text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-300 font-outfit uppercase tracking-wider">
-                Bornomala Ideal School &bull; Dhaka
+                Bornomala Ideal School &bull; Khagrachari
               </h2>
               <div className="flex flex-wrap items-center justify-start gap-1.5 mt-0.5 text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                <span className="text-blue-700 dark:text-blue-400 font-semibold font-bengali">স্থাপিত: ২০০০ খ্রিষ্টাব্দ</span>
+                <span className="text-blue-700 dark:text-blue-400 font-semibold font-bengali">স্থাপিত: ২০১৬ খ্রিষ্টাব্দ</span>
                 <span>•</span>
-                <span>মাধ্যমিক ও উচ্চ মাধ্যমিক শিক্ষা বোর্ড, ঢাকা</span>
+                <span className="font-bengali">মহাদিবাগ, গঞ্জপাড়া রোড, খাগড়াছড়ি সদর, খাগড়াছড়ি - ৪৪০০</span>
               </div>
             </div>
           </Link>
@@ -379,8 +379,8 @@ export default function PublicHomePage() {
       </div>
 
       {/* 3. MAIN NAVIGATION BAR (Compact Deep Navy Blue Aesthetic) */}
-      <header className="bg-[#0f2e5a] text-white sticky top-0 z-40 shadow-lg border-y border-blue-900/60">
-        <div className="max-w-7xl mx-auto px-4 flex justify-between items-center min-h-[2.75rem] gap-3">
+      <header className="sticky top-0 z-40 w-full bg-[#0f2e5a] lg:bg-slate-100/95 dark:lg:bg-slate-950/95 lg:backdrop-blur-sm lg:pt-2">
+        <div className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto bg-[#0f2e5a] text-white px-4 flex justify-between items-center min-h-[2.75rem] gap-3 shadow-lg border-y border-blue-900/60 lg:border lg:rounded-t-xl">
           
           {/* Desktop Navigation Links with dynamic yellow underline indicator */}
           <nav className="hidden lg:flex items-center flex-wrap gap-1 font-semibold text-sm" aria-label="Primary">
@@ -409,7 +409,7 @@ export default function PublicHomePage() {
             })}
           </nav>
 
-          {/* Desktop Quick Button */}
+          {/* Desktop Quick Buttons */}
           <div className="hidden lg:flex items-center gap-2 shrink-0">
             <button 
               onClick={() => setIsAdmissionOpen(true)}
@@ -417,6 +417,13 @@ export default function PublicHomePage() {
             >
               <span>অনলাইন ভর্তি</span>
             </button>
+            <Link 
+              href="/login"
+              className="bg-blue-700/80 hover:bg-blue-600 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg transition flex items-center gap-1.5 border border-blue-400/30 shadow"
+            >
+              <Shield className="w-3.5 h-3.5" />
+              <span>পোর্টাল</span>
+            </Link>
           </div>
 
           {/* Mobile & Tablet Bar */}
@@ -431,6 +438,13 @@ export default function PublicHomePage() {
               >
                 <span>অনলাইন ভর্তি</span>
               </button>
+              <Link 
+                href="/login"
+                className="hidden sm:inline-flex bg-blue-700/80 hover:bg-blue-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition items-center gap-1 border border-blue-400/30"
+              >
+                <Shield className="w-3.5 h-3.5" />
+                <span>পোর্টাল</span>
+              </Link>
               <button
                 type="button"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -448,7 +462,7 @@ export default function PublicHomePage() {
 
         {/* Mobile Dropdown Menu with Smooth Slide */}
         {isMobileMenuOpen && (
-          <div id="mobile-site-menu" className="lg:hidden bg-[#0c2447] border-t border-blue-800 px-4 py-4 space-y-2 animate-in fade-in slide-in-from-top-3 duration-200 max-h-[calc(100dvh-4rem)] overflow-y-auto">
+          <div id="mobile-site-menu" className="lg:hidden bg-[#0c2447] text-white border-t border-blue-800 px-4 py-4 space-y-2 animate-in fade-in slide-in-from-top-3 duration-200 max-h-[calc(100dvh-4rem)] overflow-y-auto">
             <nav className="flex flex-col space-y-1 text-sm font-semibold text-slate-100" aria-label="Mobile Primary">
               {NAV_ITEMS.map((item) => {
                 const isActive = activeNav === item.id;
@@ -477,21 +491,29 @@ export default function PublicHomePage() {
               })}
             </nav>
 
-            <div className="pt-3 border-t border-blue-800 sm:hidden">
+            <div className="pt-3 border-t border-blue-800 grid grid-cols-1 gap-2 sm:hidden">
               <button 
                 onClick={() => { setIsAdmissionOpen(true); setIsMobileMenuOpen(false); }}
                 className="w-full bg-amber-500 hover:bg-amber-400 text-[#0f2e5a] text-xs font-bold py-2.5 min-h-[44px] rounded-lg text-center shadow"
               >
                 অনলাইনে ভর্তি আবেদন
               </button>
+              <Link 
+                href="/login"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="w-full bg-blue-700 hover:bg-blue-600 text-white text-xs font-bold py-2.5 min-h-[44px] rounded-lg text-center flex items-center justify-center gap-1.5 shadow"
+              >
+                <Shield className="w-3.5 h-3.5" />
+                <span>পোর্টাল</span>
+              </Link>
             </div>
           </div>
         )}
       </header>
 
       {/* 4. BREAKING / SCROLLING NOTICE TICKER */}
-      <div className="bg-gradient-to-r from-red-700 via-rose-700 to-red-800 text-white py-1 px-4 shadow-sm border-b border-red-900 overflow-hidden">
-        <div className="max-w-7xl mx-auto flex items-center gap-3">
+      <div className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto bg-gradient-to-r from-red-700 via-rose-700 to-red-800 text-white py-1 px-4 shadow-sm border-b border-red-900 overflow-hidden">
+        <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5 bg-black/30 backdrop-blur-sm px-2.5 py-0.5 rounded-md text-xs font-extrabold shrink-0 border border-white/20 tracking-wide font-bengali">
             <span className="w-2 h-2 rounded-full bg-yellow-300 pulse-dot"></span>
             <span>জরুরি নোটিশ:</span>
@@ -516,12 +538,12 @@ export default function PublicHomePage() {
 
       {/* 5. HERO BANNER SLIDER WITH SMOOTH TRANSITION */}
       <section 
-        className="relative w-full overflow-hidden bg-slate-900 text-white select-none group"
+        className="relative w-full lg:w-[86%] lg:max-w-[1220px] mx-auto overflow-hidden bg-slate-900 text-white select-none group lg:shadow-xl"
         onMouseEnter={() => setIsSliderPaused(true)}
         onMouseLeave={() => setIsSliderPaused(false)}
       >
         {/* Slider Container */}
-        <div className="relative w-full grid grid-cols-1 grid-rows-1 h-[240px] sm:h-[340px] md:h-[440px] lg:h-[520px]">
+        <div className="relative w-full grid grid-cols-1 grid-rows-1 h-[240px] sm:h-[340px] md:h-[440px] lg:h-[500px]">
           
           {bannerSlides.map((slide, idx) => {
             const isActive = idx === currentSlide;
@@ -599,7 +621,7 @@ export default function PublicHomePage() {
       </section>
 
       {/* 6. QUICK SERVICES / IMPORTANT FEATURES RIBBON (KCPSC 6-Card Grid) */}
-      <section className="max-w-7xl mx-auto px-4 -mt-6 sm:-mt-10 relative z-30">
+      <section className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-6 -mt-6 sm:-mt-10 relative z-30">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
           
           {/* 1. Exam Routine */}
@@ -678,7 +700,7 @@ export default function PublicHomePage() {
       </section>
 
       {/* 7. INSTITUTIONAL MESSAGES (Chairman & Principal's Desk - KCPSC Style) */}
-      <section id="messages" className="max-w-7xl mx-auto px-4 py-16">
+      <section id="messages" className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-14">
         <div className="text-center max-w-2xl mx-auto mb-12">
           <span className="text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-100 dark:bg-blue-950 px-3 py-1 rounded-full font-bengali">
             নেতৃত্ব ও দিকনির্দেশনা
@@ -716,7 +738,7 @@ export default function PublicHomePage() {
               </p>
             </div>
             <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center text-xs">
-              <span className="text-slate-400 font-semibold font-outfit">Governing Body &bull; Dhanmondi, Dhaka</span>
+              <span className="text-slate-400 font-semibold font-outfit">Governing Body &bull; Khagrachari Sadar, Khagrachari</span>
               <span className="text-amber-600 font-bold hover:underline cursor-pointer">সম্পূর্ণ বাণী পড়ুন &rarr;</span>
             </div>
           </div>
@@ -740,7 +762,7 @@ export default function PublicHomePage() {
                 </div>
               </div>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-bengali italic border-l-4 border-blue-600 pl-4 py-1">
-                "সম্মানিত অভিভাবক ও প্রিয় শিক্ষার্থীবৃন্দ, বর্ণমালা আইডিয়াল স্কুলে আপনাদের সকলকে আন্তরিক শুভেচ্ছা। ২০০০ সালে প্রতিষ্ঠিত এ বিদ্যাপীঠ আজ ঢাকা মহানগরীর অন্যতম শ্রেষ্ঠ শিক্ষাপ্রতিষ্ঠান হিসেবে স্বীকৃত। আমরা প্রতিটি শিক্ষার্থীর অন্তর্নিহিত সুপ্ত প্রতিভাকে বিকশিত করতে নিরলস কাজ করে যাচ্ছি। আধুনিক আইসিটি ল্যাব, বিজ্ঞান গবেষণাগার ও দক্ষ শিক্ষক মণ্ডলীর আন্তরিক পাঠদান নিশ্চিত করে প্রতিটি শিক্ষার্থীকে আগামীর জন্য প্রস্তুত করছি।"
+                "সম্মানিত অভিভাবক ও প্রিয় শিক্ষার্থীবৃন্দ, বর্ণমালা আইডিয়াল স্কুলে আপনাদের সকলকে আন্তরিক শুভেচ্ছা। ২০১৬ সালে প্রতিষ্ঠিত এ বিদ্যাপীঠ আজ খাগড়াছড়ির অন্যতম শ্রেষ্ঠ শিক্ষাপ্রতিষ্ঠান হিসেবে স্বীকৃত। আমরা প্রতিটি শিক্ষার্থীর অন্তর্নিহিত সুপ্ত প্রতিভাকে বিকশিত করতে নিরলস কাজ করে যাচ্ছি। আধুনিক আইসিটি ল্যাব, বিজ্ঞান গবেষণাগার ও দক্ষ শিক্ষক মণ্ডলীর আন্তরিক পাঠদান নিশ্চিত করে প্রতিটি শিক্ষার্থীকে আগামীর জন্য প্রস্তুত করছি।"
               </p>
             </div>
             <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center text-xs">
@@ -753,7 +775,7 @@ export default function PublicHomePage() {
       </section>
 
       {/* 8. NOTICE BOARD & ACADEMIC CALENDAR (Split Columns Layout) */}
-      <section id="notices" className="max-w-7xl mx-auto px-4 pt-4 pb-16">
+      <section id="notices" className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 pt-2 pb-14">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           
           {/* Left Column: Official Notice Board (7 Cols) */}
@@ -983,8 +1005,8 @@ export default function PublicHomePage() {
       </section>
 
       {/* 9. PHOTO GALLERY SECTION */}
-      <section id="gallery" className="bg-slate-100/70 dark:bg-slate-900/40 py-16 px-4 border-t border-slate-200 dark:border-slate-800">
-        <div className="max-w-7xl mx-auto">
+      <section id="gallery" className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0">
+        <div className="bg-white dark:bg-slate-900 py-10 sm:py-12 px-5 sm:px-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl">
           <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-10">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-100 dark:bg-blue-950 px-3 py-1 rounded-full font-bengali">
@@ -1070,7 +1092,7 @@ export default function PublicHomePage() {
       </section>
 
       {/* 13. CONTACT & CAMPUS LOCATION */}
-      <section id="contact" className="max-w-7xl mx-auto px-4 py-16">
+      <section id="contact" className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-14">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
           
           {/* Contact Details */}
@@ -1090,7 +1112,7 @@ export default function PublicHomePage() {
                 <MapPin className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
                 <div className="text-xs sm:text-sm font-bengali">
                   <strong className="text-slate-800 dark:text-slate-100">ক্যাম্পাস ঠিকানা:</strong><br />
-                  বর্ণমালা আইডিয়াল স্কুল, হাউস ১৪, রোড ৫, ধানমন্ডি, ঢাকা - ১২০৫, বাংলাদেশ
+                  বর্ণমালা আইডিয়াল স্কুল, মহাদিবাগ, গঞ্জপাড়া রোড, খাগড়াছড়ি সদর, খাগড়াছড়ি - ৪৪০০, বাংলাদেশ
                 </div>
               </div>
 
@@ -1185,7 +1207,7 @@ export default function PublicHomePage() {
 
       {/* 14. SIMPLE INSTITUTIONAL FOOTER */}
       <footer className="bg-[#0b1c34] text-slate-300 mt-auto border-t-4 border-amber-500">
-        <div className="max-w-7xl mx-auto px-4 py-8 sm:py-10">
+        <div className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-8 sm:py-10">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-center">
             
             {/* Col 1: Important Links */}
@@ -1248,7 +1270,7 @@ export default function PublicHomePage() {
               <h5 className="text-base sm:text-lg font-bold text-white mb-3 font-outfit">Our Address</h5>
               <div className="text-xs sm:text-sm space-y-1 text-slate-300">
                 <p className="font-semibold text-white">Bornomala Ideal School</p>
-                <p>House 14, Road 5, Dhanmondi, Dhaka - 1205, Bangladesh.</p>
+                <p>Mahadibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400.</p>
                 <p className="font-mono">+880 2-9876543, +880 1711-234567</p>
                 <p>Email: info@bornomalaschool.edu.bd</p>
               </div>
@@ -1259,7 +1281,7 @@ export default function PublicHomePage() {
 
         {/* Bottom Copyright Bar */}
         <div className="bg-[#071326] border-t border-slate-800">
-          <div className="max-w-7xl mx-auto px-4 py-2.5 text-center text-xs text-slate-400 font-bengali">
+          <div className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-2.5 text-center text-xs text-slate-400 font-bengali">
             &copy; ২০২৬ বর্ণমালা আইডিয়াল স্কুল (Bornomala Ideal School). সর্বস্বত্ব সংরক্ষিত।
           </div>
         </div>
@@ -1275,7 +1297,7 @@ export default function PublicHomePage() {
                 <h4 className="text-lg font-bold text-slate-800 dark:text-slate-100 font-bengali">
                   অনলাইন ভর্তি আবেদন ফরম ২০২৬-২০২৭
                 </h4>
-                <p className="text-[11px] text-slate-500">বর্ণমালা আইডিয়াল স্কুল &bull; ধানমন্ডি, ঢাকা</p>
+                <p className="text-[11px] text-slate-500">বর্ণমালা আইডিয়াল স্কুল &bull; খাগড়াছড়ি সদর, খাগড়াছড়ি - ৪৪০০</p>
               </div>
               <button 
                 onClick={() => { setIsAdmissionOpen(false); setAdmSubmittedId(null); }}

@@ -1065,7 +1065,7 @@ export default function AdminPortalPage() {
       <body>
         <div class="header">
           <h1>Bornomala Ideal School (বর্ণমালা আইডিয়াল স্কুল)</h1>
-          <p>Dhanmondi, Dhaka &bull; EIIN: 134215 &bull; Generated on ${todayStr}</p>
+          <p>Mahadibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400 &bull; EIIN: 134215 &bull; Generated on ${todayStr}</p>
           <span class="badge">INCOME &amp; EXPENSE FINANCIAL STATEMENT</span>
         </div>
 

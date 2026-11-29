@@ -419,7 +419,7 @@ export const INITIAL_SCHOOL_SETTINGS = {
   bengaliName: "বর্ণমালা আইডিয়াল স্কুল",
   eiin: "134215",
   academicYear: "2026",
-  address: "House 14, Road 5, Dhanmondi, Dhaka - 1205",
+  address: "Mahadibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400",
   phone: "+880 2-9876543",
   email: "info@bornomala.edu.bd"
 };

@@ -141,7 +141,7 @@ export default function LoginPage() {
             <img src="/logo.png" alt="Logo" className="w-11 h-11 md:w-12 md:h-12 object-contain shrink-0" />
             <div className="min-w-0">
               <h2 className="text-lg sm:text-xl font-extrabold tracking-tight">Bornomala Ideal School</h2>
-              <p className="text-xs text-blue-200 font-bengali">বর্ণমালা আইডিয়াল স্কুল • ESTD 2000</p>
+              <p className="text-xs text-blue-200 font-bengali">বর্ণমালা আইডিয়াল স্কুল • ESTD 2016</p>
             </div>
           </div>
 
@@ -174,7 +174,7 @@ export default function LoginPage() {
         </div>
 
         <div className="hidden md:block text-[11px] text-slate-400 border-t border-white/10 pt-4">
-          &copy; 2026 Bornomala Ideal School. Registered under Board of Intermediate &amp; Secondary Education, Dhaka (EIIN: 134215).
+          &copy; 2026 Bornomala Ideal School. Mahadibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400 (EIIN: 134215).
         </div>
       </div>
 

@@ -24,7 +24,7 @@ const studentSchema = new mongoose.Schema({
   motherName: { type: String },
   motherPhone: { type: String },
   motherOccupation: { type: String },
-  address: { type: String, default: 'Dhanmondi, Dhaka' },
+  address: { type: String, default: 'Khagrachari Sadar, Khagrachari' },
   permanentAddress: { type: String },
   avatarColor: { type: String, default: '#4f46e5' },
   avatarInitial: { type: String, default: 'RA' },

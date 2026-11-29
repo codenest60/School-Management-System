@@ -442,7 +442,7 @@ export default function TeacherPortalPage() {
       <body>
         <div class="header">
           <h1>Bornomala Ideal School (বর্ণমালা আইডিয়াল স্কুল)</h1>
-          <p>Dhanmondi, Dhaka &bull; EIIN: 134215 &bull; Official Academic Evaluation Report</p>
+          <p>Mahadibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400 &bull; EIIN: 134215 &bull; Official Academic Evaluation Report</p>
         </div>
         <div class="meta">
           <div><strong>Class:</strong> Class ${selectedClass} (${secLabel})</div>
@@ -1709,7 +1709,7 @@ export default function TeacherPortalPage() {
               </div>
               <div className="flex flex-wrap justify-between gap-2">
                 <span className="text-slate-400">Address:</span>
-                <span className="font-semibold text-right">{selectedStudentForModal.address || 'Dhaka, Bangladesh'}</span>
+                <span className="font-semibold text-right">{selectedStudentForModal.address || 'Khagrachari, Bangladesh'}</span>
               </div>
               <div className="flex flex-wrap justify-between gap-2">
                 <span className="text-slate-400">Blood Group:</span>
