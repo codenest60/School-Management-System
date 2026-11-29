@@ -244,8 +244,8 @@ export default function AdmissionsTab({
 
       {/* Applications Table */}
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs sm:text-sm min-w-[760px]">
+        <div tabIndex={0} role="region" aria-label="Admission Applications" className="responsive-table-wrap">
+          <table className="responsive-stack-table w-full text-xs sm:text-sm min-w-[760px]">
             <thead>
               <tr className="bg-gray-50 dark:bg-slate-800/80 text-gray-500 border-b border-gray-100 dark:border-slate-800">
                 <th className="text-left px-4 py-3 font-semibold">Applicant</th>
@@ -270,7 +270,7 @@ export default function AdmissionsTab({
                   const sName = app.studentName || app.name;
                   return (
                     <tr key={app.appId} className="hover:bg-gray-50/60 dark:hover:bg-slate-800/40">
-                      <td className="px-4 py-3">
+                      <td data-label="Applicant" className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           {app.photo ? (
                             <img
@@ -291,27 +291,27 @@ export default function AdmissionsTab({
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs text-indigo-600 dark:text-indigo-400 font-semibold">
+                      <td data-label="App ID" className="px-4 py-3 font-mono text-xs text-indigo-600 dark:text-indigo-400 font-semibold">
                         {app.appId}
                       </td>
-                      <td className="px-4 py-3 font-semibold text-gray-700 dark:text-slate-200">
+                      <td data-label="Class & Section" className="px-4 py-3 font-semibold text-gray-700 dark:text-slate-200">
                         {app.applyingClass || `Class ${app.class}`}
                         {app.section ? ` - ${app.section}` : ''}
                       </td>
-                      <td className="px-4 py-3 text-xs text-gray-600 dark:text-slate-300">
+                      <td data-label="Parents" className="px-4 py-3 text-xs text-gray-600 dark:text-slate-300">
                         <div className="font-semibold">{app.fatherName || app.guardianName || '-'}</div>
                         {app.motherName && (
                           <div className="text-[11px] text-gray-400">M: {app.motherName}</div>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-xs font-mono text-gray-600 dark:text-slate-300">
+                      <td data-label="Phones" className="px-4 py-3 text-xs font-mono text-gray-600 dark:text-slate-300">
                         <div>{app.phone || '-'}</div>
                         {app.secondaryPhone && (
                           <div className="text-[11px] text-gray-400">{app.secondaryPhone}</div>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-xs text-gray-400 font-mono">{app.date}</td>
-                      <td className="px-4 py-3">
+                      <td data-label="Date" className="px-4 py-3 text-xs text-gray-400 font-mono">{app.date}</td>
+                      <td data-label="Status" className="px-4 py-3">
                         <span
                           className={`px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap ${statusBadge(
                             app.status
@@ -320,7 +320,7 @@ export default function AdmissionsTab({
                           {app.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td data-label="Actions" className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1">
                           <button
                             onClick={() => openDetails(app)}
@@ -333,7 +333,8 @@ export default function AdmissionsTab({
                           {app.status !== 'Approved' && (
                             <button
                               onClick={() => handleApprove(app)}
-                              className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-600"
+                              className="p-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-600"
+                              aria-label="Quick Approve & Add to Students"
                               title="Quick Approve & Add to Students"
                             >
                               <CheckCircle2 size={15} />
@@ -342,7 +343,8 @@ export default function AdmissionsTab({
                           {app.status !== 'Rejected' && app.status !== 'Approved' && (
                             <button
                               onClick={() => handleReject(app)}
-                              className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-500"
+                              className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-500"
+                              aria-label="Reject Application"
                               title="Reject Application"
                             >
                               <XCircle size={15} />
@@ -350,7 +352,8 @@ export default function AdmissionsTab({
                           )}
                           <button
                             onClick={() => handleDeleteAdmission(app)}
-                            className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600"
+                            className="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600"
+                            aria-label="Delete Application"
                             title="Delete Application"
                           >
                             <Trash2 size={15} />
@@ -494,7 +497,7 @@ export default function AdmissionsTab({
                   <UserCheck size={15} />
                   <span>Enrollment Assignment (Adds Student to Admin Students List)</span>
                 </div>
-                <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div>
                     <label className="text-[11px] text-gray-600 dark:text-slate-300 block mb-1">
                       Assign Section

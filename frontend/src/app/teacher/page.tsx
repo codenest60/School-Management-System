@@ -161,6 +161,18 @@ export default function TeacherPortalPage() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSidebarOpen(false);
+        setHwModalOpen(false);
+        setSelectedStudentForModal(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   // Filter students for active class
   const classStudents = useMemo(() => {
     return students.filter(s => {
@@ -487,11 +499,11 @@ export default function TeacherPortalPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans">
+    <div className="flex min-h-dvh bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans">
       
       {/* ─── TOAST NOTIFICATION ─────────────────────────────────────── */}
       {toastMessage && (
-        <div className="fixed top-5 right-5 z-50 bg-indigo-600 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-fade-in">
+        <div className="fixed top-4 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-sm z-50 bg-indigo-600 text-white px-4 sm:px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-fade-in">
           <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
           <span className="text-sm font-semibold">{toastMessage}</span>
         </div>
@@ -506,7 +518,7 @@ export default function TeacherPortalPage() {
       )}
 
       {/* ─── LEFT SIDEBAR ────────────────────────────────────────── */}
-      <aside className={`fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 text-white flex flex-col transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 border-r border-slate-800`}>
+      <aside id="teacher-sidebar" className={`fixed inset-y-0 left-0 z-40 w-64 max-w-[80dvw] md:max-w-none h-[100svh] bg-slate-900 text-white flex flex-col transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 border-r border-slate-800`}>
         {/* Brand */}
         <div className="p-5 border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -518,7 +530,12 @@ export default function TeacherPortalPage() {
               <div className="text-[11px] text-indigo-400 font-mono">Academic Portal</div>
             </div>
           </div>
-          <button onClick={() => setSidebarOpen(false)} className="md:hidden text-slate-400 hover:text-white">
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Close sidebar"
+            className="md:hidden min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-slate-800"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -586,41 +603,49 @@ export default function TeacherPortalPage() {
       <div className="flex-1 md:ml-64 flex flex-col min-w-0">
         
         {/* Top Header */}
-        <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 md:px-8 py-3.5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 md:px-8 py-3 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
+              type="button"
               onClick={() => setSidebarOpen(true)}
-              className="md:hidden p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+              aria-label="Open navigation menu"
+              aria-expanded={sidebarOpen}
+              aria-controls="teacher-sidebar"
+              className="md:hidden shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               <Menu className="w-4 h-4" />
             </button>
-            <div>
-              <h1 className="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                <span>Teacher Academic Desk</span>
-                <span className="text-xs font-normal text-indigo-600 bg-indigo-50 dark:bg-indigo-950/40 px-2.5 py-0.5 rounded-full border border-indigo-200 dark:border-indigo-800">
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 min-w-0">
+                <span className="truncate">Teacher Academic Desk</span>
+                <span className="hidden sm:inline-flex shrink-0 text-xs font-normal text-indigo-600 bg-indigo-50 dark:bg-indigo-950/40 px-2.5 py-0.5 rounded-full border border-indigo-200 dark:border-indigo-800">
                   Senior Faculty
                 </span>
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
+              <p className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block truncate">
                 Mathematics &amp; Physics Department &bull; Class 10 Wing
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
+              type="button"
               onClick={() => { setTab('attendance'); }}
-              className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition shadow-sm"
+              className="flex items-center gap-1.5 sm:gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 sm:px-3.5 min-h-[40px] rounded-xl transition shadow-sm"
             >
-              <UserCheck className="w-3.5 h-3.5" />
-              <span>Mark Today's Attendance</span>
+              <UserCheck className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">Attendance</span>
+              <span className="hidden sm:inline">Mark Today&apos;s Attendance</span>
             </button>
             <button
+              type="button"
               onClick={() => { setHwModalOpen(true); }}
-              className="hidden sm:flex items-center gap-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold px-3 py-2 rounded-xl transition"
+              aria-label="Give Homework"
+              className="flex items-center gap-1.5 sm:gap-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold px-2.5 sm:px-3 min-h-[40px] rounded-xl transition"
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Give Homework</span>
+              <Plus className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Give Homework</span>
             </button>
           </div>
         </header>
@@ -927,15 +952,15 @@ export default function TeacherPortalPage() {
                   <p className="text-xs text-slate-400">View student contacts, guardian information, and attendance</p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="relative">
-                    <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+                <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                  <div className="relative w-full sm:w-56">
+                    <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
                     <input
                       type="text"
                       placeholder="Search student..."
                       value={searchQuery}
                       onChange={e => setSearchQuery(e.target.value)}
-                      className="pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                   </div>
 
@@ -963,8 +988,8 @@ export default function TeacherPortalPage() {
               </div>
 
               {/* Table */}
-              <div className="overflow-x-auto -mx-2 sm:mx-0">
-                <table className="w-full text-left text-xs min-w-[550px]">
+              <div className="responsive-table-wrap overflow-x-auto -mx-2 sm:mx-0" tabIndex={0} role="region" aria-label="My students list">
+                <table className="responsive-stack-table w-full text-left text-xs min-w-[550px]">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
                       <th className="py-3">Roll #</th>
@@ -979,24 +1004,25 @@ export default function TeacherPortalPage() {
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {classStudents.map(st => (
                       <tr key={st.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
-                        <td className="py-3.5 font-bold font-mono text-indigo-600">{st.roll}</td>
-                        <td className="py-3.5 font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-full text-white text-[10px] font-bold flex items-center justify-center" style={{ backgroundColor: st.avatarColor || '#4f46e5' }}>
+                        <td data-label="Roll #" className="py-3.5 font-bold font-mono text-indigo-600">{st.roll}</td>
+                        <td data-label="Student Name" className="py-3.5 font-bold text-slate-800 dark:text-slate-100 flex items-center justify-end sm:justify-start gap-2">
+                          <div className="w-7 h-7 rounded-full text-white text-[10px] font-bold flex items-center justify-center shrink-0" style={{ backgroundColor: st.avatarColor || '#4f46e5' }}>
                             {st.avatarInitial || st.name.slice(0, 2).toUpperCase()}
                           </div>
                           <span>{st.name}</span>
                         </td>
-                        <td className="py-3.5 font-mono text-slate-500">{st.id}</td>
-                        <td className="py-3.5 text-slate-600 dark:text-slate-300">Class {st.class}-{st.section}</td>
-                        <td className="py-3.5">
+                        <td data-label="Student ID" className="py-3.5 font-mono text-slate-500">{st.id}</td>
+                        <td data-label="Class" className="py-3.5 text-slate-600 dark:text-slate-300">Class {st.class}-{st.section}</td>
+                        <td data-label="Guardian" className="py-3.5">
                           <div className="font-semibold text-slate-800 dark:text-slate-200">{st.guardian?.name || 'N/A'}</div>
                           <div className="text-[11px] text-slate-400">{st.guardian?.phone || st.phone}</div>
                         </td>
-                        <td className="py-3.5 font-bold text-emerald-600">{st.attendance || 95}%</td>
-                        <td className="py-3.5 text-right">
+                        <td data-label="Attendance" className="py-3.5 font-bold text-emerald-600">{st.attendance || 95}%</td>
+                        <td data-label="Profile" className="py-3.5 text-right">
                           <button
+                            type="button"
                             onClick={() => setSelectedStudentForModal(st)}
-                            className="px-3 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 rounded-lg font-bold text-xs transition inline-flex items-center gap-1"
+                            className="px-3 py-1.5 min-h-[36px] bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 rounded-lg font-bold text-xs transition inline-flex items-center gap-1"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             <span>View</span>
@@ -1078,8 +1104,8 @@ export default function TeacherPortalPage() {
               </div>
 
               {/* Attendance Table */}
-              <div className="overflow-x-auto -mx-2 sm:mx-0">
-                <table className="w-full text-left text-xs min-w-[550px]">
+              <div className="responsive-table-wrap overflow-x-auto -mx-2 sm:mx-0" tabIndex={0} role="region" aria-label="Attendance worksheet">
+                <table className="responsive-stack-table w-full text-left text-xs min-w-[550px]">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
                       <th className="py-3">Roll</th>
@@ -1091,7 +1117,7 @@ export default function TeacherPortalPage() {
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {classStudents.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="py-8 text-center text-slate-400">
+                        <td colSpan={4} className="stack-cell py-8 text-center text-slate-400">
                           No students found in Class {selectedClass} ({selectedSection === 'all' ? 'All Sections' : `Section ${selectedSection}`}). Try selecting All Sections or another class.
                         </td>
                       </tr>
@@ -1100,18 +1126,19 @@ export default function TeacherPortalPage() {
                       const currentStatus = getStudentAttStatus(st.id);
                       return (
                         <tr key={st.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition">
-                          <td className="py-3 font-mono font-bold text-indigo-600">{st.roll}</td>
-                          <td className="py-3 font-bold text-slate-800 dark:text-slate-100">{st.name}</td>
-                          <td className="py-3 font-mono text-slate-400">{st.id}</td>
-                          <td className="py-3">
-                            <div className="flex items-center justify-center gap-2">
+                          <td data-label="Roll" className="py-3 font-mono font-bold text-indigo-600">{st.roll}</td>
+                          <td data-label="Student Name" className="py-3 font-bold text-slate-800 dark:text-slate-100">{st.name}</td>
+                          <td data-label="Student ID" className="py-3 font-mono text-slate-400">{st.id}</td>
+                          <td data-label="Status (P/A/L/E)" className="py-3">
+                            <div className="flex items-center justify-end sm:justify-center gap-2">
                               {(['P', 'A', 'L', 'E'] as const).map(sCode => {
                                 const active = currentStatus === sCode;
                                 return (
                                   <button
+                                    type="button"
                                     key={sCode}
                                     onClick={() => setStudentStatus(st.id, sCode)}
-                                    className={`w-9 h-8 rounded-xl font-bold text-xs transition flex items-center justify-center ${
+                                    className={`w-10 h-10 sm:w-9 sm:h-8 rounded-xl font-bold text-xs transition flex items-center justify-center ${
                                       active
                                         ? sCode === 'P' ? 'bg-emerald-600 text-white shadow-md shadow-emerald-900/30' :
                                           sCode === 'A' ? 'bg-rose-600 text-white shadow-md shadow-rose-900/30' :
@@ -1278,8 +1305,8 @@ export default function TeacherPortalPage() {
               </div>
 
               {/* Marks Worksheet Table */}
-              <div className="overflow-x-auto -mx-2 sm:mx-0">
-                <table className="w-full text-left text-xs min-w-[650px]">
+              <div className="responsive-table-wrap overflow-x-auto -mx-2 sm:mx-0" tabIndex={0} role="region" aria-label="Marks entry worksheet">
+                <table className="responsive-stack-table w-full text-left text-xs min-w-[650px]">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
                       <th className="py-3">Roll</th>
@@ -1294,7 +1321,7 @@ export default function TeacherPortalPage() {
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {classStudents.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="py-8 text-center text-slate-400">
+                        <td colSpan={7} className="stack-cell py-8 text-center text-slate-400">
                           No students found in Class {selectedClass} ({selectedSection === 'all' ? 'All Sections' : `Section ${selectedSection}`}). Try selecting All Sections or another class.
                         </td>
                       </tr>
@@ -1305,10 +1332,10 @@ export default function TeacherPortalPage() {
                       const pct = effectiveMaxMarks > 0 ? (curMark / effectiveMaxMarks) * 100 : 0;
                       return (
                         <tr key={st.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition">
-                          <td className="py-3 font-mono font-bold text-indigo-600">{st.roll}</td>
-                          <td className="py-3 font-bold text-slate-800 dark:text-slate-100">{st.name}</td>
-                          <td className="py-3 font-mono text-slate-400">{st.id}</td>
-                          <td className="py-3">
+                          <td data-label="Roll" className="py-3 font-mono font-bold text-indigo-600">{st.roll}</td>
+                          <td data-label="Student Name" className="py-3 font-bold text-slate-800 dark:text-slate-100">{st.name}</td>
+                          <td data-label="Student ID" className="py-3 font-mono text-slate-400">{st.id}</td>
+                          <td data-label={`Mark (/${effectiveMaxMarks})`} className="py-3">
                             {canEditMarks ? (
                               <input
                                 type="number"
@@ -1316,7 +1343,7 @@ export default function TeacherPortalPage() {
                                 max={effectiveMaxMarks}
                                 value={curMark}
                                 onChange={e => setDraftMarksMap({ ...draftMarksMap, [st.id]: Number(e.target.value) })}
-                                className="w-20 p-2 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-800 font-bold text-center outline-none focus:ring-2 focus:ring-indigo-500"
+                                className="w-20 p-2 min-h-[40px] rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-800 font-bold text-center outline-none focus:ring-2 focus:ring-indigo-500"
                               />
                             ) : (
                               <span className="inline-block w-20 p-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-center text-slate-800 dark:text-slate-100">
@@ -1324,15 +1351,15 @@ export default function TeacherPortalPage() {
                               </span>
                             )}
                           </td>
-                          <td className="py-3">
+                          <td data-label="Grade" className="py-3">
                             <span className={`px-2.5 py-1 rounded-lg font-bold text-xs ${evalResult.color}`}>
                               {evalResult.grade}
                             </span>
                           </td>
-                          <td className="py-3 font-mono font-bold text-slate-700 dark:text-slate-300">
+                          <td data-label="GPA" className="py-3 font-mono font-bold text-slate-700 dark:text-slate-300">
                             {evalResult.point}
                           </td>
-                          <td className="py-3 text-right text-slate-500">
+                          <td data-label="Remarks" className="py-3 text-right text-slate-500">
                             {pct >= 80 ? 'Outstanding' : pct >= 70 ? 'Very Good' : pct >= 60 ? 'Satisfactory' : pct >= 33 ? 'Passed' : 'Needs Practice'}
                           </td>
                         </tr>
@@ -1423,8 +1450,8 @@ export default function TeacherPortalPage() {
                 <p className="text-xs text-slate-400">Class routine for Mr. Farhan Hossain (Senior Faculty)</p>
               </div>
 
-              <div className="overflow-x-auto -mx-2 sm:mx-0">
-                <table className="w-full text-left text-xs min-w-[750px] border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+              <div className="responsive-table-wrap overflow-x-auto -mx-2 sm:mx-0 rounded-2xl border border-slate-200 dark:border-slate-800" tabIndex={0} role="region" aria-label="Weekly teaching routine">
+                <table className="responsive-stack-table w-full text-left text-xs min-w-[750px]">
                   <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 font-semibold">
                     <tr>
                       <th className="p-3">Period</th>
@@ -1440,14 +1467,14 @@ export default function TeacherPortalPage() {
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {activePeriods.map((r: any) => (
                       <tr key={r.period} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition">
-                        <td className="p-3 font-mono font-bold text-indigo-600 align-top">P-{r.period}</td>
-                        <td className="p-3 text-slate-500 font-mono text-[11px] align-top">{r.time}</td>
-                        <td className="p-3 align-top">{renderSlot(r.sat)}</td>
-                        <td className="p-3 align-top">{renderSlot(r.sun)}</td>
-                        <td className="p-3 align-top">{renderSlot(r.mon)}</td>
-                        <td className="p-3 align-top">{renderSlot(r.tue)}</td>
-                        <td className="p-3 align-top">{renderSlot(r.wed)}</td>
-                        <td className="p-3 align-top">{renderSlot(r.thu)}</td>
+                        <td data-label="Period" className="p-3 font-mono font-bold text-indigo-600 align-top">P-{r.period}</td>
+                        <td data-label="Time" className="p-3 text-slate-500 font-mono text-[11px] align-top">{r.time}</td>
+                        <td data-label="Sat" className="stack-cell p-3 align-top">{renderSlot(r.sat)}</td>
+                        <td data-label="Sun" className="stack-cell p-3 align-top">{renderSlot(r.sun)}</td>
+                        <td data-label="Mon" className="stack-cell p-3 align-top">{renderSlot(r.mon)}</td>
+                        <td data-label="Tue" className="stack-cell p-3 align-top">{renderSlot(r.tue)}</td>
+                        <td data-label="Wed" className="stack-cell p-3 align-top">{renderSlot(r.wed)}</td>
+                        <td data-label="Thu" className="stack-cell p-3 align-top">{renderSlot(r.thu)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1470,8 +1497,8 @@ export default function TeacherPortalPage() {
               <div className="space-y-4">
                 {notices.map((n, idx) => (
                   <div key={idx} className="p-5 bg-slate-50 dark:bg-slate-800/60 rounded-3xl border border-slate-200 dark:border-slate-700 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-0.5 rounded-full">
                           {n.category}
                         </span>
@@ -1519,8 +1546,8 @@ export default function TeacherPortalPage() {
                 {/* Merit List */}
                 <div className="space-y-3">
                   <h4 className="font-bold text-xs uppercase tracking-wider text-slate-400">Class 10-A Merit Standings</h4>
-                  <div className="overflow-x-auto -mx-2 sm:mx-0 border border-slate-200 dark:border-slate-800 rounded-2xl">
-                    <table className="w-full text-left text-xs min-w-[500px]">
+                  <div className="responsive-table-wrap overflow-x-auto -mx-2 sm:mx-0 border border-slate-200 dark:border-slate-800 rounded-2xl" tabIndex={0} role="region" aria-label="Class 10-A merit standings">
+                    <table className="responsive-stack-table w-full text-left text-xs min-w-[500px]">
                       <thead className="bg-slate-50 dark:bg-slate-800 text-slate-500 font-semibold">
                         <tr>
                           <th className="p-3">Rank</th>
@@ -1533,20 +1560,20 @@ export default function TeacherPortalPage() {
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                         <tr>
-                          <td className="p-3 font-bold font-mono text-emerald-600">#01</td>
-                          <td className="p-3 font-bold">Fatima Zahra</td>
-                          <td className="p-3">02</td>
-                          <td className="p-3 font-bold">98 / 100</td>
-                          <td className="p-3 text-emerald-600 font-bold">98.2%</td>
-                          <td className="p-3"><span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full font-bold text-[10px]">A+ (GPA 5.0)</span></td>
+                          <td data-label="Rank" className="p-3 font-bold font-mono text-emerald-600">#01</td>
+                          <td data-label="Student Name" className="p-3 font-bold">Fatima Zahra</td>
+                          <td data-label="Roll" className="p-3">02</td>
+                          <td data-label="Math Score" className="p-3 font-bold">98 / 100</td>
+                          <td data-label="Attendance" className="p-3 text-emerald-600 font-bold">98.2%</td>
+                          <td data-label="Standing" className="p-3"><span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full font-bold text-[10px]">A+ (GPA 5.0)</span></td>
                         </tr>
                         <tr>
-                          <td className="p-3 font-bold font-mono text-emerald-600">#02</td>
-                          <td className="p-3 font-bold">Rahim Ahmed</td>
-                          <td className="p-3">01</td>
-                          <td className="p-3 font-bold">96 / 100</td>
-                          <td className="p-3 text-emerald-600 font-bold">96.5%</td>
-                          <td className="p-3"><span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full font-bold text-[10px]">A+ (GPA 5.0)</span></td>
+                          <td data-label="Rank" className="p-3 font-bold font-mono text-emerald-600">#02</td>
+                          <td data-label="Student Name" className="p-3 font-bold">Rahim Ahmed</td>
+                          <td data-label="Roll" className="p-3">01</td>
+                          <td data-label="Math Score" className="p-3 font-bold">96 / 100</td>
+                          <td data-label="Attendance" className="p-3 text-emerald-600 font-bold">96.5%</td>
+                          <td data-label="Standing" className="p-3"><span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full font-bold text-[10px]">A+ (GPA 5.0)</span></td>
                         </tr>
                       </tbody>
                     </table>
@@ -1561,11 +1588,16 @@ export default function TeacherPortalPage() {
 
       {/* ─── MODAL: CREATE HOMEWORK ───────────────────────────────── */}
       {hwModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-lg rounded-3xl border border-slate-200 dark:border-slate-800 p-6 md:p-8 space-y-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-lg max-h-[90dvh] overflow-y-auto my-auto rounded-3xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 md:p-8 space-y-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Assign New Homework</h3>
-              <button onClick={() => setHwModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => setHwModalOpen(false)}
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1583,7 +1615,7 @@ export default function TeacherPortalPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Subject</label>
                   <select
@@ -1619,17 +1651,17 @@ export default function TeacherPortalPage() {
                 />
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="pt-2 flex flex-col-reverse sm:flex-row justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setHwModalOpen(false)}
-                  className="px-4 py-2 border rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-50"
+                  className="w-full sm:w-auto px-4 min-h-[44px] border rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow"
+                  className="w-full sm:w-auto px-5 min-h-[44px] bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow"
                 >
                   Assign to Students
                 </button>
@@ -1641,20 +1673,25 @@ export default function TeacherPortalPage() {
 
       {/* ─── MODAL: VIEW STUDENT DETAIL ──────────────────────────── */}
       {selectedStudentForModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-md max-h-[90dvh] overflow-y-auto my-auto rounded-3xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Student Academic Profile</h3>
-              <button onClick={() => setSelectedStudentForModal(null)} className="text-slate-400 hover:text-slate-600">
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => setSelectedStudentForModal(null)}
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl flex items-center justify-center font-bold text-white text-lg shadow" style={{ backgroundColor: selectedStudentForModal.avatarColor || '#4f46e5' }}>
+              <div className="w-14 h-14 rounded-2xl flex items-center justify-center font-bold text-white text-lg shadow shrink-0" style={{ backgroundColor: selectedStudentForModal.avatarColor || '#4f46e5' }}>
                 {selectedStudentForModal.avatarInitial || selectedStudentForModal.name.slice(0, 2).toUpperCase()}
               </div>
-              <div>
+              <div className="min-w-0">
                 <h4 className="font-bold text-base text-slate-900 dark:text-slate-100">{selectedStudentForModal.name}</h4>
                 <div className="text-xs text-slate-400">Class {selectedStudentForModal.class}-{selectedStudentForModal.section} &bull; Roll: {selectedStudentForModal.roll}</div>
                 <div className="text-xs font-mono font-bold text-indigo-600">{selectedStudentForModal.id}</div>
@@ -1662,23 +1699,23 @@ export default function TeacherPortalPage() {
             </div>
 
             <div className="text-xs space-y-2.5 bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
-              <div className="flex justify-between">
+              <div className="flex flex-wrap justify-between gap-2">
                 <span className="text-slate-400">Guardian Name:</span>
-                <span className="font-semibold">{selectedStudentForModal.guardian?.name || 'N/A'}</span>
+                <span className="font-semibold text-right">{selectedStudentForModal.guardian?.name || 'N/A'}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex flex-wrap justify-between gap-2">
                 <span className="text-slate-400">Guardian Contact:</span>
-                <span className="font-semibold">{selectedStudentForModal.guardian?.phone || selectedStudentForModal.phone}</span>
+                <span className="font-semibold text-right">{selectedStudentForModal.guardian?.phone || selectedStudentForModal.phone}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex flex-wrap justify-between gap-2">
                 <span className="text-slate-400">Address:</span>
-                <span className="font-semibold">{selectedStudentForModal.address || 'Dhaka, Bangladesh'}</span>
+                <span className="font-semibold text-right">{selectedStudentForModal.address || 'Dhaka, Bangladesh'}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex flex-wrap justify-between gap-2">
                 <span className="text-slate-400">Blood Group:</span>
                 <span className="font-bold text-rose-600">{selectedStudentForModal.bloodGroup || 'B+'}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex flex-wrap justify-between gap-2">
                 <span className="text-slate-400">Attendance Rate:</span>
                 <span className="font-bold text-emerald-600">{selectedStudentForModal.attendance || 95}%</span>
               </div>
@@ -1686,8 +1723,9 @@ export default function TeacherPortalPage() {
 
             <div className="flex justify-end pt-2">
               <button
+                type="button"
                 onClick={() => setSelectedStudentForModal(null)}
-                className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold"
+                className="w-full sm:w-auto px-4 min-h-[44px] bg-indigo-600 text-white rounded-xl text-xs font-bold"
               >
                 Close Profile
               </button>

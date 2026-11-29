@@ -282,7 +282,7 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
 
                 <div className="flex flex-wrap items-center gap-2">
                   {/* Section Tabs Inside Class */}
-                  <div className="flex items-center bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl p-1 text-xs font-bold gap-1">
+                  <div className="flex flex-wrap items-center bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl p-1 text-xs font-bold gap-1">
                     <button
                       onClick={() => setSectionTabsByClass(prev => ({ ...prev, [clsObj.name]: 'all' }))}
                       className={`px-2.5 py-1 rounded-lg transition ${
@@ -321,8 +321,8 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
               </div>
 
               {/* Section Table */}
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs sm:text-sm min-w-[820px]">
+              <div tabIndex={0} role="region" aria-label={`${clsObj.name} Examination Schedule`} className="responsive-table-wrap">
+                <table className="responsive-stack-table w-full text-xs sm:text-sm min-w-[820px]">
                   <thead>
                     <tr className="bg-gray-50 dark:bg-slate-800/80 text-gray-500 border-b border-gray-100 dark:border-slate-800">
                       <th className="text-left px-4 py-3 font-semibold">Exam &amp; Term</th>
@@ -347,50 +347,50 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
                         const isConfirming = confirmDeleteId === ex.id;
                         return (
                           <tr key={ex.id} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/40">
-                            <td className="px-4 py-3">
+                            <td data-label="Exam" className="px-4 py-3">
                               <p className="font-bold text-gray-800 dark:text-slate-100">{ex.examName}</p>
                               <p className="text-[10px] font-mono text-gray-400">{ex.id}</p>
                             </td>
-                            <td className="px-4 py-3">
+                            <td data-label="Section" className="px-4 py-3">
                               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300">
                                 {ex.section === 'All' ? 'All Sections' : `Section ${ex.section}`}
                               </span>
                             </td>
-                            <td className="px-4 py-3 font-bold text-indigo-600 dark:text-indigo-400">
+                            <td data-label="Subject" className="px-4 py-3 font-bold text-indigo-600 dark:text-indigo-400">
                               {ex.subject}
                             </td>
-                            <td className="px-4 py-3">
+                            <td data-label="Date & Time" className="px-4 py-3">
                               <p className="font-mono text-xs text-gray-700 dark:text-slate-200">{ex.date}</p>
                               <p className="text-[11px] text-gray-400">{ex.time}</p>
                             </td>
-                            <td className="px-4 py-3">
+                            <td data-label="Room & Invigilator" className="px-4 py-3">
                               <p className="text-xs font-medium text-gray-700 dark:text-slate-200">{ex.room}</p>
                               <p className="text-[11px] text-gray-400">
                                 Invigilator: {ex.invigilator || 'TBD'}
                               </p>
                             </td>
-                            <td className="px-4 py-3 text-center font-mono text-xs font-bold">
+                            <td data-label="Marks" className="px-4 py-3 text-center font-mono text-xs font-bold">
                               {ex.totalMarks} / <span className="text-emerald-600">{ex.passMarks}</span>
                             </td>
-                            <td className="px-4 py-3 text-center">
+                            <td data-label="Status" className="px-4 py-3 text-center">
                               <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${statusBadgeColor(ex.status)}`}>
                                 {ex.status}
                               </span>
                             </td>
-                            <td className="px-4 py-3 text-right">
+                            <td data-label="Actions" className="px-4 py-3 text-right">
                               {isConfirming ? (
                                 <div className="inline-flex items-center gap-1 bg-red-50 dark:bg-red-950/50 px-2 py-1 rounded-xl border border-red-200 dark:border-red-900">
                                   <span className="text-[10px] font-bold text-red-600">Remove?</span>
                                   <button
                                     onClick={() => handleDeleteExam(ex.id)}
-                                    className="p-1 bg-red-600 text-white rounded-lg"
+                                    className="p-1.5 bg-red-600 text-white rounded-lg"
                                     title="Confirm delete"
                                   >
                                     <Check size={12} />
                                   </button>
                                   <button
                                     onClick={() => setConfirmDeleteId(null)}
-                                    className="p-1 bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-slate-200 rounded-lg"
+                                    className="p-1.5 bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-slate-200 rounded-lg"
                                     title="Cancel"
                                   >
                                     <X size={12} />
@@ -400,21 +400,24 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
                                 <div className="inline-flex items-center gap-1">
                                   <button
                                     onClick={() => setViewingExam(ex)}
-                                    className="p-1.5 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-indigo-600"
+                                    className="p-2 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-indigo-600"
+                                    aria-label="View Full Exam Details"
                                     title="View Full Exam Details"
                                   >
                                     <Eye size={15} />
                                   </button>
                                   <button
                                     onClick={() => openEditModal(ex)}
-                                    className="p-1.5 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/50 text-amber-600"
+                                    className="p-2 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/50 text-amber-600"
+                                    aria-label="Edit Exam Details"
                                     title="Edit Exam Details"
                                   >
                                     <Edit3 size={15} />
                                   </button>
                                   <button
                                     onClick={() => setConfirmDeleteId(ex.id)}
-                                    className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 text-red-500"
+                                    className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 text-red-500"
+                                    aria-label="Remove Exam"
                                     title="Remove Exam"
                                   >
                                     <Trash2 size={15} />
@@ -461,7 +464,7 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl flex items-center gap-2">
                 <Calendar size={15} className="text-indigo-600 shrink-0" />
                 <div>

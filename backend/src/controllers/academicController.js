@@ -805,7 +805,11 @@ exports.getAnalytics = async (req, res) => {
 exports.getUsers = async (req, res) => {
   try {
     const filter = {};
-    if (req.query.role) filter.role = req.query.role;
+    if (req.query.role) {
+      filter.role = req.query.role;
+    } else {
+      filter.role = { $nin: ['Student', 'Parent'] };
+    }
     if (req.query.status) filter.status = req.query.status;
     if (req.query.search) {
       filter.$or = [
@@ -825,7 +829,7 @@ exports.getUsers = async (req, res) => {
 
     const q = (req.query.search || '').toLowerCase();
     const users = runtimeStore.users.filter(u => {
-      const matchRole = !req.query.role || u.role === req.query.role;
+      const matchRole = req.query.role ? u.role === req.query.role : (u.role !== 'Student' && u.role !== 'Parent');
       const matchStatus = !req.query.status || u.status === req.query.status;
       const matchSearch =
         !q ||
@@ -848,6 +852,12 @@ exports.createUser = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'name, email, password and role are required'
+      });
+    }
+    if (role === 'Student' || role === 'Parent') {
+      return res.status(400).json({
+        success: false,
+        message: 'Student portal user accounts are disabled'
       });
     }
 

@@ -23,12 +23,38 @@
   --border-color: #1e293b;
 }
 
-body {
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  background-color: var(--bg-app);
-  color: var(--text-main);
-  margin: 0;
-  padding: 0;
+@layer base {
+  html {
+    scroll-padding-top: 4.5rem;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    background-color: var(--bg-app);
+    color: var(--text-main);
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-wrap: break-word;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  p, li {
+    text-wrap: pretty;
+  }
+
+  :where(a, code) {
+    overflow-wrap: anywhere;
+  }
+
+  img, video {
+    max-inline-size: 100%;
+  }
 }
 
 .font-bengali {
@@ -37,6 +63,126 @@ body {
 
 .font-outfit {
   font-family: 'Outfit', sans-serif;
+}
+
+/* Container-query responsive data tables: tabular on wide containers, stacked cards on narrow viewports */
+.responsive-table-wrap {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+  container-name: data-table;
+}
+
+.responsive-stack-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+@media screen {
+  @container data-table (width < 620px) {
+    .responsive-stack-table,
+    .responsive-stack-table thead,
+    .responsive-stack-table tbody,
+    .responsive-stack-table tfoot,
+    .responsive-stack-table tr,
+    .responsive-stack-table th,
+    .responsive-stack-table td {
+      display: block;
+      min-width: 0 !important;
+      width: 100% !important;
+    }
+
+    .responsive-stack-table thead {
+      display: none;
+    }
+
+    .responsive-stack-table tbody tr {
+      margin-block-end: 0.75rem;
+      border: 1px solid var(--border-color);
+      border-radius: 1rem;
+      overflow: hidden;
+      background-color: rgba(255, 255, 255, 0.7);
+    }
+
+    .dark .responsive-stack-table tbody tr {
+      background-color: rgba(15, 23, 42, 0.65);
+    }
+
+    .responsive-stack-table tbody tr:last-child {
+      margin-block-end: 0;
+    }
+
+    .responsive-stack-table tbody td {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.55rem 0.875rem !important;
+      text-align: right !important;
+      border-bottom: 1px solid color-mix(in srgb, var(--border-color) 65%, transparent);
+    }
+
+    .responsive-stack-table tbody td:last-child {
+      border-bottom: none;
+    }
+
+    .responsive-stack-table tbody td.stack-cell {
+      flex-direction: column;
+      align-items: stretch;
+      text-align: left !important;
+      gap: 0.35rem;
+    }
+
+    .responsive-stack-table tbody td[data-label]::before {
+      content: attr(data-label);
+      font-weight: 700;
+      font-size: 0.6875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+      text-align: left;
+      flex-shrink: 0;
+    }
+
+    .responsive-stack-table tbody td[colspan] {
+      display: block;
+      text-align: center !important;
+      border-bottom: none;
+    }
+
+    .responsive-stack-table tfoot td[data-label]::before {
+      content: attr(data-label);
+      font-weight: 700;
+      font-size: 0.6875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+      text-align: left;
+      flex-shrink: 0;
+    }
+
+    .responsive-stack-table tfoot tr,
+    .responsive-stack-table tfoot td {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.55rem 0.875rem !important;
+      text-align: right !important;
+    }
+  }
+}
+
+@media (pointer: coarse) {
+  .touch-target {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}
+
+.safe-pb {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
 }
 
 @keyframes pulse-glow {
@@ -85,5 +231,38 @@ body {
     left: 0;
     top: 0;
     width: 100%;
+  }
+  .responsive-table-wrap {
+    overflow: visible !important;
+    container-type: normal !important;
+  }
+  .responsive-stack-table {
+    display: table !important;
+    width: 100% !important;
+  }
+  .responsive-stack-table thead {
+    display: table-header-group !important;
+  }
+  .responsive-stack-table tbody {
+    display: table-row-group !important;
+  }
+  .responsive-stack-table tfoot {
+    display: table-footer-group !important;
+  }
+  .responsive-stack-table tr {
+    display: table-row !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+  }
+  .responsive-stack-table th,
+  .responsive-stack-table td {
+    display: table-cell !important;
+    width: auto !important;
+    text-align: inherit !important;
+  }
+  .responsive-stack-table tbody td[data-label]::before {
+    display: none !important;
+    content: none !important;
   }
 }

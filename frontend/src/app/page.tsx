@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { 
   Clock, Phone, Mail, Award, BookOpen, Users, Calendar, 
-  MapPin, CheckCircle2, ChevronRight, ChevronLeft, ArrowRight,
+  MapPin, ChevronRight, ChevronLeft, ArrowRight,
   Shield, DollarSign, UserCheck, Bell, Sparkles, Building, Laptop, Microscope,
   Menu, X, Download, ExternalLink, GraduationCap, FileText, CreditCard,
   AlertCircle, Image as ImageIcon, Play, ShieldAlert, LogOut, RotateCcw
@@ -148,9 +148,7 @@ export default function PublicHomePage() {
     { id: '#home', label: 'প্রচ্ছদ', isHome: true },
     { id: '#about', label: 'পরিচিতি' },
     { id: '#messages', label: 'বাণী' },
-    { id: '#academics', label: 'শিক্ষা কার্যক্রম' },
     { id: '#calendar', label: 'ক্যালেন্ডার' },
-    { id: '#facilities', label: 'সুযোগ-সুবিধা' },
     { id: '#notices', label: 'বিজ্ঞপ্তি ফলক' },
     { id: '#gallery', label: 'গ্যালারি' },
     { id: '#contact', label: 'যোগাযোগ' },
@@ -168,7 +166,13 @@ export default function PublicHomePage() {
       if (stored) {
         const parsed = JSON.parse(stored);
         if (parsed && parsed.isLoggedIn) {
-          setActiveSession({ role: parsed.role || 'User', email: parsed.email || '' });
+          const allowedRoles = ['Admin', 'Accountant', 'Teacher'];
+          if (!allowedRoles.includes(parsed.role)) {
+            localStorage.removeItem('bornomala_auth_session');
+            localStorage.removeItem('bornomala_token');
+            return;
+          }
+          setActiveSession({ role: parsed.role, email: parsed.email || '' });
           setAutoLogoutSeconds(120); // 2 minutes (120 seconds)
         }
       }
@@ -210,8 +214,19 @@ export default function PublicHomePage() {
   // 6. Navigation & Modals State
   const [isAdmissionOpen, setIsAdmissionOpen] = useState<boolean>(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
-  const [isLoginDropdownOpen, setIsLoginDropdownOpen] = useState<boolean>(false);
   const [admSubmittedId, setAdmSubmittedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsMobileMenuOpen(false);
+        setIsAdmissionOpen(false);
+        setAdmSubmittedId(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Contact Form State
   const [contactSubmitted, setContactSubmitted] = useState<boolean>(false);
@@ -296,14 +311,14 @@ export default function PublicHomePage() {
   });
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans selection:bg-blue-600 selection:text-white">
+    <div className="flex flex-col min-h-dvh bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans selection:bg-blue-600 selection:text-white">
       
       {/* 1. TOP BAR (KCPSC Institutional Top Ribbon) */}
-      <div className="bg-[#0b1c34] text-slate-200 text-xs py-2 px-4 border-b border-white/10 sticky top-0 z-50 shadow-sm">
-        <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-3">
+      <div className="bg-[#0b1c34] text-slate-200 text-xs py-2 px-4 border-b border-white/10 shadow-sm">
+        <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2 sm:gap-3">
           {/* Left: Dhaka Realtime Clock (BST) & Date */}
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 bg-blue-950/80 border border-blue-500/40 px-3 py-1 rounded-full font-mono font-bold text-blue-300 shadow-inner">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 bg-blue-950/80 border border-blue-500/40 px-2.5 sm:px-3 py-1 rounded-full font-mono font-bold text-blue-300 shadow-inner">
               <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] pulse-dot"></span>
               <span>{dhakaTime}</span>
               <span className="text-[10px] text-blue-400 font-sans">BST</span>
@@ -313,7 +328,7 @@ export default function PublicHomePage() {
           </div>
 
           {/* Right: Quick Contacts & EIIN & ERP Quick Access */}
-          <div className="flex items-center gap-3 sm:gap-4 text-slate-300">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-slate-300">
             <span className="hidden lg:inline-flex items-center gap-1.5 hover:text-white transition">
               <Phone className="w-3.5 h-3.5 text-amber-400" />
               <span>+৮৮০ ২-৯৮৭৬৫৪৩</span>
@@ -322,7 +337,7 @@ export default function PublicHomePage() {
               <Mail className="w-3.5 h-3.5 text-amber-400" />
               <span>info@bornomalaschool.edu.bd</span>
             </span>
-            <span className="bg-blue-900/60 border border-blue-500/30 px-2.5 py-0.5 rounded text-[11px] font-semibold text-blue-200">
+            <span className="bg-blue-900/60 border border-blue-500/30 px-2 sm:px-2.5 py-0.5 rounded text-[11px] font-semibold text-blue-200">
               EIIN: 134215
             </span>
             <span className="hidden sm:inline-block bg-slate-800/80 border border-slate-700 px-2 py-0.5 rounded text-[11px]">
@@ -330,7 +345,7 @@ export default function PublicHomePage() {
             </span>
             <Link 
               href="/login"
-              className="bg-amber-600 hover:bg-amber-500 text-white font-bold px-3 py-1 rounded-full transition shadow flex items-center gap-1.5 text-xs"
+              className="bg-amber-600 hover:bg-amber-500 text-white font-bold px-3 py-1.5 rounded-full transition shadow flex items-center gap-1.5 text-xs"
             >
               <Shield className="w-3.5 h-3.5" />
               <span>ইআরপি লগইন</span>
@@ -403,11 +418,11 @@ export default function PublicHomePage() {
       </div>
 
       {/* 3. MAIN NAVIGATION BAR (Deep Navy Blue KCPSC Aesthetic) */}
-      <header className="bg-[#0f2e5a] text-white sticky top-9 z-40 shadow-lg border-y border-blue-900/60">
-        <div className="max-w-7xl mx-auto px-4 flex justify-between items-center h-13">
+      <header className="bg-[#0f2e5a] text-white sticky top-0 z-40 shadow-lg border-y border-blue-900/60">
+        <div className="max-w-7xl mx-auto px-4 flex justify-between items-center min-h-[3.5rem] gap-3">
           
           {/* Desktop Navigation Links with dynamic yellow underline indicator */}
-          <nav className="hidden lg:flex items-center gap-1 font-semibold text-sm">
+          <nav className="hidden lg:flex items-center flex-wrap gap-1 font-semibold text-sm" aria-label="Primary">
             {NAV_ITEMS.map((item) => {
               const isActive = activeNav === item.id;
               return (
@@ -421,7 +436,7 @@ export default function PublicHomePage() {
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }
                   }}
-                  className={`px-3.5 py-3 transition-all duration-200 border-b-2 flex items-center gap-1.5 cursor-pointer ${
+                  className={`px-3.5 py-3.5 transition-all duration-200 border-b-2 flex items-center gap-1.5 cursor-pointer ${
                     isActive
                       ? 'text-amber-300 font-bold border-amber-400 bg-blue-800/80'
                       : 'text-white/90 hover:text-amber-300 hover:bg-blue-800/60 border-transparent font-medium'
@@ -433,43 +448,61 @@ export default function PublicHomePage() {
             })}
           </nav>
 
-          {/* Quick Buttons on Nav Right */}
-          <div className="hidden sm:flex items-center gap-2">
+          {/* Desktop Quick Buttons */}
+          <div className="hidden lg:flex items-center gap-2 shrink-0">
             <button 
               onClick={() => setIsAdmissionOpen(true)}
-              className="bg-amber-500 hover:bg-amber-400 text-[#0f2e5a] text-xs font-extrabold px-3.5 py-1.5 rounded-lg transition shadow flex items-center gap-1.5"
+              className="bg-amber-500 hover:bg-amber-400 text-[#0f2e5a] text-xs font-extrabold px-3.5 py-2 rounded-lg transition shadow flex items-center gap-1.5"
             >
               <span>অনলাইন ভর্তি</span>
             </button>
             <Link 
               href="/login"
-              className="bg-blue-700/80 hover:bg-blue-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1 border border-blue-400/30"
+              className="bg-blue-700/80 hover:bg-blue-600 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition flex items-center gap-1 border border-blue-400/30"
             >
               <Shield className="w-3.5 h-3.5" />
               <span>পোর্টাল</span>
             </Link>
           </div>
 
-          {/* Mobile Menu Toggle Button */}
-          <div className="lg:hidden flex items-center justify-between w-full py-2.5">
-            <span className="text-xs font-bold text-amber-300 uppercase tracking-wider font-bengali">
+          {/* Mobile & Tablet Bar */}
+          <div className="lg:hidden flex items-center justify-between w-full py-2 gap-2">
+            <span className="text-xs font-bold text-amber-300 uppercase tracking-wider font-bengali truncate">
               মেন্যু নির্বাচন করুন
             </span>
-            <button
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="p-1.5 rounded-lg bg-blue-800/80 border border-blue-600 text-white hover:bg-blue-700"
-              aria-label="Toggle Navigation Menu"
-            >
-              {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button 
+                onClick={() => setIsAdmissionOpen(true)}
+                className="hidden sm:inline-flex bg-amber-500 hover:bg-amber-400 text-[#0f2e5a] text-xs font-extrabold px-3 py-2 rounded-lg transition shadow items-center gap-1.5"
+              >
+                <span>অনলাইন ভর্তি</span>
+              </button>
+              <Link 
+                href="/login"
+                className="hidden sm:inline-flex bg-blue-700/80 hover:bg-blue-600 text-white text-xs font-bold px-3 py-2 rounded-lg transition items-center gap-1 border border-blue-400/30"
+              >
+                <Shield className="w-3.5 h-3.5" />
+                <span>পোর্টাল</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                className="p-2 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg bg-blue-800/80 border border-blue-600 text-white hover:bg-blue-700"
+                aria-label="Toggle Navigation Menu"
+                aria-expanded={isMobileMenuOpen}
+                aria-controls="mobile-site-menu"
+              >
+                {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </button>
+            </div>
           </div>
 
         </div>
 
         {/* Mobile Dropdown Menu with Smooth Slide */}
         {isMobileMenuOpen && (
-          <div className="lg:hidden bg-[#0c2447] border-t border-blue-800 px-4 py-4 space-y-2 animate-in fade-in slide-in-from-top-3 duration-200">
-            <nav className="flex flex-col space-y-1 text-sm font-semibold text-slate-100">
+          <div id="mobile-site-menu" className="lg:hidden bg-[#0c2447] border-t border-blue-800 px-4 py-4 space-y-2 animate-in fade-in slide-in-from-top-3 duration-200 max-h-[calc(100dvh-4rem)] overflow-y-auto">
+            <nav className="flex flex-col space-y-1 text-sm font-semibold text-slate-100" aria-label="Mobile Primary">
               {NAV_ITEMS.map((item) => {
                 const isActive = activeNav === item.id;
                 return (
@@ -484,7 +517,7 @@ export default function PublicHomePage() {
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }
                     }}
-                    className={`px-3 py-2 rounded-lg flex items-center justify-between transition cursor-pointer ${
+                    className={`px-3 py-2.5 min-h-[44px] rounded-lg flex items-center justify-between transition cursor-pointer ${
                       isActive
                         ? 'bg-blue-900/90 text-amber-300 font-bold border-l-4 border-amber-400'
                         : 'hover:bg-blue-800/50 text-slate-100'
@@ -497,17 +530,17 @@ export default function PublicHomePage() {
               })}
             </nav>
 
-            <div className="pt-3 border-t border-blue-800 grid grid-cols-2 gap-2">
+            <div className="pt-3 border-t border-blue-800 grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button 
                 onClick={() => { setIsAdmissionOpen(true); setIsMobileMenuOpen(false); }}
-                className="bg-amber-500 hover:bg-amber-400 text-[#0f2e5a] text-xs font-bold py-2.5 rounded-lg text-center shadow"
+                className="bg-amber-500 hover:bg-amber-400 text-[#0f2e5a] text-xs font-bold py-2.5 min-h-[44px] rounded-lg text-center shadow"
               >
                 অনলাইনে ভর্তি আবেদন
               </button>
               <Link 
                 href="/login"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="bg-blue-700 hover:bg-blue-600 text-white text-xs font-bold py-2.5 rounded-lg text-center flex items-center justify-center gap-1.5 shadow"
+                className="bg-blue-700 hover:bg-blue-600 text-white text-xs font-bold py-2.5 min-h-[44px] rounded-lg text-center flex items-center justify-center gap-1.5 shadow"
               >
                 <Shield className="w-3.5 h-3.5" />
                 <span>ইআরপি লগইন</span>
@@ -548,21 +581,21 @@ export default function PublicHomePage() {
         onMouseEnter={() => setIsSliderPaused(true)}
         onMouseLeave={() => setIsSliderPaused(false)}
       >
-        {/* Slider Container (16:9 Aspect Ratio on Mobile, 560px on Desktop) */}
-        <div className="relative w-full h-[360px] sm:h-[480px] md:h-[560px] lg:h-[620px]">
+        {/* Slider Container (Grid overlap prevents vertical clipping on small phones) */}
+        <div className="relative w-full grid grid-cols-1 grid-rows-1 min-h-[430px] sm:min-h-[490px] md:min-h-[560px] lg:min-h-[620px]">
           
           {bannerSlides.map((slide, idx) => {
             const isActive = idx === currentSlide;
             return (
               <div 
                 key={slide.id}
-                className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
+                className={`col-start-1 row-start-1 relative flex items-center transition-opacity duration-1000 ease-in-out ${
                   isActive ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
                 }`}
               >
                 {/* Background Image with Ken Burns Zoom Effect */}
                 <div 
-                  className={`w-full h-full bg-cover bg-center transition-transform duration-7000 ease-out transform ${
+                  className={`absolute inset-0 bg-cover bg-center transition-transform duration-7000 ease-out transform ${
                     isActive ? 'scale-105' : 'scale-100'
                   }`}
                   style={{ backgroundImage: `url('${slide.image}')` }}
@@ -573,13 +606,13 @@ export default function PublicHomePage() {
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-black/40" />
 
                 {/* Slide Text Content */}
-                <div className="absolute inset-0 flex items-center">
-                  <div className="max-w-7xl mx-auto px-4 sm:px-8 w-full">
+                <div className="relative z-10 w-full py-12 pb-20 sm:py-16 sm:pb-20">
+                  <div className="max-w-7xl mx-auto px-4 sm:px-14 lg:px-16 w-full">
                     <div className="max-w-2xl sm:max-w-3xl space-y-3 sm:space-y-4">
                       
                       {/* Top Badges */}
                       <div className="inline-flex items-center gap-2 bg-amber-500/90 text-slate-950 font-extrabold px-3.5 py-1 rounded-full text-xs shadow-lg backdrop-blur-sm">
-                        <Sparkles className="w-3.5 h-3.5 text-slate-950" />
+                        <Sparkles className="w-3.5 h-3.5 text-slate-950 shrink-0" />
                         <span>{slide.badge}</span>
                       </div>
                       <div className="text-[11px] sm:text-xs text-blue-300 font-mono tracking-widest font-bold block">
@@ -595,24 +628,24 @@ export default function PublicHomePage() {
                       </p>
 
                       {/* Descriptions */}
-                      <p className="text-xs sm:text-sm md:text-base text-slate-200 font-bengali leading-relaxed max-w-2xl drop-shadow line-clamp-3 sm:line-clamp-none">
+                      <p className="text-xs sm:text-sm md:text-base text-slate-200 font-bengali leading-relaxed max-w-2xl drop-shadow">
                         {slide.descBn}
                       </p>
 
                       {/* Call to Actions */}
-                      <div className="pt-2 sm:pt-4 flex flex-wrap gap-3">
+                      <div className="pt-2 sm:pt-4 flex flex-wrap gap-2.5 sm:gap-3">
                         <button 
                           onClick={() => setIsAdmissionOpen(true)}
-                          className="bg-amber-600 hover:bg-amber-500 text-white font-bold px-5 py-2.5 sm:px-6 sm:py-3.5 rounded-xl text-xs sm:text-sm shadow-xl shadow-amber-600/30 transition transform hover:-translate-y-0.5 flex items-center gap-2"
+                          className="bg-amber-600 hover:bg-amber-500 text-white font-bold px-4 py-2.5 sm:px-6 sm:py-3.5 rounded-xl text-xs sm:text-sm shadow-xl shadow-amber-600/30 transition transform hover:-translate-y-0.5 flex items-center gap-2 min-h-[44px]"
                         >
-                          <GraduationCap className="w-4 h-4" />
+                          <GraduationCap className="w-4 h-4 shrink-0" />
                           <span>{slide.primaryBtn}</span>
                         </button>
                         <Link 
                           href="/login"
-                          className="bg-white/20 hover:bg-white/30 backdrop-blur-md text-white font-bold px-5 py-2.5 sm:px-6 sm:py-3.5 rounded-xl text-xs sm:text-sm border border-white/40 transition transform hover:-translate-y-0.5 flex items-center gap-2"
+                          className="bg-white/20 hover:bg-white/30 backdrop-blur-md text-white font-bold px-4 py-2.5 sm:px-6 sm:py-3.5 rounded-xl text-xs sm:text-sm border border-white/40 transition transform hover:-translate-y-0.5 flex items-center gap-2 min-h-[44px]"
                         >
-                          <Shield className="w-4 h-4 text-blue-300" />
+                          <Shield className="w-4 h-4 text-blue-300 shrink-0" />
                           <span>{slide.secondaryBtn}</span>
                         </Link>
                       </div>
@@ -625,24 +658,32 @@ export default function PublicHomePage() {
             );
           })}
 
-          {/* Slider Prev / Next Navigation Arrows */}
+          {/* Slider Prev / Next Navigation Arrows (Desktop/Tablet side arrows) */}
           <button 
             onClick={prevSlide}
             aria-label="Previous Slide"
-            className="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-black/40 hover:bg-amber-600 border border-white/30 text-white flex items-center justify-center transition backdrop-blur-sm shadow-lg opacity-80 hover:opacity-100"
+            className="hidden sm:flex absolute left-4 lg:left-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 lg:w-12 lg:h-12 rounded-full bg-black/40 hover:bg-amber-600 border border-white/30 text-white items-center justify-center transition backdrop-blur-sm shadow-lg opacity-80 hover:opacity-100"
           >
             <ChevronLeft className="w-6 h-6" />
           </button>
           <button 
             onClick={nextSlide}
             aria-label="Next Slide"
-            className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-black/40 hover:bg-amber-600 border border-white/30 text-white flex items-center justify-center transition backdrop-blur-sm shadow-lg opacity-80 hover:opacity-100"
+            className="hidden sm:flex absolute right-4 lg:right-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 lg:w-12 lg:h-12 rounded-full bg-black/40 hover:bg-amber-600 border border-white/30 text-white items-center justify-center transition backdrop-blur-sm shadow-lg opacity-80 hover:opacity-100"
           >
             <ChevronRight className="w-6 h-6" />
           </button>
 
-          {/* Slide Indicator Dots & Progress Bars */}
-          <div className="absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 bg-black/50 backdrop-blur-md px-4 py-2 rounded-full border border-white/20">
+          {/* Slide Indicator Dots & Mobile Arrows */}
+          <div className="absolute bottom-6 sm:bottom-8 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-black/50 backdrop-blur-md px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-white/20">
+            <button
+              type="button"
+              onClick={prevSlide}
+              aria-label="Previous Slide"
+              className="sm:hidden p-1 text-white/80 hover:text-amber-300"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
             {bannerSlides.map((slide, idx) => (
               <button
                 key={slide.id}
@@ -650,11 +691,19 @@ export default function PublicHomePage() {
                 aria-label={`Go to slide ${idx + 1}`}
                 className={`transition-all duration-300 rounded-full ${
                   currentSlide === idx 
-                    ? 'w-8 h-2.5 bg-amber-400' 
+                    ? 'w-7 sm:w-8 h-2.5 bg-amber-400' 
                     : 'w-2.5 h-2.5 bg-white/50 hover:bg-white'
                 }`}
               />
             ))}
+            <button
+              type="button"
+              onClick={nextSlide}
+              aria-label="Next Slide"
+              className="sm:hidden p-1 text-white/80 hover:text-amber-300"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
           </div>
 
         </div>
@@ -814,52 +863,30 @@ export default function PublicHomePage() {
         </div>
       </section>
 
-      {/* 8. AT A GLANCE / SCHOOL STATISTICS BANNER (KCPSC Counter Ribbon) */}
-      <section className="bg-gradient-to-r from-[#0b1c34] via-[#0f2e5a] to-[#16365f] text-white py-12 px-4 shadow-xl my-6">
-        <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
-          <div className="p-4 bg-white/5 border border-white/10 rounded-2xl backdrop-blur-sm">
-            <div className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-amber-400 font-outfit">১,৫০০+</div>
-            <div className="text-xs sm:text-sm text-slate-200 mt-1 font-medium font-bengali">অধ্যয়নরত শিক্ষার্থী (১ম - ১০ম)</div>
-          </div>
-          <div className="p-4 bg-white/5 border border-white/10 rounded-2xl backdrop-blur-sm">
-            <div className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-amber-400 font-outfit">৮৫+</div>
-            <div className="text-xs sm:text-sm text-slate-200 mt-1 font-medium font-bengali">অভিজ্ঞ ও প্রশিক্ষণপ্রাপ্ত শিক্ষক</div>
-          </div>
-          <div className="p-4 bg-white/5 border border-white/10 rounded-2xl backdrop-blur-sm">
-            <div className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-amber-400 font-outfit">১০০%</div>
-            <div className="text-xs sm:text-sm text-slate-200 mt-1 font-medium font-bengali">বোর্ড পরীক্ষায় পাসের হার (জিপিএ ৫)</div>
-          </div>
-          <div className="p-4 bg-white/5 border border-white/10 rounded-2xl backdrop-blur-sm">
-            <div className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-amber-400 font-outfit">২৬+</div>
-            <div className="text-xs sm:text-sm text-slate-200 mt-1 font-medium font-bengali">বছরের গৌরবময় ঐতিহ্য (স্থাপিত ২০০০)</div>
-          </div>
-        </div>
-      </section>
-
-      {/* 9. NOTICE BOARD & ACADEMIC CALENDAR (Split Columns Layout) */}
-      <section id="notices" className="max-w-7xl mx-auto px-4 py-16">
+      {/* 8. NOTICE BOARD & ACADEMIC CALENDAR (Split Columns Layout) */}
+      <section id="notices" className="max-w-7xl mx-auto px-4 pt-4 pb-16">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           
           {/* Left Column: Official Notice Board (7 Cols) */}
-          <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl flex flex-col justify-between">
+          <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-8 shadow-xl flex flex-col justify-between">
             <div>
               <div className="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-red-100 dark:bg-red-950 text-red-600 flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-lg bg-red-100 dark:bg-red-950 text-red-600 flex items-center justify-center shrink-0">
                     <Bell className="w-4 h-4" />
                   </div>
-                  <h4 className="text-xl font-extrabold text-[#0f2e5a] dark:text-blue-400 font-bengali">
+                  <h4 className="text-lg sm:text-xl font-extrabold text-[#0f2e5a] dark:text-blue-400 font-bengali">
                     অফিসিয়াল নোটিশ বোর্ড
                   </h4>
                 </div>
 
                 {/* Tabs */}
-                <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
+                <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
                   {(['All', 'Academic', 'Exam', 'Admission'] as const).map(tab => (
                     <button
                       key={tab}
                       onClick={() => setNoticeTab(tab)}
-                      className={`px-2.5 py-1 rounded-lg transition ${
+                      className={`px-2.5 py-1.5 rounded-lg transition ${
                         noticeTab === tab
                           ? 'bg-blue-600 text-white shadow'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
@@ -891,7 +918,7 @@ export default function PublicHomePage() {
 
                       {/* Content */}
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
                           <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                             n.priority === 'High' 
                               ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300' 
@@ -901,7 +928,7 @@ export default function PublicHomePage() {
                           </span>
                           <span className="text-[11px] text-slate-400 font-mono">• {n.date}</span>
                         </div>
-                        <h5 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 group-hover:text-blue-600 transition truncate">
+                        <h5 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 group-hover:text-blue-600 transition line-clamp-2">
                           {n.title}
                         </h5>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
@@ -913,8 +940,9 @@ export default function PublicHomePage() {
                     {/* Download Button */}
                     <button 
                       onClick={() => alert(`ডাউনলোড হচ্ছে: ${n.title} (PDF Document)`)}
-                      className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white text-slate-600 dark:text-slate-300 transition shrink-0"
+                      className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white text-slate-600 dark:text-slate-300 transition shrink-0"
                       title="Download PDF"
+                      aria-label={`Download ${n.title}`}
                     >
                       <Download className="w-4 h-4" />
                     </button>
@@ -923,7 +951,7 @@ export default function PublicHomePage() {
               </div>
             </div>
 
-            <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center text-xs">
+            <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap justify-between items-center gap-2 text-xs">
               <span className="text-slate-400">সর্বমোট {filteredNotices.length} টি বিজ্ঞপ্তি প্রদর্শিত হচ্ছে</span>
               <a href="#notices" className="text-blue-600 dark:text-blue-400 font-bold hover:underline flex items-center gap-1">
                 <span>নোটিশ আর্কাইভ দেখুন</span>
@@ -933,15 +961,15 @@ export default function PublicHomePage() {
           </div>
 
           {/* Right Column: Academic Calendar & Events (5 Cols) */}
-          <div id="calendar" className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl flex flex-col justify-between">
+          <div id="calendar" className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-8 shadow-xl flex flex-col justify-between">
             <div>
-              <div className="flex justify-between items-center mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-600 flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-600 flex items-center justify-center shrink-0">
                     <Calendar className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xl font-extrabold text-[#0f2e5a] dark:text-blue-400 font-bengali">
+                    <h4 className="text-lg sm:text-xl font-extrabold text-[#0f2e5a] dark:text-blue-400 font-bengali">
                       একাডেমিক ক্যালেন্ডার
                     </h4>
                     <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
@@ -950,27 +978,29 @@ export default function PublicHomePage() {
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 flex-wrap">
                   <button 
                     onClick={handlePrevCalMonth} 
-                    className="p-1.5 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-700 dark:text-slate-300"
+                    className="p-2 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-700 dark:text-slate-300"
                     title="পূর্ববর্তী মাস"
+                    aria-label="Previous month"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
-                  <span className="text-xs font-bold px-2 text-[#0f2e5a] dark:text-blue-300 font-bengali min-w-[110px] text-center">
+                  <span className="text-xs font-bold px-2 text-[#0f2e5a] dark:text-blue-300 font-bengali min-w-[96px] sm:min-w-[110px] text-center">
                     {bnMonths[calMonth]} {toBnDigits(calYear)}
                   </span>
                   <button 
                     onClick={handleNextCalMonth} 
-                    className="p-1.5 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-700 dark:text-slate-300"
+                    className="p-2 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-700 dark:text-slate-300"
                     title="পরবর্তী মাস"
+                    aria-label="Next month"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
                   <button
                     onClick={handleJumpToToday}
-                    className="ml-1 text-[11px] font-bold bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 text-blue-700 dark:text-blue-300 px-2 py-1 rounded-lg border border-blue-200 dark:border-blue-800 transition font-bengali"
+                    className="ml-1 text-[11px] font-bold bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 text-blue-700 dark:text-blue-300 px-2.5 py-1.5 rounded-lg border border-blue-200 dark:border-blue-800 transition font-bengali"
                     title="আজকের দিনে ফিরে যান"
                   >
                     আজ
@@ -979,7 +1009,7 @@ export default function PublicHomePage() {
               </div>
 
               {/* Calendar Grid */}
-              <div className="grid grid-cols-7 gap-1.5 text-center mb-4">
+              <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center mb-4">
                 {bnDays.map((d, idx) => (
                   <div key={d} className={`text-[11px] font-bold py-1 font-bengali ${idx === 5 ? 'text-red-500' : 'text-slate-400'}`}>
                     {d}
@@ -1063,146 +1093,7 @@ export default function PublicHomePage() {
         </div>
       </section>
 
-      {/* 10. ACADEMIC PROGRAMS & CURRICULUM (KCPSC Academic Overview) */}
-      <section id="academics" className="bg-slate-100/70 dark:bg-slate-900/40 py-16 px-4 border-y border-slate-200 dark:border-slate-800">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-100 dark:bg-blue-950 px-3 py-1 rounded-full font-bengali">
-              পাঠ্যক্রম ও শ্রেণি বিন্যাস
-            </span>
-            <h3 className="text-2xl sm:text-3xl font-extrabold text-[#0f2e5a] dark:text-blue-400 mt-2 font-bengali">
-              একাডেমিক কার্যক্রম ও বিভাগ সমূহ
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-              জাতীয় শিক্ষাক্রম ও পাঠ্যপুস্তক বোর্ড (NCTB) নির্দেশিত আধুনিক শিক্ষা ব্যবস্থা
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            
-            {/* Primary Section */}
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-md hover:shadow-xl transition transform hover:-translate-y-1">
-              <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950 text-amber-600 flex items-center justify-center text-2xl mb-4 font-bold">
-                🌱
-              </div>
-              <h4 className="text-lg font-bold text-slate-800 dark:text-slate-100 font-bengali mb-1">প্রাথমিক শাখা (১ম - ৫ম)</h4>
-              <p className="text-xs font-semibold text-amber-600 mb-3">Primary Education Section</p>
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-bengali">
-                শিশুর কোমল মনের সার্বিক বিকাশ, আনন্দঘন পাঠদান, প্রাথমিক ভাষা দক্ষতা, সাধারণ গণিত ও চারুকলার বাস্তবভিত্তিক অনুশীলন।
-              </p>
-              <ul className="mt-4 space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> শিশুবান্ধব মাল্টিমিডিয়া ক্লাসরুম</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> স্পোকেন ইংলিশ ও হাতের লেখা উন্নয়ন</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> সার্বক্ষণিক বিশেষ যত্ন ও কাউন্সিলিং</li>
-              </ul>
-            </div>
-
-            {/* Junior Secondary */}
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-md hover:shadow-xl transition transform hover:-translate-y-1">
-              <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950 text-blue-600 flex items-center justify-center text-2xl mb-4 font-bold">
-                📘
-              </div>
-              <h4 className="text-lg font-bold text-slate-800 dark:text-slate-100 font-bengali mb-1">নিম্ন মাধ্যমিক (৬ষ্ঠ - ৮ম)</h4>
-              <p className="text-xs font-semibold text-blue-600 mb-3">Junior Secondary Section</p>
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-bengali">
-                অভিজ্ঞতা ভিত্তিক নতুন শিক্ষাক্রম অনুসারে দলগত কাজ, বিজ্ঞান প্রজেক্ট, তথ্য ও যোগাযোগ প্রযুক্তি এবং আইসিটি সাক্ষরতা।
-              </p>
-              <ul className="mt-4 space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> বেসিক প্রোগ্রামিং ও রোবোটিক্স ল্যাব</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> সাধারণ বিজ্ঞান ল্যাব প্র্যাকটিক্যাল</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> স্কাউট, গার্লস গাইড ও স্পোর্টস ক্লাব</li>
-              </ul>
-            </div>
-
-            {/* Secondary Section */}
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-md hover:shadow-xl transition transform hover:-translate-y-1">
-              <div className="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 flex items-center justify-center text-2xl mb-4 font-bold">
-                🔬
-              </div>
-              <h4 className="text-lg font-bold text-slate-800 dark:text-slate-100 font-bengali mb-1">মাধ্যমিক শাখা (৯ম - ১০ম)</h4>
-              <p className="text-xs font-semibold text-emerald-600 mb-3">Secondary Section (SSC Preparatory)</p>
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-bengali">
-                বিজ্ঞান ও ব্যবসায় শিক্ষা বিভাগে দক্ষ শিক্ষকমণ্ডলী দ্বারা পরিচালিত পূর্ণাঙ্গ এসএসসি বোর্ড পরীক্ষা প্রস্তুতি ও ধারাবাহিক মূল্যায়ন।
-              </p>
-              <ul className="mt-4 space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> ফিজিক্স, কেমিস্ট্রি ও বায়োলজি ল্যাব</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> নিয়মিত মডেল টেস্ট ও ওএমআর স্ক্যানিং</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> ১০০% জিপিএ ৫ অর্জনের সমন্বিত লক্ষ্যমাত্রা</li>
-              </ul>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* 11. CAMPUS FACILITIES (KCPSC Standard Facilities Grid) */}
-      <section id="facilities" className="max-w-7xl mx-auto px-4 py-16">
-        <div className="text-center max-w-2xl mx-auto mb-12">
-          <span className="text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-100 dark:bg-blue-950 px-3 py-1 rounded-full font-bengali">
-            অবকাঠামো ও সুবিধা
-          </span>
-          <h3 className="text-2xl sm:text-3xl font-extrabold text-[#0f2e5a] dark:text-blue-400 mt-2 font-bengali">
-            বিশ্বমানের ক্যাম্পাস সুবিধা সমূহ
-          </h3>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            নিরাপদ, আধুনিক ও শিক্ষার্থীবান্ধব পরিবেশ নিশ্চিত করতে আমরা প্রতিশ্রুতিবদ্ধ
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          
-          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition">
-            <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl mb-4">💻</div>
-            <h4 className="font-bold text-slate-800 dark:text-slate-100 mb-1 font-bengali">আধুনিক আইসিটি ও রোবোটিক্স ল্যাব</h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-bengali">
-              ৬০+ অত্যাধুনিক কম্পিউটার, ব্রডব্যান্ড ইন্টারনেট এবং পাইথন ও রোবোটিক্সের প্রয়োজনীয় আধুনিক সরঞ্জাম।
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition">
-            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-2xl mb-4">🔬</div>
-            <h4 className="font-bold text-slate-800 dark:text-slate-100 mb-1 font-bengali">সমন্বিত বিজ্ঞান গবেষণাগার</h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-bengali">
-              পদার্থবিজ্ঞান, রসায়ন ও জীববিজ্ঞান পরীক্ষার জন্য আন্তর্জাতিক মানসম্মত ব্যবহারিক যন্ত্রপাতি ও রাসায়নিক উপকরণ।
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition">
-            <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-2xl mb-4">📚</div>
-            <h4 className="font-bold text-slate-800 dark:text-slate-100 mb-1 font-bengali">সমৃদ্ধ ডিজিটাল লাইব্রেরি</h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-bengali">
-              ১৫,০০০+ এর অধিক পাঠ্য ও রেফারেন্স বই, ই-বুক রিডিং কর্নার ও নিরিবিলি পড়াশোনার সুপরিসর ব্যবস্থা।
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition">
-            <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-2xl mb-4">🖥️</div>
-            <h4 className="font-bold text-slate-800 dark:text-slate-100 mb-1 font-bengali">স্মার্ট মাল্টিমিডিয়া ক্লাসরুম</h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-bengali">
-              ইন্টারেক্টিভ ডিজিটাল ডিসপ্লে ও প্রজেক্টরের মাধ্যমে প্রতিটি শ্রেণিকক্ষে চিত্র ও অ্যানিমেশন নির্ভর পাঠদান।
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition">
-            <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-2xl mb-4">⚽</div>
-            <h4 className="font-bold text-slate-800 dark:text-slate-100 mb-1 font-bengali">সুবিশাল খেলার মাঠ ও ইনডোর স্পোর্টস</h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-bengali">
-              ক্রিকেট, ফুটবল ও ভলিবলের পাশাপাশি ইনডোর টেবিল টেনিস, দাবা ও বার্ষিক ক্রীড়া প্রতিযোগিতার সুব্যবস্থা।
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition">
-            <div className="w-12 h-12 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center text-2xl mb-4">🚌</div>
-            <h4 className="font-bold text-slate-800 dark:text-slate-100 mb-1 font-bengali">নিরাপদ স্কুল বাস ও সার্বক্ষণিক সিসিটিভি</h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-bengali">
-              জিপিএস ট্র্যাকিংযুক্ত নিজস্ব পরিবহন নেটওয়ার্ক এবং পুরো ক্যাম্পাসজুড়ে ১০০+ সিসিটিভি ক্যামেরার নজরদারি।
-            </p>
-          </div>
-
-        </div>
-      </section>
-
-      {/* 12. PHOTO GALLERY SECTION */}
+      {/* 9. PHOTO GALLERY SECTION */}
       <section id="gallery" className="bg-slate-100/70 dark:bg-slate-900/40 py-16 px-4 border-t border-slate-200 dark:border-slate-800">
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-10">
@@ -1216,7 +1107,7 @@ export default function PublicHomePage() {
             </div>
 
             {/* Gallery Tabs */}
-            <div className="flex items-center gap-1.5 bg-white dark:bg-slate-800 p-1.5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 text-xs font-bold font-bengali">
+            <div className="flex flex-wrap justify-center items-center gap-1.5 bg-white dark:bg-slate-800 p-1.5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 text-xs font-bold font-bengali">
               <button 
                 onClick={() => setGalleryTab('all')}
                 className={`px-3 py-1 rounded-xl transition ${galleryTab === 'all' ? 'bg-[#0f2e5a] text-white shadow' : 'text-slate-600 dark:text-slate-300'}`}
@@ -1405,7 +1296,7 @@ export default function PublicHomePage() {
 
       {/* 14. COMPREHENSIVE INSTITUTIONAL FOOTER (KCPSC Aesthetic) */}
       <footer className="bg-[#0b1c34] text-slate-400 py-12 px-4 text-xs sm:text-sm mt-auto border-t-4 border-amber-500">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 mb-8">
           
           {/* Col 1: About School */}
           <div>
@@ -1432,9 +1323,10 @@ export default function PublicHomePage() {
             </h5>
             <ul className="space-y-2 text-xs font-bengali">
               <li><a href="#about" className="hover:text-amber-400 transition flex items-center gap-1.5"><ChevronRight className="w-3 h-3 text-amber-500" /> স্কুল পরিচিতি ও ইতিহাস</a></li>
-              <li><a href="#academics" className="hover:text-amber-400 transition flex items-center gap-1.5"><ChevronRight className="w-3 h-3 text-amber-500" /> শিক্ষা কার্যক্রম ও পাঠ্যক্রম</a></li>
+              <li><Link href="/class-routine" className="hover:text-amber-400 transition flex items-center gap-1.5"><ChevronRight className="w-3 h-3 text-amber-500" /> ক্লাস রুটিন ও সময়সূচি</Link></li>
+              <li><Link href="/exam-routine" className="hover:text-amber-400 transition flex items-center gap-1.5"><ChevronRight className="w-3 h-3 text-amber-500" /> পরীক্ষার রুটিন</Link></li>
+              <li><Link href="/results" className="hover:text-amber-400 transition flex items-center gap-1.5"><ChevronRight className="w-3 h-3 text-amber-500" /> পরীক্ষার ফলাফল ও মার্কশিট</Link></li>
               <li><a href="#calendar" className="hover:text-amber-400 transition flex items-center gap-1.5"><ChevronRight className="w-3 h-3 text-amber-500" /> বার্ষিক একাডেমিক ক্যালেন্ডার</a></li>
-              <li><a href="#facilities" className="hover:text-amber-400 transition flex items-center gap-1.5"><ChevronRight className="w-3 h-3 text-amber-500" /> ক্যাম্পাস সুবিধা সমূহ</a></li>
               <li><a href="#notices" className="hover:text-amber-400 transition flex items-center gap-1.5"><ChevronRight className="w-3 h-3 text-amber-500" /> অফিসিয়াল নোটিশ বোর্ড</a></li>
             </ul>
           </div>
@@ -1448,7 +1340,6 @@ export default function PublicHomePage() {
               <li><Link href="/admin" className="hover:text-amber-400 transition flex items-center gap-1.5"><Shield className="w-3 h-3 text-blue-400" /> সুপার অ্যাডমিন প্যানেল</Link></li>
               <li><Link href="/teacher" className="hover:text-amber-400 transition flex items-center gap-1.5"><UserCheck className="w-3 h-3 text-emerald-400" /> শিক্ষক পোর্টাল (হাজিরা ও নম্বর)</Link></li>
               <li><Link href="/accountant" className="hover:text-amber-400 transition flex items-center gap-1.5"><CreditCard className="w-3 h-3 text-amber-400" /> হিসাব বিভাগ (ফি ও পেমেন্ট)</Link></li>
-              <li><Link href="/student" className="hover:text-amber-400 transition flex items-center gap-1.5"><GraduationCap className="w-3 h-3 text-purple-400" /> শিক্ষার্থী পোর্টাল (রুটিন ও রেজাল্ট)</Link></li>
             </ul>
           </div>
 
@@ -1541,7 +1432,7 @@ export default function PublicHomePage() {
 
       {/* 2-Minute Auto-Logout Floating Security Badge */}
       {autoLogoutSeconds !== null && activeSession && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#0f2e5a]/95 text-white border-2 border-amber-400/80 shadow-2xl rounded-2xl p-4 backdrop-blur-md max-w-sm animate-in fade-in slide-in-from-bottom-4 duration-300">
+        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-50 bg-[#0f2e5a]/95 text-white border-2 border-amber-400/80 shadow-2xl rounded-2xl p-4 backdrop-blur-md sm:max-w-sm animate-in fade-in slide-in-from-bottom-4 duration-300 safe-pb">
           <div className="flex items-start gap-3">
             <div className="w-9 h-9 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
               <ShieldAlert className="w-5 h-5 animate-pulse" />
@@ -1556,17 +1447,17 @@ export default function PublicHomePage() {
               <p className="text-[11px] text-slate-200 mt-1 leading-snug font-bengali">
                 আপনি {activeSession.role} হিসেবে লগইন আছেন। পাবলিক হোমপেজে অবস্থান করায় ২ মিনিটের মধ্যে আপনার সেশন স্বয়ংক্রিয়ভাবে লগআউট হবে।
               </p>
-              <div className="flex items-center gap-2 mt-2.5">
+              <div className="flex flex-wrap items-center gap-2 mt-2.5">
                 <button
                   onClick={handleImmediateLogout}
-                  className="text-[11px] font-bold bg-rose-600 hover:bg-rose-500 text-white px-2.5 py-1 rounded-lg transition font-bengali flex items-center gap-1 shadow"
+                  className="text-[11px] font-bold bg-rose-600 hover:bg-rose-500 text-white px-2.5 py-1.5 rounded-lg transition font-bengali flex items-center gap-1 shadow"
                 >
                   <LogOut className="w-3 h-3" />
                   <span>এখনই লগআউট</span>
                 </button>
                 <Link
-                  href={`/${activeSession.role.toLowerCase()}`}
-                  className="text-[11px] font-bold bg-blue-600 hover:bg-blue-500 text-white px-2.5 py-1 rounded-lg transition font-bengali shadow"
+                  href={activeSession.role === 'Accountant' ? '/accountant' : activeSession.role === 'Teacher' ? '/teacher' : '/admin'}
+                  className="text-[11px] font-bold bg-blue-600 hover:bg-blue-500 text-white px-2.5 py-1.5 rounded-lg transition font-bengali shadow"
                 >
                   পোর্টালে ফিরে যান
                 </Link>
@@ -1578,7 +1469,7 @@ export default function PublicHomePage() {
 
       {/* Auto-Logout Completed Notification Toast */}
       {logoutAlert && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white border-2 border-red-500 shadow-2xl rounded-2xl p-4 max-w-sm animate-in fade-in slide-in-from-bottom-3 duration-200">
+        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-50 bg-slate-900 text-white border-2 border-red-500 shadow-2xl rounded-2xl p-4 sm:max-w-sm animate-in fade-in slide-in-from-bottom-3 duration-200 safe-pb">
           <div className="flex items-start gap-3">
             <div className="w-8 h-8 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center shrink-0">
               <ShieldAlert className="w-4 h-4" />

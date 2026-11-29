@@ -238,15 +238,15 @@ export default function ClassRoutinePage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-emerald-50/60 via-slate-50 to-teal-50/40 dark:from-slate-950 dark:via-slate-950 dark:to-emerald-950/20 print:!bg-white print:!text-black text-slate-800 dark:text-slate-100 flex flex-col">
+    <div className="min-h-dvh bg-gradient-to-b from-emerald-50/60 via-slate-50 to-teal-50/40 dark:from-slate-950 dark:via-slate-950 dark:to-emerald-950/20 print:!bg-white print:!text-black text-slate-800 dark:text-slate-100 flex flex-col">
       <style>{TABLE_CSS}</style>
 
       {/* Top Gradient Green Header (Hidden on Print) */}
       <header className="bg-gradient-to-r from-emerald-950 via-emerald-800 to-teal-700 text-white py-3.5 px-4 sm:px-6 shadow-md print:hidden">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          <Link href="/" className="flex items-center gap-3">
-            <img src="/logo.png" alt="Bornomala Ideal School Logo" className="w-10 h-10 object-contain bg-white rounded-xl p-1 shadow" />
-            <div>
+          <Link href="/" className="flex items-center gap-3 min-w-0">
+            <img src="/logo.png" alt="Bornomala Ideal School Logo" className="w-10 h-10 object-contain bg-white rounded-xl p-1 shadow shrink-0" />
+            <div className="min-w-0">
               <h1 className="text-base sm:text-lg font-extrabold font-bengali leading-tight">
                 বর্ণমালা আইডিয়াল স্কুল &bull; ক্লাস রুটিন
               </h1>
@@ -258,7 +258,7 @@ export default function ClassRoutinePage() {
 
           <Link
             href="/"
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold transition font-bengali"
+            className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold transition font-bengali"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>হোম পেজে ফিরে যান</span>
@@ -268,9 +268,9 @@ export default function ClassRoutinePage() {
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         {/* Filter Card with Green-Teal Gradient Theme (Hidden on Print) */}
-        <section className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-emerald-200/80 dark:border-slate-800 border-b-4 border-b-emerald-600 p-5 sm:p-6 space-y-4 print:hidden">
+        <section className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-emerald-200/80 dark:border-slate-800 border-b-4 border-b-emerald-600 p-4 sm:p-6 space-y-4 print:hidden">
           <form onSubmit={handleViewRoutine} className="flex flex-col md:flex-row md:items-end gap-4">
-            <div className="flex-1 min-w-[200px]">
+            <div className="w-full md:flex-1 md:min-w-[200px]">
               <label
                 htmlFor="routine-class-select"
                 className="block text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 mb-1.5 font-bengali"
@@ -292,7 +292,7 @@ export default function ClassRoutinePage() {
               </select>
             </div>
 
-            <div className="flex-1 min-w-[200px]">
+            <div className="w-full md:flex-1 md:min-w-[200px]">
               <label
                 htmlFor="routine-section-select"
                 className="block text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 mb-1.5 font-bengali"
@@ -481,7 +481,7 @@ export default function ClassRoutinePage() {
                           <tr className="hover:bg-emerald-50/40 dark:hover:bg-slate-800/30">
                             <th
                               scope="row"
-                              className="px-4 py-3 text-left align-top bg-emerald-50/70 dark:bg-slate-900 border-r border-emerald-100 dark:border-slate-800 font-normal"
+                              className="px-4 py-3 text-left align-top bg-emerald-50 dark:bg-slate-900 border-r border-emerald-100 dark:border-slate-800 font-normal"
                             >
                               <span className="font-mono font-extrabold text-emerald-700 dark:text-emerald-400 block text-xs sm:text-sm">
                                 Period {p.period}
@@ -525,11 +525,11 @@ export default function ClassRoutinePage() {
                 <p className="font-bengali text-[11px] bg-emerald-50/70 dark:bg-slate-800/50 p-3 rounded-xl border border-emerald-200/70 dark:border-slate-700 text-emerald-950 dark:text-slate-300">
                   <strong>নির্দেশাবলী:</strong> সকল শিক্ষার্থীকে সকাল ৭:৪৫ ঘটিকার মধ্যে পূর্ণ স্কুল ইউনিফর্ম পরিধান করে অ্যাসেম্বলির জন্য উপস্থিত থাকতে হবে। রুটিন অনুযায়ী নির্ধারিত বই ও খাতা সঙ্গে আনতে হবে।
                 </p>
-                <div className="pt-8 flex justify-between items-end text-center text-xs px-4">
-                  <div className="w-48 border-t border-dashed border-slate-400 pt-1.5 font-semibold text-slate-600 dark:text-slate-300">
+                <div className="pt-8 flex flex-col sm:flex-row print:flex-row justify-between items-center sm:items-end gap-6 sm:gap-4 text-center text-xs px-2 sm:px-4">
+                  <div className="w-full sm:w-48 print:w-48 border-t border-dashed border-slate-400 pt-1.5 font-semibold text-slate-600 dark:text-slate-300">
                     Class Teacher ({classTeacherName})
                   </div>
-                  <div className="w-48 border-t border-dashed border-slate-400 pt-1.5 font-bold text-emerald-900 dark:text-emerald-300">
+                  <div className="w-full sm:w-48 print:w-48 border-t border-dashed border-slate-400 pt-1.5 font-bold text-emerald-900 dark:text-emerald-300">
                     Principal &bull; Bornomala Ideal School
                   </div>
                 </div>

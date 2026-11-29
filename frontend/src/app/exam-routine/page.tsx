@@ -141,13 +141,13 @@ export default function ExamRoutinePage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-emerald-50/60 via-slate-50 to-teal-50/40 dark:from-slate-950 dark:via-slate-950 dark:to-emerald-950/20 print:!bg-white print:!text-black text-slate-800 dark:text-slate-100 flex flex-col">
+    <div className="min-h-dvh bg-gradient-to-b from-emerald-50/60 via-slate-50 to-teal-50/40 dark:from-slate-950 dark:via-slate-950 dark:to-emerald-950/20 print:!bg-white print:!text-black text-slate-800 dark:text-slate-100 flex flex-col">
       {/* Top Gradient Green Bar (Hidden on Print) */}
       <header className="bg-gradient-to-r from-emerald-950 via-emerald-800 to-teal-700 text-white py-3.5 px-4 sm:px-6 shadow-md print:hidden">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          <Link href="/" className="flex items-center gap-3 group">
-            <img src="/logo.png" alt="Logo" className="w-10 h-10 object-contain bg-white rounded-xl p-1 shadow" />
-            <div>
+          <Link href="/" className="flex items-center gap-3 group min-w-0">
+            <img src="/logo.png" alt="Logo" className="w-10 h-10 object-contain bg-white rounded-xl p-1 shadow shrink-0" />
+            <div className="min-w-0">
               <h1 className="text-base sm:text-lg font-extrabold font-bengali leading-tight">
                 বর্ণমালা আইডিয়াল স্কুল &bull; পরীক্ষার রুটিন
               </h1>
@@ -159,7 +159,7 @@ export default function ExamRoutinePage() {
 
           <Link
             href="/"
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold transition font-bengali"
+            className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold transition font-bengali"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>হোম পেজে ফিরে যান</span>
@@ -170,12 +170,12 @@ export default function ExamRoutinePage() {
       {/* Main Content */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         {/* Filter Bar (Gradient Green Theme) */}
-        <section className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-emerald-200/80 dark:border-slate-800 border-b-4 border-b-emerald-600 p-5 sm:p-6 print:hidden">
+        <section className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-emerald-200/80 dark:border-slate-800 border-b-4 border-b-emerald-600 p-4 sm:p-6 print:hidden">
           <form
             onSubmit={handleViewRoutine}
             className="flex flex-col md:flex-row md:items-end gap-4"
           >
-            <div className="flex-1 min-w-[200px]">
+            <div className="w-full md:flex-1 md:min-w-[200px]">
               <label className="block text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 mb-1.5 font-bengali">
                 ক্লাস নির্বাচন করুন:
               </label>
@@ -193,7 +193,7 @@ export default function ExamRoutinePage() {
               </select>
             </div>
 
-            <div className="flex-1 min-w-[200px]">
+            <div className="w-full md:flex-1 md:min-w-[200px]">
               <label className="block text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 mb-1.5 font-bengali">
                 পরীক্ষা নির্বাচন করুন:
               </label>
@@ -322,8 +322,8 @@ export default function ExamRoutinePage() {
                   </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto border border-emerald-200 dark:border-slate-700 rounded-2xl">
-                  <table className="w-full text-left text-xs sm:text-sm border-collapse min-w-[700px]">
+                <div tabIndex={0} role="region" aria-label="Examination Routine Schedule" className="responsive-table-wrap border border-emerald-200 dark:border-slate-700 rounded-2xl">
+                  <table className="responsive-stack-table w-full text-left text-xs sm:text-sm border-collapse min-w-[700px]">
                     <thead>
                       <tr className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-700 text-white [print-color-adjust:exact]">
                         <th className="px-4 py-3 font-bold text-center w-12">#</th>
@@ -342,10 +342,10 @@ export default function ExamRoutinePage() {
                           key={ex.id || idx}
                           className="hover:bg-emerald-50/40 dark:hover:bg-slate-800/40"
                         >
-                          <td className="px-4 py-3 text-center font-bold text-slate-500">
+                          <td data-label="#" className="px-4 py-3 text-center font-bold text-slate-500">
                             {idx + 1}
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
+                          <td data-label="Date & Day" className="px-4 py-3 whitespace-nowrap">
                             <div className="font-mono font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
                               <Calendar className="w-3.5 h-3.5 text-emerald-600 shrink-0 print:hidden" />
                               <span>{ex.date}</span>
@@ -354,33 +354,33 @@ export default function ExamRoutinePage() {
                               {formatDayOfWeek(ex.date)}
                             </div>
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
+                          <td data-label="Time Slot" className="px-4 py-3 whitespace-nowrap">
                             <div className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
                               <Clock className="w-3.5 h-3.5 text-teal-600 shrink-0 print:hidden" />
                               <span>{ex.time}</span>
                             </div>
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Subject" className="px-4 py-3">
                             <div className="font-extrabold text-emerald-800 dark:text-emerald-300">
                               {ex.subject}
                             </div>
                             <div className="text-[10px] text-slate-400">{ex.examName}</div>
                           </td>
-                          <td className="px-4 py-3 text-center">
+                          <td data-label="Section" className="px-4 py-3 text-center">
                             <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800">
                               {ex.section === 'All' ? 'All Sections' : `Sec ${ex.section}`}
                             </span>
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Room" className="px-4 py-3">
                             <div className="inline-flex items-center gap-1 text-slate-700 dark:text-slate-200 font-medium">
                               <MapPin className="w-3.5 h-3.5 text-teal-600 shrink-0 print:hidden" />
                               <span>{ex.room}</span>
                             </div>
                           </td>
-                          <td className="px-4 py-3 text-center font-mono font-bold">
+                          <td data-label="Marks" className="px-4 py-3 text-center font-mono font-bold">
                             {ex.totalMarks} / <span className="text-emerald-600">{ex.passMarks}</span>
                           </td>
-                          <td className="px-4 py-3 text-xs">
+                          <td data-label="Syllabus" className="px-4 py-3 text-xs stack-cell">
                             <div className="text-slate-700 dark:text-slate-200 flex items-start gap-1">
                               <BookOpen className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5 print:hidden" />
                               <span>{ex.syllabus || 'As per term syllabus'}</span>
@@ -404,11 +404,11 @@ export default function ExamRoutinePage() {
                 <p className="font-bengali text-[11px] bg-emerald-50/70 dark:bg-slate-800/50 p-3 rounded-xl border border-emerald-200/70 dark:border-slate-700 text-emerald-950 dark:text-slate-300">
                   <strong>নির্দেশাবলী:</strong> পরীক্ষার্থীদের পরীক্ষা শুরু হওয়ার অন্তত ২০ মিনিট পূর্বে নির্ধারিত পরীক্ষা কক্ষে আসন গ্রহণ করতে হবে এবং স্কুল ইউনিফর্ম ও অ্যাডমিট কার্ড সঙ্গে আনা বাধ্যতামূলক।
                 </p>
-                <div className="pt-8 flex justify-between items-end text-center text-xs px-4">
-                  <div className="w-48 border-t border-dashed border-slate-400 pt-1.5 font-semibold text-slate-600 dark:text-slate-300">
+                <div className="pt-8 flex flex-col sm:flex-row print:flex-row justify-between items-center sm:items-end gap-6 sm:gap-4 text-center text-xs px-2 sm:px-4">
+                  <div className="w-full sm:w-48 print:w-48 border-t border-dashed border-slate-400 pt-1.5 font-semibold text-slate-600 dark:text-slate-300">
                     Exam Controller
                   </div>
-                  <div className="w-48 border-t border-dashed border-slate-400 pt-1.5 font-bold text-emerald-900 dark:text-emerald-300">
+                  <div className="w-full sm:w-48 print:w-48 border-t border-dashed border-slate-400 pt-1.5 font-bold text-emerald-900 dark:text-emerald-300">
                     Principal &bull; Bornomala Ideal School
                   </div>
                 </div>

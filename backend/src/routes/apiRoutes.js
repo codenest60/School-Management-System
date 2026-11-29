@@ -33,7 +33,7 @@ router.post('/auth/login', loginLimiter, authController.login);
 router.get('/auth/me', protect, authController.getMe);
 
 // ─── Students CRUD & Class Promotion (Protected RBAC) ───────────────────────
-router.get('/students', protect, authorize('Admin', 'Teacher', 'Accountant', 'Staff', 'Student'), studentController.getStudents);
+router.get('/students', protect, authorize('Admin', 'Teacher', 'Accountant', 'Staff'), studentController.getStudents);
 router.post('/students/promote', protect, authorize('Admin'), studentController.promoteStudents);
 router.get('/students/:id', protect, studentController.getStudentById);
 router.post('/students', protect, authorize('Admin'), studentController.createStudent);
@@ -53,13 +53,13 @@ router.put('/staff/:id', protect, authorize('Admin'), teacherController.updateSt
 router.delete('/staff/:id', protect, authorize('Admin'), teacherController.deleteStaff);
 
 // ─── Finance, Accounts & Expenses (Strict Admin + Accountant RBAC) ──────────
-router.get('/finance/invoices', protect, authorize('Admin', 'Accountant', 'Student'), financeController.getInvoices);
+router.get('/finance/invoices', protect, authorize('Admin', 'Accountant'), financeController.getInvoices);
 router.post('/finance/invoices', protect, authorize('Admin', 'Accountant'), financeController.createInvoice);
 router.delete('/finance/invoices/:id', protect, authorize('Admin', 'Accountant'), financeController.deleteInvoice);
 router.get('/finance/fee-structures', protect, financeController.getFeeStructures);
 router.put('/finance/fee-structures', protect, authorize('Admin', 'Accountant'), financeController.updateFeeStructures);
 router.post('/finance/payments', protect, authorize('Admin', 'Accountant'), financeController.createPayment);
-router.get('/finance/payments', protect, authorize('Admin', 'Accountant', 'Student'), financeController.getPayments);
+router.get('/finance/payments', protect, authorize('Admin', 'Accountant'), financeController.getPayments);
 router.get('/finance/expenses', protect, authorize('Admin', 'Accountant'), financeController.getExpenses);
 router.post('/finance/expenses', protect, authorize('Admin', 'Accountant'), financeController.createExpense);
 router.delete('/finance/expenses/:id', protect, authorize('Admin', 'Accountant'), financeController.deleteExpense);

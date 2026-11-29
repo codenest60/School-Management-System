@@ -22,9 +22,7 @@ const SEED_USERS = [
   { id: 'U-02', userId: 'ACC-001', name: 'Mr. Akram Khan', email: 'accounts@bornomala.edu.bd', password: 'accounts123', visiblePassword: 'accounts123', role: 'Accountant', avatar: 'AK', phone: '+880 1819-876543', department: 'Finance & Accounts' },
   { id: 'U-03', userId: 'STF-001', name: 'Md. Rafiqul Islam', email: 'office@bornomala.edu.bd', password: 'staff123', visiblePassword: 'staff123', role: 'Staff', avatar: 'RI', phone: '+880 1811-776655', department: 'Office Admin' },
   { id: 'U-04', userId: 'TCH-001', name: 'Mr. Farhan Hossain', email: 'farhan.hossain@bornomala.edu.bd', password: 'teacher123', visiblePassword: 'teacher123', role: 'Teacher', avatar: 'FH', phone: '+880 1711-001122', department: 'Mathematics & Physics' },
-  { id: 'U-05', userId: 'TCH-002', name: 'Ms. Nazneen Akter', email: 'nazneen.akter@bornomala.edu.bd', password: 'teacher123', visiblePassword: 'teacher123', role: 'Teacher', avatar: 'NA', phone: '+880 1811-002233', department: 'English' },
-  { id: 'U-06', userId: 'STD-2026-001', studentId: 'BIS-2026-001', name: 'Rahim Ahmed', email: 'rahim.ahmed@student.bornomala.edu.bd', password: 'student123', visiblePassword: 'student123', role: 'Student', avatar: 'RA', phone: '+880 1711-234567', department: 'Class 10 - A' },
-  { id: 'U-07', userId: 'PAR-001', name: 'Md. Kamal Ahmed', email: 'guardian@bornomala.edu.bd', password: 'parent123', visiblePassword: 'parent123', role: 'Parent', avatar: 'KA', phone: '+880 1711-987654', department: 'Parent Portal' }
+  { id: 'U-05', userId: 'TCH-002', name: 'Ms. Nazneen Akter', email: 'nazneen.akter@bornomala.edu.bd', password: 'teacher123', visiblePassword: 'teacher123', role: 'Teacher', avatar: 'NA', phone: '+880 1811-002233', department: 'English' }
 ];
 
 const SEED_CLASSES = [

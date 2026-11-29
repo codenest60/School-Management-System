@@ -12,7 +12,7 @@ const userSchema = new mongoose.Schema({
     type: String, 
     required: true, 
     enum: ['Admin', 'Accountant', 'Staff', 'Teacher', 'Student', 'Parent'],
-    default: 'Student'
+    default: 'Teacher'
   },
   department: { type: String },
   studentId: { type: String },

@@ -197,7 +197,7 @@ export default function RoutineTab({ routines, setRoutines, classes, teachers }:
 
       {/* Interactive Routine Matrix */}
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
-        <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs">
+        <div className="px-4 sm:px-5 py-3.5 bg-slate-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="font-bold text-indigo-700 dark:text-indigo-400">
             Active Schedule: Class {selectedClassId} - Section {effectiveSection}
           </span>
@@ -206,8 +206,8 @@ export default function RoutineTab({ routines, setRoutines, classes, teachers }:
           </span>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs min-w-[900px]">
+        <div tabIndex={0} role="region" aria-label="Weekly Routine Matrix" className="responsive-table-wrap">
+          <table className="responsive-stack-table w-full text-xs min-w-[900px]">
             <thead>
               <tr className="bg-gray-50 dark:bg-slate-800 text-gray-500 border-b border-gray-100 dark:border-slate-800">
                 <th className="text-left px-4 py-3 font-semibold w-28">Period &amp; Time</th>
@@ -222,7 +222,7 @@ export default function RoutineTab({ routines, setRoutines, classes, teachers }:
             <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
               {periods.map((p, idx) => (
                 <tr key={p.period} className="hover:bg-gray-50/30 dark:hover:bg-slate-800/20">
-                  <td className="px-4 py-3 align-top">
+                  <td data-label="Period" className="px-4 py-3 align-top">
                     <span className="font-mono font-bold text-indigo-600 block">P-{p.period}</span>
                     <span className="text-[11px] font-mono text-gray-400 flex items-center gap-1 mt-0.5">
                       <Clock size={10} /> {p.time}
@@ -232,7 +232,7 @@ export default function RoutineTab({ routines, setRoutines, classes, teachers }:
                   {DAYS.map(d => {
                     const slot = getSlotDisplay(p[d.key]);
                     return (
-                      <td key={d.key} className="px-2 py-2 align-top">
+                      <td key={d.key} data-label={d.label} className="px-2 py-2 align-top stack-cell">
                         <button
                           onClick={() => openSlotEditor(idx, d.key, d.label)}
                           className="w-full text-left p-2.5 rounded-xl border border-gray-100 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/30 transition group"
@@ -249,7 +249,7 @@ export default function RoutineTab({ routines, setRoutines, classes, teachers }:
                           {slot.teacher ? (
                             <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-semibold">
                               <User size={10} className="shrink-0" />
-                              <span className="truncate max-w-[110px]">{slot.teacher}</span>
+                              <span className="truncate max-w-[140px]">{slot.teacher}</span>
                             </div>
                           ) : (
                             <div className="mt-1 text-[10px] text-amber-600 dark:text-amber-400 italic">
@@ -261,10 +261,11 @@ export default function RoutineTab({ routines, setRoutines, classes, teachers }:
                     );
                   })}
 
-                  <td className="px-3 py-3 text-right align-middle">
+                  <td data-label="Actions" className="px-3 py-3 text-right align-middle">
                     <button
                       onClick={() => handleRemovePeriod(idx)}
-                      className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 text-red-500"
+                      className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 text-red-500"
+                      aria-label={`Remove Period ${p.period}`}
                       title="Remove Period"
                     >
                       <Trash2 size={14} />

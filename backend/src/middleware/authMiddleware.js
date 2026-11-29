@@ -16,6 +16,12 @@ exports.protect = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
+    if (decoded.role === 'Student' || decoded.role === 'Parent') {
+      return res.status(403).json({
+        success: false,
+        message: 'Student portal access has been disabled'
+      });
+    }
 
     if (runtimeStore.isDbConnected()) {
       const orConds = [];

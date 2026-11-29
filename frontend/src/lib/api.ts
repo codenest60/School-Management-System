@@ -676,8 +676,7 @@ export const api = {
     { id: "U-02", userId: "ACC-001", name: "Mr. Akram Khan", email: "accounts@bornomala.edu.bd", password: "accounts123", role: "Accountant", status: "Active", avatar: "AK", department: "Finance & Accounts" },
     { id: "U-03", userId: "STF-001", name: "Md. Rafiqul Islam", email: "office@bornomala.edu.bd", password: "staff123", role: "Staff", status: "Active", avatar: "RI", department: "Office Admin" },
     { id: "U-04", userId: "TCH-001", name: "Mr. Farhan Hossain", email: "farhan.hossain@bornomala.edu.bd", password: "teacher123", role: "Teacher", status: "Active", avatar: "FH", department: "Mathematics & Physics" },
-    { id: "U-05", userId: "TCH-002", name: "Ms. Nazneen Akter", email: "nazneen.akter@bornomala.edu.bd", password: "teacher123", role: "Teacher", status: "Active", avatar: "NA", department: "English" },
-    { id: "U-06", userId: "STD-2026-001", studentId: "BIS-2026-001", name: "Rahim Ahmed", email: "rahim.ahmed@student.bornomala.edu.bd", password: "student123", role: "Student", status: "Active", avatar: "RA", department: "Class 10 - A" }
+    { id: "U-05", userId: "TCH-002", name: "Ms. Nazneen Akter", email: "nazneen.akter@bornomala.edu.bd", password: "teacher123", role: "Teacher", status: "Active", avatar: "NA", department: "English" }
   ]),
   getUsersSecure: () => apiSecureRequest<any[]>('/users'),
   createUser: (user: any) => apiFetch('/users', user, { method: 'POST', body: JSON.stringify(user) }),

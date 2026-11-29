@@ -46,6 +46,13 @@ exports.login = async (req, res) => {
       user = runtimeMatch;
     }
 
+    if (user.role === 'Student' || user.role === 'Parent') {
+      return res.status(403).json({
+        success: false,
+        message: 'Student portal has been disabled. Please visit the public website for routines and results.'
+      });
+    }
+
     const token = jwt.sign(
       {
         id: user._id || user.id || user.email,

@@ -181,8 +181,8 @@ export default function TeachersStaffTab({
       )}
       {/* Top Action & Filter Bar */}
       <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl p-1 text-xs font-bold">
+        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2">
+          <div className="flex flex-wrap items-center bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl p-1 text-xs font-bold gap-1">
             <button
               onClick={() => setFilterType('all')}
               className={`px-3 py-1.5 rounded-lg transition ${filterType === 'all' ? 'bg-indigo-600 text-white shadow' : 'text-gray-500 hover:text-gray-800 dark:hover:text-slate-200'}`}
@@ -358,7 +358,7 @@ export default function TeachersStaffTab({
             </div>
 
             <form onSubmit={handleAddMember} className="space-y-4 text-xs sm:text-sm">
-              <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
                 {(['Teacher', 'Staff'] as const).map(type => (
                   <button
                     type="button"

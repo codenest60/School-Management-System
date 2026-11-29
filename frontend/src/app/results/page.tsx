@@ -256,7 +256,7 @@ export default function PublicResultsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-emerald-50/60 via-slate-50 to-teal-50/40 dark:from-slate-950 dark:via-slate-950 dark:to-emerald-950/20 print:!bg-white print:!text-black text-slate-800 dark:text-slate-100 flex flex-col">
+    <div className="min-h-dvh bg-gradient-to-b from-emerald-50/60 via-slate-50 to-teal-50/40 dark:from-slate-950 dark:via-slate-950 dark:to-emerald-950/20 print:!bg-white print:!text-black text-slate-800 dark:text-slate-100 flex flex-col">
       {/* Top Gradient Green Header (Hidden on Print) */}
       <header className="bg-gradient-to-r from-emerald-950 via-emerald-800 to-teal-700 text-white py-3.5 px-4 sm:px-6 shadow-md print:hidden">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
@@ -537,8 +537,8 @@ export default function PublicResultsPage() {
               </div>
 
               {/* Subject-wise Marks Table */}
-              <div className="overflow-x-auto border border-emerald-200 dark:border-slate-700 rounded-2xl">
-                <table className="w-full text-left text-xs sm:text-sm border-collapse min-w-[540px]">
+              <div tabIndex={0} role="region" aria-label="Academic Transcript Subject Marks" className="responsive-table-wrap border border-emerald-200 dark:border-slate-700 rounded-2xl">
+                <table className="responsive-stack-table w-full text-left text-xs sm:text-sm border-collapse min-w-[540px]">
                   <thead>
                     <tr className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-700 text-white [print-color-adjust:exact]">
                       <th className="px-4 py-3 text-center w-12">Sl</th>
@@ -553,37 +553,37 @@ export default function PublicResultsPage() {
                   <tbody className="divide-y divide-emerald-100 dark:divide-slate-700">
                     {foundTranscript.subjects.map((sub, i) => (
                       <tr key={sub.subject} className="hover:bg-emerald-50/40 dark:hover:bg-slate-800/40">
-                        <td className="px-4 py-3 text-center font-semibold text-slate-500">{i + 1}</td>
-                        <td className="px-4 py-3 font-bold text-slate-800 dark:text-slate-100">{sub.subject}</td>
-                        <td className="px-4 py-3 text-center font-mono text-slate-500">{sub.total}</td>
-                        <td className="px-4 py-3 text-center font-mono font-bold text-slate-900 dark:text-slate-100">{sub.marks}</td>
-                        <td className="px-4 py-3 text-center font-mono">{sub.percentage}%</td>
-                        <td className="px-4 py-3 text-center">
+                        <td data-label="Sl" className="px-4 py-3 text-center font-semibold text-slate-500">{i + 1}</td>
+                        <td data-label="Subject Name" className="px-4 py-3 font-bold text-slate-800 dark:text-slate-100">{sub.subject}</td>
+                        <td data-label="Full Marks" className="px-4 py-3 text-center font-mono text-slate-500">{sub.total}</td>
+                        <td data-label="Obtained Marks" className="px-4 py-3 text-center font-mono font-bold text-slate-900 dark:text-slate-100">{sub.marks}</td>
+                        <td data-label="Percentage" className="px-4 py-3 text-center font-mono">{sub.percentage}%</td>
+                        <td data-label="Grade" className="px-4 py-3 text-center">
                           <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                             sub.grade === 'F' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-800'
                           }`}>
                             {sub.grade}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-center font-mono font-bold">{sub.point.toFixed(2)}</td>
+                        <td data-label="Grade Point" className="px-4 py-3 text-center font-mono font-bold">{sub.point.toFixed(2)}</td>
                       </tr>
                     ))}
                   </tbody>
                   <tfoot>
                     <tr className="bg-emerald-50/90 dark:bg-slate-800 font-extrabold border-t-2 border-emerald-300 dark:border-slate-600">
                       <td colSpan={2} className="px-4 py-3 text-right">Grand Total / Summary:</td>
-                      <td className="px-4 py-3 text-center font-mono">{foundTranscript.totalMarks}</td>
-                      <td className="px-4 py-3 text-center font-mono text-emerald-700 dark:text-emerald-300">{foundTranscript.totalObtained}</td>
-                      <td className="px-4 py-3 text-center font-mono">{foundTranscript.percentage}%</td>
-                      <td className="px-4 py-3 text-center">{foundTranscript.overallGrade}</td>
-                      <td className="px-4 py-3 text-center font-mono text-emerald-700 dark:text-emerald-400">GPA {foundTranscript.gpa.toFixed(2)}</td>
+                      <td data-label="Full Marks" className="px-4 py-3 text-center font-mono">{foundTranscript.totalMarks}</td>
+                      <td data-label="Total Obtained" className="px-4 py-3 text-center font-mono text-emerald-700 dark:text-emerald-300">{foundTranscript.totalObtained}</td>
+                      <td data-label="Percentage" className="px-4 py-3 text-center font-mono">{foundTranscript.percentage}%</td>
+                      <td data-label="Overall Grade" className="px-4 py-3 text-center">{foundTranscript.overallGrade}</td>
+                      <td data-label="Result GPA" className="px-4 py-3 text-center font-mono text-emerald-700 dark:text-emerald-400">GPA {foundTranscript.gpa.toFixed(2)}</td>
                     </tr>
                   </tfoot>
                 </table>
               </div>
 
               {/* Signatures */}
-              <div className="pt-10 grid grid-cols-3 gap-6 text-center text-xs">
+              <div className="pt-8 sm:pt-10 grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-6 text-center text-xs">
                 <div className="border-t border-dashed border-slate-400 pt-1.5 text-slate-500 font-semibold">
                   Class Teacher
                 </div>

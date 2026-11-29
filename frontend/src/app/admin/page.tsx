@@ -50,8 +50,7 @@ const INITIAL_USERS_LIST = [
   { id: "U-03", userId: "STF-001", name: "Md. Rafiqul Islam", email: "office@bornomala.edu.bd", password: "staff123", role: "Staff", status: "Active", avatar: "RI", department: "Office Admin" },
   { id: "U-04", userId: "STF-002", name: "Ms. Taslima Khatun", email: "library@bornomala.edu.bd", password: "staff123", role: "Staff", status: "Active", avatar: "TK", department: "Central Library" },
   { id: "U-05", userId: "TCH-001", name: "Mr. Farhan Hossain", email: "farhan.hossain@bornomala.edu.bd", password: "teacher123", role: "Teacher", status: "Active", avatar: "FH", department: "Mathematics & Physics" },
-  { id: "U-06", userId: "TCH-002", name: "Ms. Nazneen Akter", email: "nazneen.akter@bornomala.edu.bd", password: "teacher123", role: "Teacher", status: "Active", avatar: "NA", department: "English" },
-  { id: "U-07", userId: "STD-2026-001", studentId: "BIS-2026-001", name: "Rahim Ahmed", email: "rahim.ahmed@student.bornomala.edu.bd", password: "student123", role: "Student", status: "Active", avatar: "RA", department: "Class 10 - A" }
+  { id: "U-06", userId: "TCH-002", name: "Ms. Nazneen Akter", email: "nazneen.akter@bornomala.edu.bd", password: "teacher123", role: "Teacher", status: "Active", avatar: "NA", department: "English" }
 ];
 
 export default function AdminPortalPage() {
@@ -101,6 +100,18 @@ export default function AdminPortalPage() {
     setPromoToast(msg);
     setTimeout(() => setPromoToast(null), 4000);
   };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileSidebarOpen(false);
+        setModal(null);
+        setEditingFee(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -709,8 +720,8 @@ export default function AdminPortalPage() {
       </div>
 
       {/* Recent Admissions */}
-      <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-bold text-gray-800 dark:text-slate-100 text-sm sm:text-base">Recent Admission Applications</h3>
           <button
             onClick={() => setTab('admissions')}
@@ -720,8 +731,8 @@ export default function AdminPortalPage() {
             <ChevronRight size={14} />
           </button>
         </div>
-        <div className="overflow-x-auto -mx-2 sm:mx-0">
-          <table className="w-full text-xs sm:text-sm min-w-[550px]">
+        <div tabIndex={0} role="region" aria-label="Recent Admission Applications" className="responsive-table-wrap">
+          <table className="responsive-stack-table w-full text-xs sm:text-sm min-w-[550px]">
             <thead>
               <tr className="text-left text-gray-400 border-b border-gray-100 dark:border-slate-800">
                 <th className="pb-2 font-semibold">Applicant</th>
@@ -734,11 +745,11 @@ export default function AdminPortalPage() {
             <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
               {admissions.slice(0, 6).map((a:any,i:number) => (
                 <tr key={a.appId || i} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/40 cursor-pointer" onClick={() => setTab('admissions')}>
-                  <td className="py-2.5 font-bold text-gray-800 dark:text-slate-100">{a.studentName || a.name}</td>
-                  <td className="py-2.5 text-gray-600 dark:text-slate-300">{a.applyingClass || `Class ${a.class}`}</td>
-                  <td className="py-2.5 text-gray-600 dark:text-slate-300">{a.fatherName || a.guardianName || '-'}</td>
-                  <td className="py-2.5 text-gray-400 font-mono text-[11px]">{a.date}</td>
-                  <td className="py-2.5">
+                  <td data-label="Applicant" className="py-2.5 font-bold text-gray-800 dark:text-slate-100">{a.studentName || a.name}</td>
+                  <td data-label="Class" className="py-2.5 text-gray-600 dark:text-slate-300">{a.applyingClass || `Class ${a.class}`}</td>
+                  <td data-label="Parent" className="py-2.5 text-gray-600 dark:text-slate-300">{a.fatherName || a.guardianName || '-'}</td>
+                  <td data-label="Date" className="py-2.5 text-gray-400 font-mono text-[11px]">{a.date}</td>
+                  <td data-label="Status" className="py-2.5">
                     <Badge text={a.status} color={a.status==='Approved'?'bg-emerald-100 text-emerald-700':a.status==='Rejected'?'bg-red-100 text-red-700':a.status==='Under Review'?'bg-blue-100 text-blue-700':'bg-amber-100 text-amber-700'} />
                   </td>
                 </tr>
@@ -815,8 +826,8 @@ export default function AdminPortalPage() {
       )}
 
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs sm:text-sm min-w-[650px]">
+        <div tabIndex={0} role="region" aria-label="Student Directory" className="responsive-table-wrap">
+          <table className="responsive-stack-table w-full text-xs sm:text-sm min-w-[650px]">
             <thead>
               <tr className="bg-gray-50 dark:bg-slate-800/80 text-gray-500 border-b border-gray-100 dark:border-slate-800">
                 <th className="text-left px-4 py-3 font-semibold">Student (Click Name for Details)</th>
@@ -831,7 +842,7 @@ export default function AdminPortalPage() {
             <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
               {filtered.map((s:any) => (
                 <tr key={s.id} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/40">
-                  <td className="px-4 py-3">
+                  <td data-label="Student" className="px-4 py-3">
                     <button
                       type="button"
                       onClick={() => {
@@ -839,7 +850,7 @@ export default function AdminPortalPage() {
                         setDrawerTab('overview');
                         setModal('viewStudent');
                       }}
-                      className="flex items-center gap-3 text-left group w-full"
+                      className="flex items-center gap-3 text-left group w-full justify-end sm:justify-start"
                       title="Click to view all student details"
                     >
                       {s.photo ? (
@@ -857,36 +868,39 @@ export default function AdminPortalPage() {
                       </div>
                     </button>
                   </td>
-                  <td className="px-4 py-3 text-gray-600 dark:text-slate-300 font-mono text-xs">{s.id}</td>
-                  <td className="px-4 py-3 text-gray-600 dark:text-slate-300 font-semibold">{s.class}-{s.section}</td>
-                  <td className="px-4 py-3 text-gray-600 dark:text-slate-300">{s.roll}</td>
-                  <td className="px-4 py-3">
+                  <td data-label="Student ID" className="px-4 py-3 text-gray-600 dark:text-slate-300 font-mono text-xs">{s.id}</td>
+                  <td data-label="Class" className="px-4 py-3 text-gray-600 dark:text-slate-300 font-semibold">{s.class}-{s.section}</td>
+                  <td data-label="Roll" className="px-4 py-3 text-gray-600 dark:text-slate-300">{s.roll}</td>
+                  <td data-label="Attendance" className="px-4 py-3">
                     <span className={`font-bold ${(s.attendance||0)>=90?'text-emerald-600':'text-amber-600'}`}>
                       {s.attendance||0}%
                     </span>
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-label="Fee Status" className="px-4 py-3">
                     <Badge text={s.feeStatus||'pending'} color={feeColor(s.feeStatus||'pending')} />
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td data-label="Actions" className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
                       <button
                         onClick={() => openPromoteModal(s)}
-                        className="p-1.5 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-600"
+                        className="p-2 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-600"
+                        aria-label={`Promote ${s.name}`}
                         title="Upgrade / Promote to Next Class"
                       >
                         <ArrowUpCircle size={15} />
                       </button>
                       <button
                         onClick={()=>{setSelectedStudent(s);setDrawerTab('overview');setModal('viewStudent')}}
-                        className="p-1.5 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-indigo-600"
+                        className="p-2 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-indigo-600"
+                        aria-label={`View ${s.name}`}
                         title="View Full Profile"
                       >
                         <Eye size={15} />
                       </button>
                       <button
                         onClick={()=>deleteStudent(s.id)}
-                        className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 text-red-500"
+                        className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 text-red-500"
+                        aria-label={`Delete ${s.name}`}
                         title="Delete Student"
                       >
                         <Trash2 size={15} />
@@ -908,13 +922,13 @@ export default function AdminPortalPage() {
   /* ─── FEES TAB ─── */
   const FeesTab = () => (
     <div className="space-y-6">
-      <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-bold text-gray-800 dark:text-slate-100 text-sm sm:text-base">Standard Fee Structure</h3>
           <span className="text-[11px] text-gray-400">Click Edit to update monthly fee structure</span>
         </div>
-        <div className="overflow-x-auto -mx-2 sm:mx-0">
-          <table className="w-full text-xs sm:text-sm min-w-[650px]">
+        <div tabIndex={0} role="region" aria-label="Standard Fee Structure" className="responsive-table-wrap">
+          <table className="responsive-stack-table w-full text-xs sm:text-sm min-w-[650px]">
             <thead>
               <tr className="bg-gray-50 dark:bg-slate-800 text-gray-500 border-b border-gray-100 dark:border-slate-800">
                 <th className="text-left px-4 py-3 font-semibold">Class Group</th>
@@ -930,14 +944,14 @@ export default function AdminPortalPage() {
             <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
               {feeStructures.map((f,i) => (
                 <tr key={i} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/40">
-                  <td className="px-4 py-3 font-bold text-gray-800 dark:text-slate-100">{f.classGroup}</td>
-                  <td className="px-4 py-3 text-right">৳{Number(f.tuition||0).toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right">৳{Number(f.exam||0).toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right">৳{Number(f.transport||0).toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right">৳{((Number(f.computer)||0) + (Number(f.lab)||0)).toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right">৳{Number(f.other||0).toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right font-black text-indigo-600">৳{Number(f.total||0).toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right">
+                  <td data-label="Class Group" className="px-4 py-3 font-bold text-gray-800 dark:text-slate-100">{f.classGroup}</td>
+                  <td data-label="Tuition" className="px-4 py-3 text-right">৳{Number(f.tuition||0).toLocaleString()}</td>
+                  <td data-label="Exam" className="px-4 py-3 text-right">৳{Number(f.exam||0).toLocaleString()}</td>
+                  <td data-label="Transport" className="px-4 py-3 text-right">৳{Number(f.transport||0).toLocaleString()}</td>
+                  <td data-label="Lab/Comp" className="px-4 py-3 text-right">৳{((Number(f.computer)||0) + (Number(f.lab)||0)).toLocaleString()}</td>
+                  <td data-label="Other" className="px-4 py-3 text-right">৳{Number(f.other||0).toLocaleString()}</td>
+                  <td data-label="Total Base" className="px-4 py-3 text-right font-black text-indigo-600">৳{Number(f.total||0).toLocaleString()}</td>
+                  <td data-label="Action" className="px-4 py-3 text-right">
                     <button
                       onClick={() => setEditingFee({ index: i, data: { ...f, computer: f.computer || 0, lab: f.lab || 0, other: f.other || 0 } })}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900 text-indigo-600 dark:text-indigo-300 text-xs font-bold transition"
@@ -954,10 +968,10 @@ export default function AdminPortalPage() {
         </div>
       </div>
 
-      <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-sm space-y-4">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-sm space-y-4">
         <h3 className="font-bold text-gray-800 dark:text-slate-100 text-sm sm:text-base">Student Invoices</h3>
-        <div className="overflow-x-auto -mx-2 sm:mx-0">
-          <table className="w-full text-xs sm:text-sm min-w-[650px]">
+        <div tabIndex={0} role="region" aria-label="Student Invoices" className="responsive-table-wrap">
+          <table className="responsive-stack-table w-full text-xs sm:text-sm min-w-[650px]">
             <thead>
               <tr className="bg-gray-50 dark:bg-slate-800 text-gray-500 border-b border-gray-100 dark:border-slate-800">
                 <th className="text-left px-4 py-3 font-semibold">Invoice #</th>
@@ -973,17 +987,18 @@ export default function AdminPortalPage() {
             <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
               {invoices.map((inv:any,i:number) => (
                 <tr key={inv.invoiceId || i} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/40">
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-indigo-600">{inv.invoiceId}</td>
-                  <td className="px-4 py-3 font-bold text-gray-800 dark:text-slate-100">{inv.studentName}</td>
-                  <td className="px-4 py-3 text-gray-600 dark:text-slate-300">{inv.class} {inv.section}</td>
-                  <td className="px-4 py-3 text-right font-bold">৳{inv.totalAmount?.toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right text-emerald-600 font-semibold">৳{inv.paidAmount?.toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right text-rose-600 font-bold">৳{inv.dueAmount?.toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right"><Badge text={inv.status} color={feeColor(inv.status)} /></td>
-                  <td className="px-4 py-3 text-right">
+                  <td data-label="Invoice #" className="px-4 py-3 font-mono text-xs font-semibold text-indigo-600">{inv.invoiceId}</td>
+                  <td data-label="Student" className="px-4 py-3 font-bold text-gray-800 dark:text-slate-100">{inv.studentName}</td>
+                  <td data-label="Class" className="px-4 py-3 text-gray-600 dark:text-slate-300">{inv.class} {inv.section}</td>
+                  <td data-label="Total" className="px-4 py-3 text-right font-bold">৳{inv.totalAmount?.toLocaleString()}</td>
+                  <td data-label="Paid" className="px-4 py-3 text-right text-emerald-600 font-semibold">৳{inv.paidAmount?.toLocaleString()}</td>
+                  <td data-label="Due" className="px-4 py-3 text-right text-rose-600 font-bold">৳{inv.dueAmount?.toLocaleString()}</td>
+                  <td data-label="Status" className="px-4 py-3 text-right"><Badge text={inv.status} color={feeColor(inv.status)} /></td>
+                  <td data-label="Action" className="px-4 py-3 text-right">
                     <button
                       onClick={() => deleteInvoice(inv.invoiceId)}
-                      className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 text-red-500"
+                      className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 text-red-500"
+                      aria-label={`Delete invoice ${inv.invoiceId}`}
                       title="Delete Invoice"
                     >
                       <Trash2 size={14} />
@@ -1145,12 +1160,12 @@ export default function AdminPortalPage() {
           <KPI label="Net Balance" value={`৳ ${(totalInc - totalExp).toLocaleString('en-BD')}`} icon={DollarSign} color={totalInc >= totalExp ? 'bg-green-600' : 'bg-red-600'} />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-sm space-y-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-sm space-y-4">
             <h3 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><TrendingUp size={18} className="text-emerald-500" />Income Breakdown</h3>
             <div className="space-y-3">{income.length === 0 ? <p className="text-xs text-gray-400">No payments recorded yet.</p> : income.map(r => (
               <div key={r.cat} className="flex items-center justify-between text-xs sm:text-sm">
-                <div className="flex items-center gap-3 flex-1 min-w-0">
-                  <span className="text-gray-700 dark:text-slate-300 truncate w-32">{r.cat}</span>
+                <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+                  <span className="text-gray-700 dark:text-slate-300 truncate w-24 sm:w-32 shrink-0">{r.cat}</span>
                   <div className="flex-1 h-2 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden">
                     <div className="h-full bg-emerald-500 rounded-full" style={{width:`${totalInc > 0 ? (r.amt/totalInc)*100 : 0}%`}} />
                   </div>
@@ -1160,12 +1175,12 @@ export default function AdminPortalPage() {
             ))}</div>
             <p className="pt-3 border-t border-gray-100 dark:border-slate-800 text-right font-black text-emerald-600 text-sm">Total: ৳{totalInc.toLocaleString()}</p>
           </div>
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-sm space-y-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-sm space-y-4">
             <h3 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><TrendingDown size={18} className="text-rose-500" />Expense Breakdown</h3>
             <div className="space-y-3">{expense.length === 0 ? <p className="text-xs text-gray-400">No expenses recorded yet.</p> : expense.map(r => (
               <div key={r.cat} className="flex items-center justify-between text-xs sm:text-sm">
-                <div className="flex items-center gap-3 flex-1 min-w-0">
-                  <span className="text-gray-700 dark:text-slate-300 truncate w-32">{r.cat}</span>
+                <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+                  <span className="text-gray-700 dark:text-slate-300 truncate w-24 sm:w-32 shrink-0">{r.cat}</span>
                   <div className="flex-1 h-2 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden">
                     <div className="h-full bg-rose-400 rounded-full" style={{width:`${totalExp > 0 ? (r.amt/totalExp)*100 : 0}%`}} />
                   </div>
@@ -1178,12 +1193,12 @@ export default function AdminPortalPage() {
         </div>
 
         {/* Recorded Expense Vouchers with MongoDB Delete */}
-        <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-sm space-y-4">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-sm space-y-4">
           <h3 className="font-bold text-gray-800 dark:text-slate-100 text-sm sm:text-base">
             Recorded Expense Vouchers ({expenses.length})
           </h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs sm:text-sm min-w-[600px]">
+          <div tabIndex={0} role="region" aria-label="Recorded Expense Vouchers" className="responsive-table-wrap">
+            <table className="responsive-stack-table w-full text-xs sm:text-sm min-w-[600px]">
               <thead>
                 <tr className="bg-gray-50 dark:bg-slate-800 text-gray-500 border-b border-gray-100 dark:border-slate-800">
                   <th className="text-left px-4 py-3 font-semibold">Voucher #</th>
@@ -1201,17 +1216,18 @@ export default function AdminPortalPage() {
                 ) : (
                   expenses.map((ex: any, i: number) => (
                     <tr key={ex.voucherNo || i} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/40">
-                      <td className="px-4 py-3 font-mono text-xs font-semibold text-indigo-600">{ex.voucherNo}</td>
-                      <td className="px-4 py-3">
+                      <td data-label="Voucher #" className="px-4 py-3 font-mono text-xs font-semibold text-indigo-600">{ex.voucherNo}</td>
+                      <td data-label="Title" className="px-4 py-3">
                         <div className="font-bold text-gray-800 dark:text-slate-100">{ex.title}</div>
                         <div className="text-[11px] text-gray-400">{ex.category}</div>
                       </td>
-                      <td className="px-4 py-3 text-xs text-gray-500">{ex.expenseDate} &bull; {ex.paymentMethod}</td>
-                      <td className="px-4 py-3 text-right font-bold text-rose-600">৳{Number(ex.amount || 0).toLocaleString()}</td>
-                      <td className="px-4 py-3 text-right">
+                      <td data-label="Date & Method" className="px-4 py-3 text-xs text-gray-500">{ex.expenseDate} &bull; {ex.paymentMethod}</td>
+                      <td data-label="Amount" className="px-4 py-3 text-right font-bold text-rose-600">৳{Number(ex.amount || 0).toLocaleString()}</td>
+                      <td data-label="Action" className="px-4 py-3 text-right">
                         <button
                           onClick={() => deleteExpense(ex.voucherNo)}
-                          className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 text-red-500"
+                          className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 text-red-500"
+                          aria-label={`Delete expense ${ex.voucherNo}`}
                           title="Delete Expense"
                         >
                           <Trash2 size={14} />
@@ -1344,8 +1360,8 @@ export default function AdminPortalPage() {
         </div>
 
         <div className="bg-white dark:bg-slate-900 rounded-3xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs sm:text-sm min-w-[500px]">
+          <div tabIndex={0} role="region" aria-label="Attendance Worksheet" className="responsive-table-wrap">
+            <table className="responsive-stack-table w-full text-xs sm:text-sm min-w-[500px]">
               <thead>
                 <tr className="bg-gray-50 dark:bg-slate-800 text-gray-500 border-b border-gray-100 dark:border-slate-800">
                   <th className="text-left px-4 py-3 font-semibold">Roll</th>
@@ -1361,13 +1377,13 @@ export default function AdminPortalPage() {
                   const v = attData[s.id] || '';
                   return (
                     <tr key={s.id} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/40">
-                      <td className="px-4 py-2 font-mono font-bold text-indigo-600">{s.roll}</td>
-                      <td className="px-4 py-2 font-bold text-gray-800 dark:text-slate-100">{s.name}</td>
+                      <td data-label="Roll" className="px-4 py-2 font-mono font-bold text-indigo-600">{s.roll}</td>
+                      <td data-label="Student" className="px-4 py-2 font-bold text-gray-800 dark:text-slate-100">{s.name}</td>
                       {['P','A','L','E'].map(x => (
-                        <td key={x} className="px-4 py-2 text-center">
+                        <td key={x} data-label={x === 'P' ? 'Present' : x === 'A' ? 'Absent' : x === 'L' ? 'Late' : 'Excused'} className="px-4 py-2 text-center">
                           <button 
                             onClick={()=>toggleAtt(s.id,x)} 
-                            className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full text-xs font-bold transition ${
+                            className={`w-9 h-9 sm:w-8 sm:h-8 rounded-full text-xs font-bold transition ${
                               v===x 
                                 ? (x==='P'?'bg-emerald-500 text-white':x==='A'?'bg-rose-500 text-white':x==='L'?'bg-amber-500 text-white':'bg-blue-500 text-white')
                                 : 'bg-gray-100 dark:bg-slate-800 text-gray-400 hover:bg-gray-200'
@@ -1385,7 +1401,7 @@ export default function AdminPortalPage() {
           </div>
           {selStudents.length>0 && (
             <div className="px-4 py-3 border-t border-gray-100 dark:border-slate-800">
-              <button disabled={savingAtt} onClick={submitAdminAttendance} className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white px-5 py-2 rounded-xl text-xs sm:text-sm font-bold shadow">
+              <button disabled={savingAtt} onClick={submitAdminAttendance} className="w-full sm:w-auto min-h-[44px] bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white px-5 py-2 rounded-xl text-xs sm:text-sm font-bold shadow">
                 {savingAtt ? 'Saving to MongoDB...' : 'Submit Attendance'}
               </button>
             </div>
@@ -1450,7 +1466,7 @@ export default function AdminPortalPage() {
   );
 
   return (
-    <div className="min-h-screen bg-gray-50/70 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col font-sans">
+    <div className="min-h-dvh bg-gray-50/70 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col font-sans">
       
       {/* ─── MOBILE SIDEBAR BACKDROP ─── */}
       {mobileSidebarOpen && (
@@ -1461,12 +1477,12 @@ export default function AdminPortalPage() {
       )}
 
       {/* ─── MOBILE SIDEBAR DRAWER ─── */}
-      <aside className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-gradient-to-b from-indigo-950 via-indigo-900 to-purple-900 text-white flex flex-col transition-transform duration-300 md:hidden ${mobileSidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}>
+      <aside className={`fixed top-0 bottom-0 left-0 z-50 w-64 max-w-[80dvw] h-[100svh] bg-gradient-to-b from-indigo-950 via-indigo-900 to-purple-900 text-white flex flex-col transition-transform duration-300 md:hidden safe-pb ${mobileSidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}>
         {renderNavItems(true)}
       </aside>
 
       {/* ─── DESKTOP SIDEBAR ─── */}
-      <aside className={`hidden md:flex fixed left-0 top-0 h-screen bg-gradient-to-b from-indigo-950 via-indigo-900 to-purple-900 text-white z-40 transition-all duration-300 flex-col ${sidebarOpen ? 'w-64' : 'w-20'}`}>
+      <aside className={`hidden md:flex fixed left-0 top-0 h-dvh bg-gradient-to-b from-indigo-950 via-indigo-900 to-purple-900 text-white z-40 transition-all duration-300 flex-col ${sidebarOpen ? 'w-64' : 'w-20'}`}>
         {renderNavItems(false)}
       </aside>
 
@@ -1475,9 +1491,9 @@ export default function AdminPortalPage() {
         <Header />
         <main className="p-4 sm:p-6 md:p-8 flex-1 space-y-4">
           {authWarning && (
-            <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-bold flex items-center justify-between gap-3">
+            <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-bold flex flex-wrap items-center justify-between gap-3">
               <span>{authWarning}</span>
-              <Link href="/login" className="px-3 py-1 rounded-lg bg-amber-600 text-white hover:bg-amber-700 shrink-0">
+              <Link href="/login" className="px-3 py-1.5 rounded-lg bg-amber-600 text-white hover:bg-amber-700 shrink-0">
                 Sign In Again
               </Link>
             </div>
@@ -1545,8 +1561,6 @@ export default function AdminPortalPage() {
             <UsersTab
               users={users}
               setUsers={setUsers}
-              students={students}
-              classes={classes}
             />
           )}
           {tab === 'settings' && <SettingsTab />}
@@ -1687,8 +1701,8 @@ export default function AdminPortalPage() {
             )}
 
             {drawerTab === 'attendance' && (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs min-w-[350px]">
+              <div tabIndex={0} role="region" aria-label="Student Attendance History" className="responsive-table-wrap">
+                <table className="responsive-stack-table w-full text-xs min-w-[350px]">
                   <thead>
                     <tr className="bg-gray-50 dark:bg-slate-800 text-gray-500">
                       <th className="text-left px-3 py-2 font-semibold">Month</th>
@@ -1701,11 +1715,11 @@ export default function AdminPortalPage() {
                   <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
                     {(selectedStudent.attendanceMonthly || []).map((m:any,i:number) => (
                       <tr key={i}>
-                        <td className="px-3 py-2 font-semibold">{m.month}</td>
-                        <td className="px-3 py-2 text-center text-emerald-600 font-bold">{m.present}</td>
-                        <td className="px-3 py-2 text-center text-rose-500 font-bold">{m.absent}</td>
-                        <td className="px-3 py-2 text-center text-amber-500">{m.late}</td>
-                        <td className="px-3 py-2 text-right font-black">{m.rate}%</td>
+                        <td data-label="Month" className="px-3 py-2 font-semibold">{m.month}</td>
+                        <td data-label="Present" className="px-3 py-2 text-center text-emerald-600 font-bold">{m.present}</td>
+                        <td data-label="Absent" className="px-3 py-2 text-center text-rose-500 font-bold">{m.absent}</td>
+                        <td data-label="Late" className="px-3 py-2 text-center text-amber-500">{m.late}</td>
+                        <td data-label="Rate" className="px-3 py-2 text-right font-black">{m.rate}%</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1714,8 +1728,8 @@ export default function AdminPortalPage() {
             )}
 
             {drawerTab === 'marks' && (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs min-w-[350px]">
+              <div tabIndex={0} role="region" aria-label="Student Marks History" className="responsive-table-wrap">
+                <table className="responsive-stack-table w-full text-xs min-w-[350px]">
                   <thead>
                     <tr className="bg-gray-50 dark:bg-slate-800 text-gray-500">
                       <th className="text-left px-3 py-2 font-semibold">Subject</th>
@@ -1727,10 +1741,10 @@ export default function AdminPortalPage() {
                   <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
                     {(selectedStudent.marks || []).map((m:any,i:number) => (
                       <tr key={i}>
-                        <td className="px-3 py-2 font-bold">{m.subject}</td>
-                        <td className="px-3 py-2 text-center font-bold">{m.marks}</td>
-                        <td className="px-3 py-2 text-center text-gray-400">{m.total}</td>
-                        <td className="px-3 py-2 text-right"><Badge text={m.grade} color="bg-indigo-100 text-indigo-700" /></td>
+                        <td data-label="Subject" className="px-3 py-2 font-bold">{m.subject}</td>
+                        <td data-label="Marks" className="px-3 py-2 text-center font-bold">{m.marks}</td>
+                        <td data-label="Total" className="px-3 py-2 text-center text-gray-400">{m.total}</td>
+                        <td data-label="Grade" className="px-3 py-2 text-right"><Badge text={m.grade} color="bg-indigo-100 text-indigo-700" /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -2004,7 +2018,7 @@ export default function AdminPortalPage() {
             <form onSubmit={handleConfirmPromote} className="space-y-4 text-xs sm:text-sm">
               {/* Source Class & Section Filter */}
               <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="text-[11px] font-bold text-gray-500 block mb-1">Current Class</label>
                     <select

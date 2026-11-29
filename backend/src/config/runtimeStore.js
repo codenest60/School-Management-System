@@ -23,8 +23,7 @@ const seedUsers = [
   { id: 'U-02', userId: 'ACC-001', email: 'accounts@bornomala.edu.bd', password: 'accounts123', visiblePassword: 'accounts123', name: 'Mr. Akram Khan', role: 'Accountant', status: 'Active', avatar: 'AK', department: 'Finance & Accounts' },
   { id: 'U-03', userId: 'STF-001', email: 'office@bornomala.edu.bd', password: 'staff123', visiblePassword: 'staff123', name: 'Md. Rafiqul Islam', role: 'Staff', status: 'Active', avatar: 'RI', department: 'Office Admin' },
   { id: 'U-04', userId: 'TCH-001', email: 'farhan.hossain@bornomala.edu.bd', password: 'teacher123', visiblePassword: 'teacher123', name: 'Mr. Farhan Hossain', role: 'Teacher', status: 'Active', avatar: 'FH', department: 'Mathematics & Physics' },
-  { id: 'U-05', userId: 'TCH-002', email: 'nazneen.akter@bornomala.edu.bd', password: 'teacher123', visiblePassword: 'teacher123', name: 'Ms. Nazneen Akter', role: 'Teacher', status: 'Active', avatar: 'NA', department: 'English' },
-  { id: 'U-06', userId: 'STD-2026-001', studentId: 'BIS-2026-001', email: 'rahim.ahmed@student.bornomala.edu.bd', password: 'student123', visiblePassword: 'student123', name: 'Rahim Ahmed', role: 'Student', status: 'Active', avatar: 'RA', department: 'Class 10 - A' }
+  { id: 'U-05', userId: 'TCH-002', email: 'nazneen.akter@bornomala.edu.bd', password: 'teacher123', visiblePassword: 'teacher123', name: 'Ms. Nazneen Akter', role: 'Teacher', status: 'Active', avatar: 'NA', department: 'English' }
 ];
 
 const seedStudents = [

@@ -142,6 +142,17 @@ export default function AccountantPortalPage() {
     syncAccountantData();
   }, [router]);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSidebarOpen(false);
+        setActiveReceipt(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const collectionFilteredStudents = useMemo(() => {
     const q = searchStudent.trim().toLowerCase();
     return students.filter(s => {
@@ -417,14 +428,14 @@ export default function AccountantPortalPage() {
   }, [students, invoices]);
 
   return (
-    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans">
+    <div className="flex min-h-dvh bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans">
       
       {/* ─── TOAST NOTIFICATION ─────────────────────────────────────── */}
       {reminderToast && (
-        <div className="fixed top-5 right-5 z-50 bg-emerald-600 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-bounce">
+        <div className="fixed top-4 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-sm z-50 bg-emerald-600 text-white px-4 sm:px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-bounce">
           <CheckCircle2 className="w-5 h-5 text-white flex-shrink-0" />
           <span className="text-sm font-semibold">{reminderToast}</span>
-          <button onClick={() => setReminderToast(null)} className="ml-2 hover:opacity-75"><X className="w-4 h-4" /></button>
+          <button type="button" aria-label="Dismiss notification" onClick={() => setReminderToast(null)} className="ml-auto sm:ml-2 hover:opacity-75 p-1"><X className="w-4 h-4" /></button>
         </div>
       )}
 
@@ -437,7 +448,7 @@ export default function AccountantPortalPage() {
       )}
 
       {/* ─── LEFT SIDEBAR ────────────────────────────────────────── */}
-      <aside className={`fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 text-white flex flex-col transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 border-r border-slate-800`}>
+      <aside id="accountant-sidebar" className={`fixed inset-y-0 left-0 z-40 w-64 max-w-[80dvw] md:max-w-none h-[100svh] bg-slate-900 text-white flex flex-col transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 border-r border-slate-800`}>
         {/* Brand */}
         <div className="p-5 border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -449,7 +460,12 @@ export default function AccountantPortalPage() {
               <div className="text-[11px] text-emerald-400 font-mono">Accounts &amp; Billing ERP</div>
             </div>
           </div>
-          <button onClick={() => setSidebarOpen(false)} className="md:hidden text-slate-400 hover:text-white">
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Close sidebar"
+            className="md:hidden min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-slate-800"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -521,39 +537,44 @@ export default function AccountantPortalPage() {
       <div className="flex-1 md:ml-64 flex flex-col min-w-0">
         
         {/* Top Header */}
-        <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 md:px-8 py-3.5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 md:px-8 py-3 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
+              type="button"
               onClick={() => setSidebarOpen(true)}
-              className="md:hidden p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+              aria-label="Open navigation menu"
+              aria-expanded={sidebarOpen}
+              aria-controls="accountant-sidebar"
+              className="md:hidden shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               <Menu className="w-4 h-4" />
             </button>
-            <div>
-              <h1 className="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                <span>Accountant Financial Desk</span>
-                <span className="text-xs font-normal text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 min-w-0">
+                <span className="truncate">Accountant Financial Desk</span>
+                <span className="hidden sm:inline-flex shrink-0 text-xs font-normal text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
                   Live Billing Terminal
                 </span>
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
+              <p className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block truncate">
                 Bornomala Ideal School &bull; Dhanmondi Campus &bull; Academic Year 2026
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
+              type="button"
               onClick={() => { setTab('collection'); }}
-              className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition shadow-sm"
+              className="flex items-center gap-1.5 sm:gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 sm:px-3.5 min-h-[40px] rounded-xl transition shadow-sm"
             >
-              <DollarSign className="w-3.5 h-3.5" />
+              <DollarSign className="w-3.5 h-3.5 shrink-0" />
               <span>Collect Fee</span>
             </button>
-            <div className="h-6 w-px bg-slate-200 dark:bg-slate-800"></div>
-            <div className="flex items-center gap-2">
+            <div className="hidden lg:block h-6 w-px bg-slate-200 dark:bg-slate-800"></div>
+            <div className="hidden sm:flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span className="text-xs text-slate-500 font-mono">Counter #01 Online</span>
+              <span className="hidden lg:inline text-xs text-slate-500 font-mono">Counter #01 Online</span>
             </div>
           </div>
         </header>
@@ -643,8 +664,8 @@ export default function AccountantPortalPage() {
                     </button>
                   </div>
 
-                  <div className="overflow-x-auto -mx-2 sm:mx-0">
-                    <table className="w-full text-left text-xs min-w-[500px]">
+                  <div className="responsive-table-wrap overflow-x-auto -mx-2 sm:mx-0" tabIndex={0} role="region" aria-label="Recent payment transactions">
+                    <table className="responsive-stack-table w-full text-left text-xs min-w-[500px]">
                       <thead>
                         <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 font-semibold">
                           <th className="py-2.5">Receipt #</th>
@@ -658,11 +679,11 @@ export default function AccountantPortalPage() {
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                         {payments.slice(0, 5).map((p, idx) => (
                           <tr key={idx} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition">
-                            <td className="py-3 font-mono font-bold text-emerald-600">{p.receiptNo}</td>
-                            <td className="py-3 font-semibold text-slate-800 dark:text-slate-200">{p.studentName}</td>
-                            <td className="py-3 text-slate-500">{p.class} (Roll {p.roll})</td>
-                            <td className="py-3 font-bold text-slate-900 dark:text-slate-100">৳ {p.amount?.toLocaleString()}</td>
-                            <td className="py-3">
+                            <td data-label="Receipt #" className="py-3 font-mono font-bold text-emerald-600">{p.receiptNo}</td>
+                            <td data-label="Student" className="py-3 font-semibold text-slate-800 dark:text-slate-200">{p.studentName}</td>
+                            <td data-label="Class / Roll" className="py-3 text-slate-500">{p.class} (Roll {p.roll})</td>
+                            <td data-label="Amount" className="py-3 font-bold text-slate-900 dark:text-slate-100">৳ {p.amount?.toLocaleString()}</td>
+                            <td data-label="Method" className="py-3">
                               <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                                 p.method === 'bKash' ? 'bg-pink-100 text-pink-700' :
                                 p.method === 'Nagad' ? 'bg-orange-100 text-orange-700' :
@@ -671,11 +692,13 @@ export default function AccountantPortalPage() {
                                 {p.method}
                               </span>
                             </td>
-                            <td className="py-3 text-right">
+                            <td data-label="Print" className="py-3 text-right">
                               <button
+                                type="button"
                                 onClick={() => setActiveReceipt(p)}
-                                className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-600 dark:text-slate-300"
+                                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-600 dark:text-slate-300"
                                 title="Print Receipt"
+                                aria-label="Print Receipt"
                               >
                                 <Printer className="w-4 h-4" />
                               </button>
@@ -757,7 +780,7 @@ export default function AccountantPortalPage() {
                   </div>
 
                   {/* Class + Section Filter Row */}
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
                         Filter by Class
@@ -1183,7 +1206,7 @@ export default function AccountantPortalPage() {
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">Category *</label>
                         <select
@@ -1214,7 +1237,7 @@ export default function AccountantPortalPage() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">Payment Method *</label>
                         <select
@@ -1309,8 +1332,8 @@ export default function AccountantPortalPage() {
                     </div>
                   </div>
 
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs min-w-[540px]">
+                  <div className="responsive-table-wrap overflow-x-auto" tabIndex={0} role="region" aria-label="Verified expense vouchers">
+                    <table className="responsive-stack-table w-full text-left text-xs min-w-[540px]">
                       <thead>
                         <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
                           <th className="py-2.5">Voucher #</th>
@@ -1325,23 +1348,23 @@ export default function AccountantPortalPage() {
                           .filter(e => expCategoryFilter === 'all' || e.category === expCategoryFilter)
                           .map((exp, idx) => (
                             <tr key={exp.voucherNo || idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                              <td className="py-3 font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                              <td data-label="Voucher #" className="py-3 font-mono font-bold text-indigo-600 dark:text-indigo-400">
                                 {exp.voucherNo}
                               </td>
-                              <td className="py-3">
+                              <td data-label="Title & Category" className="py-3">
                                 <div className="font-bold text-slate-800 dark:text-slate-100">{exp.title}</div>
                                 <div className="text-[11px] text-slate-400">
                                   {exp.category}{exp.vendor ? ` • ${exp.vendor}` : ''}
                                 </div>
                               </td>
-                              <td className="py-3">
+                              <td data-label="Date & Method" className="py-3">
                                 <div className="font-mono">{exp.expenseDate}</div>
                                 <div className="text-[11px] text-slate-400">{exp.paymentMethod}</div>
                               </td>
-                              <td className="py-3 text-right font-black text-rose-600">
+                              <td data-label="Amount" className="py-3 text-right font-black text-rose-600">
                                 ৳ {Number(exp.amount || 0).toLocaleString()}
                               </td>
-                              <td className="py-3 text-right">
+                              <td data-label="Status" className="py-3 text-right">
                                 <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">
                                   {exp.status || 'Verified'}
                                 </span>
@@ -1371,15 +1394,15 @@ export default function AccountantPortalPage() {
                   <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Student Directory &amp; Billing Records</h3>
                   <p className="text-xs text-slate-400">Find any student by class, ID or name and verify dues status</p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="relative">
+                <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                  <div className="relative w-full sm:w-56">
                     <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-slate-400" />
                     <input
                       type="text"
                       value={directorySearch}
                       onChange={e => setDirectorySearch(e.target.value)}
                       placeholder="Search ID, name or roll..."
-                      className="pl-8 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-emerald-500 w-48"
+                      className="pl-8 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-emerald-500 w-full"
                     />
                   </div>
                   <select
@@ -1396,8 +1419,8 @@ export default function AccountantPortalPage() {
               </div>
 
               {/* Table */}
-              <div className="overflow-x-auto -mx-2 sm:mx-0">
-                <table className="w-full text-left text-xs min-w-[600px]">
+              <div className="responsive-table-wrap overflow-x-auto -mx-2 sm:mx-0" tabIndex={0} role="region" aria-label="Student directory and billing status">
+                <table className="responsive-stack-table w-full text-left text-xs min-w-[600px]">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
                       <th className="py-3">Student ID</th>
@@ -1418,14 +1441,14 @@ export default function AccountantPortalPage() {
                       })
                       .map(st => (
                         <tr key={st.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
-                          <td className="py-3.5 font-mono font-bold text-slate-600 dark:text-slate-300">{st.id}</td>
-                          <td className="py-3.5 font-bold text-slate-800 dark:text-slate-100">{st.name}</td>
-                          <td className="py-3.5 text-slate-500">Class {st.class}-{st.section} &bull; Roll {st.roll}</td>
-                          <td className="py-3.5">
+                          <td data-label="Student ID" className="py-3.5 font-mono font-bold text-slate-600 dark:text-slate-300">{st.id}</td>
+                          <td data-label="Student Name" className="py-3.5 font-bold text-slate-800 dark:text-slate-100">{st.name}</td>
+                          <td data-label="Class & Roll" className="py-3.5 text-slate-500">Class {st.class}-{st.section} &bull; Roll {st.roll}</td>
+                          <td data-label="Contact" className="py-3.5">
                             <div className="font-semibold text-slate-700 dark:text-slate-300">{st.guardian?.name || 'N/A'}</div>
                             <div className="text-[11px] text-slate-400">{st.guardian?.phone || st.phone}</div>
                           </td>
-                          <td className="py-3.5">
+                          <td data-label="Fee Status" className="py-3.5">
                             <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                               st.feeStatus === 'paid' ? 'bg-emerald-100 text-emerald-700' :
                               st.feeStatus === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700'
@@ -1433,13 +1456,14 @@ export default function AccountantPortalPage() {
                               {st.feeStatus?.toUpperCase()}
                             </span>
                           </td>
-                          <td className="py-3.5 text-right">
+                          <td data-label="Action" className="py-3.5 text-right">
                             <button
+                              type="button"
                               onClick={() => {
                                 handleSelectStudent(st.id);
                                 setTab('collection');
                               }}
-                              className="px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 hover:bg-emerald-100 dark:hover:bg-emerald-900 rounded-xl font-bold text-xs transition"
+                              className="px-3 py-1.5 min-h-[36px] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 hover:bg-emerald-100 dark:hover:bg-emerald-900 rounded-xl font-bold text-xs transition"
                             >
                               Collect Fee &rarr;
                             </button>
@@ -1480,8 +1504,8 @@ export default function AccountantPortalPage() {
               </div>
 
               {/* Transactions Table */}
-              <div className="overflow-x-auto -mx-2 sm:mx-0">
-                <table className="w-full text-left text-xs min-w-[700px]">
+              <div className="responsive-table-wrap overflow-x-auto -mx-2 sm:mx-0" tabIndex={0} role="region" aria-label="Payment history logs">
+                <table className="responsive-stack-table w-full text-left text-xs min-w-[700px]">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
                       <th className="py-3">Receipt No</th>
@@ -1499,20 +1523,21 @@ export default function AccountantPortalPage() {
                       .filter(p => historyMethodFilter === 'all' || p.method === historyMethodFilter)
                       .map((p, idx) => (
                         <tr key={idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
-                          <td className="py-3.5 font-mono font-bold text-emerald-600">{p.receiptNo}</td>
-                          <td className="py-3.5 text-slate-500">{p.date}</td>
-                          <td className="py-3.5 font-bold text-slate-800 dark:text-slate-100">{p.studentName}</td>
-                          <td className="py-3.5 text-slate-500">{p.studentId} &bull; {p.class}</td>
-                          <td className="py-3.5 font-black text-slate-900 dark:text-slate-100">৳ {p.amount?.toLocaleString()}</td>
-                          <td className="py-3.5">
+                          <td data-label="Receipt No" className="py-3.5 font-mono font-bold text-emerald-600">{p.receiptNo}</td>
+                          <td data-label="Date & Time" className="py-3.5 text-slate-500">{p.date}</td>
+                          <td data-label="Student Name" className="py-3.5 font-bold text-slate-800 dark:text-slate-100">{p.studentName}</td>
+                          <td data-label="ID & Class" className="py-3.5 text-slate-500">{p.studentId} &bull; {p.class}</td>
+                          <td data-label="Amount" className="py-3.5 font-black text-slate-900 dark:text-slate-100">৳ {p.amount?.toLocaleString()}</td>
+                          <td data-label="Method & TrxID" className="py-3.5">
                             <div className="font-semibold">{p.method}</div>
                             <div className="text-[10px] font-mono text-slate-400">{p.trxId}</div>
                           </td>
-                          <td className="py-3.5 text-slate-500">{p.receivedBy}</td>
-                          <td className="py-3.5 text-right">
+                          <td data-label="Received By" className="py-3.5 text-slate-500">{p.receivedBy}</td>
+                          <td data-label="Receipt" className="py-3.5 text-right">
                             <button
+                              type="button"
                               onClick={() => setActiveReceipt(p)}
-                              className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 rounded-xl font-bold text-xs inline-flex items-center gap-1.5 transition"
+                              className="px-3 py-1.5 min-h-[36px] bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 rounded-xl font-bold text-xs inline-flex items-center gap-1.5 transition"
                             >
                               <Printer className="w-3.5 h-3.5" />
                               <span>Receipt</span>
@@ -1534,14 +1559,14 @@ export default function AccountantPortalPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h3 className="font-bold text-base text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                    <AlertTriangle className="w-5 h-5 text-rose-600" />
+                    <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
                     <span>Outstanding Due Tracking &amp; Automated SMS Alert</span>
                   </h3>
                   <p className="text-xs text-slate-400">
                     Monitor overdue tuition balances and send automated reminder SMS to parents
                   </p>
                 </div>
-                <div className="text-xs font-bold text-rose-600 bg-rose-50 dark:bg-rose-950/40 px-3 py-1 rounded-xl">
+                <div className="text-xs font-bold text-rose-600 bg-rose-50 dark:bg-rose-950/40 px-3 py-1.5 rounded-xl self-start sm:self-auto shrink-0">
                   Total Dues: ৳ {totalOutstandingDues.toLocaleString()}
                 </div>
               </div>
@@ -1553,50 +1578,52 @@ export default function AccountantPortalPage() {
                   const due = inv ? inv.dueAmount : 3800;
                   return (
                     <div key={idx} className="p-5 bg-slate-50 dark:bg-slate-800/60 rounded-3xl border border-slate-200 dark:border-slate-700 flex flex-col justify-between gap-4">
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-sm">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-sm shrink-0">
                             {st.name.slice(0, 2).toUpperCase()}
                           </div>
-                          <div>
-                            <div className="font-bold text-sm text-slate-800 dark:text-slate-100">{st.name}</div>
+                          <div className="min-w-0">
+                            <div className="font-bold text-sm text-slate-800 dark:text-slate-100 truncate">{st.name}</div>
                             <div className="text-xs text-slate-500">ID: {st.id} &bull; Class {st.class}-{st.section} &bull; Roll: {st.roll}</div>
                           </div>
                         </div>
-                        <span className="text-xs font-black text-rose-600 bg-rose-100 dark:bg-rose-900/40 px-2.5 py-1 rounded-full">
+                        <span className="text-xs font-black text-rose-600 bg-rose-100 dark:bg-rose-900/40 px-2.5 py-1 rounded-full shrink-0">
                           ৳ {due.toLocaleString()} Due
                         </span>
                       </div>
 
                       <div className="text-xs text-slate-500 dark:text-slate-400 space-y-1 bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-100 dark:border-slate-800">
-                        <div className="flex justify-between">
+                        <div className="flex flex-wrap justify-between gap-2">
                           <span>Guardian:</span>
                           <span className="font-semibold text-slate-700 dark:text-slate-200">{st.guardian?.name || 'N/A'}</span>
                         </div>
-                        <div className="flex justify-between">
+                        <div className="flex flex-wrap justify-between gap-2">
                           <span>Guardian Phone:</span>
                           <span className="font-semibold text-slate-700 dark:text-slate-200">{st.guardian?.phone || st.phone}</span>
                         </div>
-                        <div className="flex justify-between">
+                        <div className="flex flex-wrap justify-between gap-2">
                           <span>Unpaid Period:</span>
                           <span className="font-semibold text-rose-500">October 2026</span>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                         <button
+                          type="button"
                           onClick={() => handleSendReminder(st, due)}
-                          className="flex-1 py-2 px-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-1.5 shadow-sm"
+                          className="flex-1 min-h-[40px] py-2 px-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-1.5 shadow-sm"
                         >
-                          <Send className="w-3.5 h-3.5" />
+                          <Send className="w-3.5 h-3.5 shrink-0" />
                           <span>Send SMS Reminder</span>
                         </button>
                         <button
+                          type="button"
                           onClick={() => {
                             handleSelectStudent(st.id);
                             setTab('collection');
                           }}
-                          className="py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition"
+                          className="min-h-[40px] py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition"
                         >
                           Collect Fee
                         </button>
@@ -1613,12 +1640,12 @@ export default function AccountantPortalPage() {
               ══════════════════════════════════════════════════════════ */}
           {tab === 'structure' && (
             <div className="bg-white dark:bg-slate-900 p-6 md:p-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
                 <div>
                   <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">Official School Fee Structure (2026)</h3>
                   <p className="text-xs text-slate-400">Admin configured standard fee schedule by class groups</p>
                 </div>
-                <span className="text-xs bg-slate-100 dark:bg-slate-800 font-bold px-3 py-1 rounded-xl">
+                <span className="text-xs bg-slate-100 dark:bg-slate-800 font-bold px-3 py-1 rounded-xl self-start sm:self-auto shrink-0">
                   Approved by Governing Body
                 </span>
               </div>
@@ -1688,7 +1715,7 @@ export default function AccountantPortalPage() {
                 </div>
 
                 {/* Method Breakdown Cards */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="p-4 bg-pink-50 dark:bg-pink-950/30 rounded-2xl border border-pink-200 dark:border-pink-900/40">
                     <div className="text-xs font-bold text-pink-700 dark:text-pink-300">bKash Collections</div>
                     <div className="text-xl font-black text-pink-800 dark:text-pink-200 mt-1">৳ 7,45,000</div>
@@ -1714,8 +1741,8 @@ export default function AccountantPortalPage() {
                 {/* Daily Aggregation Table */}
                 <div className="space-y-3">
                   <h4 className="font-bold text-xs uppercase tracking-wider text-slate-400">Monthly Day-by-Day Summary</h4>
-                  <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-                    <table className="w-full text-left text-xs">
+                  <div className="responsive-table-wrap overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl" tabIndex={0} role="region" aria-label="Monthly day-by-day collection summary">
+                    <table className="responsive-stack-table w-full text-left text-xs min-w-[520px]">
                       <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 font-semibold">
                         <tr>
                           <th className="p-3">Date</th>
@@ -1727,25 +1754,25 @@ export default function AccountantPortalPage() {
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                         <tr>
-                          <td className="p-3 font-semibold">Oct 15, 2026</td>
-                          <td className="p-3">28 Receipts</td>
-                          <td className="p-3">৳ 12,000</td>
-                          <td className="p-3">৳ 23,500</td>
-                          <td className="p-3 text-right font-black text-emerald-600">৳ 35,500</td>
+                          <td data-label="Date" className="p-3 font-semibold">Oct 15, 2026</td>
+                          <td data-label="Receipts Issued" className="p-3">28 Receipts</td>
+                          <td data-label="Cash Collected" className="p-3">৳ 12,000</td>
+                          <td data-label="Digital (MFS)" className="p-3">৳ 23,500</td>
+                          <td data-label="Day Total" className="p-3 text-right font-black text-emerald-600">৳ 35,500</td>
                         </tr>
                         <tr>
-                          <td className="p-3 font-semibold">Oct 14, 2026</td>
-                          <td className="p-3">34 Receipts</td>
-                          <td className="p-3">৳ 18,500</td>
-                          <td className="p-3">৳ 31,000</td>
-                          <td className="p-3 text-right font-black text-emerald-600">৳ 49,500</td>
+                          <td data-label="Date" className="p-3 font-semibold">Oct 14, 2026</td>
+                          <td data-label="Receipts Issued" className="p-3">34 Receipts</td>
+                          <td data-label="Cash Collected" className="p-3">৳ 18,500</td>
+                          <td data-label="Digital (MFS)" className="p-3">৳ 31,000</td>
+                          <td data-label="Day Total" className="p-3 text-right font-black text-emerald-600">৳ 49,500</td>
                         </tr>
                         <tr>
-                          <td className="p-3 font-semibold">Oct 13, 2026</td>
-                          <td className="p-3">22 Receipts</td>
-                          <td className="p-3">৳ 9,000</td>
-                          <td className="p-3">৳ 19,200</td>
-                          <td className="p-3 text-right font-black text-emerald-600">৳ 28,200</td>
+                          <td data-label="Date" className="p-3 font-semibold">Oct 13, 2026</td>
+                          <td data-label="Receipts Issued" className="p-3">22 Receipts</td>
+                          <td data-label="Cash Collected" className="p-3">৳ 9,000</td>
+                          <td data-label="Digital (MFS)" className="p-3">৳ 19,200</td>
+                          <td data-label="Day Total" className="p-3 text-right font-black text-emerald-600">৳ 28,200</td>
                         </tr>
                       </tbody>
                     </table>
@@ -1760,23 +1787,26 @@ export default function AccountantPortalPage() {
 
       {/* ─── PRINTABLE MONEY RECEIPT MODAL ─────────────────────────── */}
       {activeReceipt && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-xl rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 md:p-8 space-y-6 relative my-8">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-xl max-h-[90dvh] overflow-y-auto print:max-h-none print:overflow-visible rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl print:shadow-none p-5 sm:p-6 md:p-8 space-y-6 relative my-auto">
             
             {/* Modal Controls */}
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 print:hidden">
               <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Official Money Receipt</span>
               <div className="flex items-center gap-2">
                 <button
+                  type="button"
                   onClick={() => window.print()}
-                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition"
+                  className="px-3 min-h-[40px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print Receipt</span>
                 </button>
                 <button
+                  type="button"
+                  aria-label="Close receipt"
                   onClick={() => setActiveReceipt(null)}
-                  className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600"
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1803,7 +1833,7 @@ export default function AccountantPortalPage() {
               </div>
 
               {/* Receipt & Student Meta */}
-              <div className="grid grid-cols-2 gap-4 text-xs bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80">
+              <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-3 sm:gap-4 text-xs bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80">
                 <div>
                   <div className="text-slate-400">Receipt No:</div>
                   <div className="font-mono font-bold text-emerald-600">{activeReceipt.receiptNo}</div>
@@ -1855,7 +1885,7 @@ export default function AccountantPortalPage() {
               </div>
 
               {/* Signatures */}
-              <div className="pt-8 grid grid-cols-2 gap-8 text-center text-xs">
+              <div className="pt-8 grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-6 sm:gap-8 text-center text-xs">
                 <div>
                   <div className="border-t border-dashed border-slate-400 pt-1 text-slate-500 font-medium">
                     Student / Guardian Signature
