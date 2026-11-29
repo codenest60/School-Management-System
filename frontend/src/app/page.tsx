@@ -141,10 +141,10 @@ export default function PublicHomePage() {
   // Managing Committee Members — Bornomala Bohumukhi Shomobay Shomity
   // Add member portrait image paths in `photo` (e.g. '/committee/1.jpg') when ready.
   const COMMITTEE_MEMBERS = [
-    { id: 1, name: 'Mohammad Saifullah', role: 'President', photo: '' },
+    { id: 1, name: 'Mohammad Saifullah', role: 'President', photo: '/committee/president.jpeg' },
     { id: 2, name: 'Khorshed Alam', role: 'Senior Vice-President', photo: '' },
     { id: 3, name: 'Rabi Deb', role: 'Vice-President', photo: '' },
-    { id: 4, name: 'Swagatom Dewan', role: 'General Secretary', photo: '' },
+    { id: 4, name: 'Swagatom Dewan', role: 'General Secretary', photo: '/committee/headmaster.jpeg' },
     { id: 5, name: 'Ratan Kumar Roy', role: 'Member', photo: '' },
     { id: 6, name: 'Bhabatosh Saha', role: 'Member', photo: '' },
     { id: 7, name: 'Abul Kalam', role: 'Member', photo: '' },
@@ -788,7 +788,7 @@ export default function PublicHomePage() {
                         <img
                           src={member.photo}
                           alt={member.name}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover object-top"
                         />
                       ) : (
                         <div className="flex flex-col items-center justify-center text-slate-400 dark:text-slate-500">
@@ -828,8 +828,12 @@ export default function PublicHomePage() {
                 <div className="absolute top-0 right-0 w-28 h-28 bg-amber-500/10 rounded-bl-full pointer-events-none" />
                 <div>
                   <div className="flex items-center gap-3.5 mb-3.5">
-                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#0f2e5a] to-blue-600 text-white flex items-center justify-center font-bold text-xl shadow-md border-2 border-amber-400 shrink-0">
-                      MS
+                    <div className="w-16 h-16 rounded-2xl overflow-hidden bg-white shadow-md border-2 border-amber-400 shrink-0">
+                      <img
+                        src="/committee/president.jpeg"
+                        alt="Mohammad Shaifullah"
+                        className="w-full h-full object-cover object-top"
+                      />
                     </div>
                     <div className="min-w-0">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600 bg-amber-50 dark:bg-amber-950/60 px-2.5 py-0.5 rounded-full">
@@ -857,8 +861,12 @@ export default function PublicHomePage() {
                 <div className="absolute top-0 right-0 w-28 h-28 bg-blue-500/10 rounded-bl-full pointer-events-none" />
                 <div>
                   <div className="flex items-center gap-3.5 mb-3.5">
-                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-700 to-indigo-800 text-white flex items-center justify-center font-bold text-xl shadow-md border-2 border-blue-400 shrink-0">
-                      SD
+                    <div className="w-16 h-16 rounded-2xl overflow-hidden bg-white shadow-md border-2 border-blue-400 shrink-0">
+                      <img
+                        src="/committee/headmaster.jpeg"
+                        alt="Shagatom Dewan"
+                        className="w-full h-full object-cover object-top"
+                      />
                     </div>
                     <div className="min-w-0">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 rounded-full">
