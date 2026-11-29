@@ -14,7 +14,8 @@ import {
 import {
   api, INITIAL_STUDENTS, INITIAL_TEACHERS, INITIAL_STAFF, INITIAL_INVOICES,
   INITIAL_NOTICES, INITIAL_ADMISSIONS, INITIAL_CLASSES, INITIAL_PAYMENTS,
-  INITIAL_FEE_STRUCTURES, INITIAL_EXAMS, INITIAL_ROUTINE, INITIAL_EXPENSES, RoutinePeriod
+  INITIAL_FEE_STRUCTURES, INITIAL_EXAMS, INITIAL_ROUTINE, INITIAL_EXPENSES,
+  INITIAL_SCHOOL_SETTINGS, RoutinePeriod
 } from '@/lib/api';
 import TeachersStaffTab from '@/components/admin/TeachersStaffTab';
 import ClassesTab from '@/components/admin/ClassesTab';
@@ -72,6 +73,10 @@ export default function AdminPortalPage() {
   const [admissions, setAdmissions] = useState<any[]>(INITIAL_ADMISSIONS);
   const [payments, setPayments] = useState<any[]>(INITIAL_PAYMENTS);
   const [expenses, setExpenses] = useState<any[]>(INITIAL_EXPENSES);
+  const [schoolSettings, setSchoolSettings] = useState<any>(INITIAL_SCHOOL_SETTINGS);
+  const [liveTodayStats, setLiveTodayStats] = useState<{ todayPresent: number; todayAbsent: number }>({ todayPresent: 0, todayAbsent: 0 });
+  const [authWarning, setAuthWarning] = useState<string | null>(null);
+  const [adminError, setAdminError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [classFilter, setClassFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -92,12 +97,20 @@ export default function AdminPortalPage() {
   const [promoError, setPromoError] = useState<string | null>(null);
   const [promoToast, setPromoToast] = useState<string | null>(null);
 
+  const showAdminToast = (msg: string) => {
+    setPromoToast(msg);
+    setTimeout(() => setPromoToast(null), 4000);
+  };
+
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const session = localStorage.getItem('bornomala_auth_session');
       if (!session) {
         router.push('/login');
         return;
+      }
+      if (!localStorage.getItem('bornomala_token')) {
+        setAuthWarning('You are currently in offline session without a MongoDB JWT token. Please log in again to save/delete records in MongoDB.');
       }
       try {
         const savedStudents = localStorage.getItem('bornomala_students');
@@ -118,45 +131,117 @@ export default function AdminPortalPage() {
         if (savedRoutines) setRoutines(JSON.parse(savedRoutines));
         const savedFees = localStorage.getItem('bornomala_fee_structures');
         if (savedFees) setFeeStructures(JSON.parse(savedFees));
+        const savedInvoices = localStorage.getItem('bornomala_invoices');
+        if (savedInvoices) setInvoices(JSON.parse(savedInvoices));
         const savedPayments = localStorage.getItem('bornomala_payments');
         if (savedPayments) setPayments(JSON.parse(savedPayments));
         const savedExpenses = localStorage.getItem('bornomala_expenses');
         if (savedExpenses) setExpenses(JSON.parse(savedExpenses));
+        const savedNotices = localStorage.getItem('bornomala_notices');
+        if (savedNotices) setNotices(JSON.parse(savedNotices));
+        const savedSettings = localStorage.getItem('bornomala_settings');
+        if (savedSettings) setSchoolSettings(JSON.parse(savedSettings));
       } catch (e) {
         console.error(e);
       }
     }
-    api.getStudents().then(d => {
-      if (d && Array.isArray(d) && d.length > 0 && !localStorage.getItem('bornomala_students')) {
-        setStudents(d);
+
+    const syncFromMongoDB = async () => {
+      const [
+        stuRes, admRes, tchRes, stfRes, clsRes, exmRes,
+        rtnRes, invRes, payRes, expRes, ntcRes, usrRes,
+        feeRes, setRes, statRes
+      ] = await Promise.all([
+        api.getStudentsSecure(),
+        api.getAdmissionsSecure(),
+        api.getTeachersSecure(),
+        api.getStaffSecure(),
+        api.getClassesSecure(),
+        api.getExamsSecure(),
+        api.getRoutinesSecure(),
+        api.getInvoicesSecure(),
+        api.getPaymentsSecure(),
+        api.getExpensesSecure(),
+        api.getNoticesSecure(),
+        api.getUsersSecure(),
+        api.getFeeStructuresSecure(),
+        api.getSettingsSecure(),
+        api.getDashboardStatsSecure()
+      ]);
+
+      const any401 = [stuRes, admRes, tchRes, stfRes, clsRes, invRes, usrRes].some(r => r.status === 401);
+      if (any401) {
+        setAuthWarning('Authentication session expired or missing JWT. Please sign in again to sync with MongoDB.');
+      } else {
+        setAuthWarning(null);
       }
-    });
-    api.getAdmissions().then(d => {
-      if (d && Array.isArray(d) && d.length > 0) {
-        setAdmissions(prev => {
-          const existingIds = new Set(prev.map(a => a.appId));
-          const extra = d.filter((a: any) => a.appId && !existingIds.has(a.appId));
-          return extra.length > 0 ? [...extra, ...prev] : prev;
+
+      if (stuRes.ok && Array.isArray(stuRes.data)) {
+        setStudents(stuRes.data);
+        localStorage.setItem('bornomala_students', JSON.stringify(stuRes.data));
+      }
+      if (admRes.ok && Array.isArray(admRes.data)) {
+        setAdmissions(admRes.data);
+        localStorage.setItem('bornomala_admissions', JSON.stringify(admRes.data));
+      }
+      if (tchRes.ok && Array.isArray(tchRes.data)) {
+        setTeachers(tchRes.data);
+        localStorage.setItem('bornomala_teachers', JSON.stringify(tchRes.data));
+      }
+      if (stfRes.ok && Array.isArray(stfRes.data)) {
+        setStaff(stfRes.data);
+        localStorage.setItem('bornomala_staff', JSON.stringify(stfRes.data));
+      }
+      if (clsRes.ok && Array.isArray(clsRes.data) && clsRes.data.length > 0) {
+        setClasses(clsRes.data);
+        localStorage.setItem('bornomala_classes', JSON.stringify(clsRes.data));
+      }
+      if (exmRes.ok && Array.isArray(exmRes.data)) {
+        setExams(exmRes.data);
+        localStorage.setItem('bornomala_exams', JSON.stringify(exmRes.data));
+      }
+      if (rtnRes.ok && rtnRes.data && typeof rtnRes.data === 'object') {
+        const merged = { ...INITIAL_ROUTINE, ...rtnRes.data };
+        setRoutines(merged);
+        localStorage.setItem('bornomala_routines', JSON.stringify(merged));
+      }
+      if (invRes.ok && Array.isArray(invRes.data)) {
+        setInvoices(invRes.data);
+        localStorage.setItem('bornomala_invoices', JSON.stringify(invRes.data));
+      }
+      if (payRes.ok && Array.isArray(payRes.data)) {
+        setPayments(payRes.data);
+        localStorage.setItem('bornomala_payments', JSON.stringify(payRes.data));
+      }
+      if (expRes.ok && Array.isArray(expRes.data)) {
+        setExpenses(expRes.data);
+        localStorage.setItem('bornomala_expenses', JSON.stringify(expRes.data));
+      }
+      if (ntcRes.ok && Array.isArray(ntcRes.data)) {
+        setNotices(ntcRes.data);
+        localStorage.setItem('bornomala_notices', JSON.stringify(ntcRes.data));
+      }
+      if (usrRes.ok && Array.isArray(usrRes.data)) {
+        setUsers(usrRes.data);
+        localStorage.setItem('bornomala_users', JSON.stringify(usrRes.data));
+      }
+      if (feeRes.ok && Array.isArray(feeRes.data) && feeRes.data.length > 0) {
+        setFeeStructures(feeRes.data);
+        localStorage.setItem('bornomala_fee_structures', JSON.stringify(feeRes.data));
+      }
+      if (setRes.ok && setRes.data) {
+        setSchoolSettings(setRes.data);
+        localStorage.setItem('bornomala_settings', JSON.stringify(setRes.data));
+      }
+      if (statRes.ok && statRes.data) {
+        setLiveTodayStats({
+          todayPresent: Number(statRes.data.todayPresent) || 0,
+          todayAbsent: Number(statRes.data.todayAbsent) || 0
         });
       }
-    });
-    api.getTeachers().then(d => {
-      if (d && Array.isArray(d) && d.length > 0 && !localStorage.getItem('bornomala_teachers')) {
-        setTeachers(d);
-      }
-    });
-    api.getInvoices().then(d => d && Array.isArray(d) && d.length > 0 && setInvoices(d));
-    api.getPayments().then(d => {
-      if (d && Array.isArray(d) && d.length > 0 && !localStorage.getItem('bornomala_payments')) {
-        setPayments(d);
-      }
-    });
-    api.getExpenses().then(d => {
-      if (d && Array.isArray(d) && d.length > 0 && !localStorage.getItem('bornomala_expenses')) {
-        setExpenses(d);
-      }
-    });
-    api.getNotices().then(d => d && Array.isArray(d) && d.length > 0 && setNotices(d));
+    };
+
+    syncFromMongoDB();
   }, [router]);
 
   const openPromoteModal = (singleStudent?: any) => {
@@ -268,19 +353,29 @@ export default function AdminPortalPage() {
     return ms && mc && mst;
   }), [students, search, classFilter, statusFilter]);
 
-  const stats = {
-    totalStudents: 1485, totalTeachers: 84, totalStaff: 24,
-    todayPresent: 1395, todayAbsent: 90, monthlyRevenue: 1280500,
-    monthlyExpenses: 820000, outstanding: 125000
-  };
+  const stats = useMemo(() => {
+    const monthlyRevenue = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+    const monthlyExpenses = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+    const outstanding = invoices.reduce((sum, i) => sum + (Number(i.dueAmount) || 0), 0);
+    return {
+      totalStudents: students.length,
+      totalTeachers: teachers.length,
+      totalStaff: staff.length,
+      todayPresent: liveTodayStats.todayPresent,
+      todayAbsent: liveTodayStats.todayAbsent,
+      monthlyRevenue,
+      monthlyExpenses,
+      outstanding
+    };
+  }, [students.length, teachers.length, staff.length, payments, expenses, invoices, liveTodayStats]);
 
   const pendingAdmissionsCount = useMemo(
     () => admissions.filter(a => a.status !== 'Approved' && a.status !== 'Rejected').length,
     [admissions]
   );
 
-  const handleAddStudentData = (data: StudentFormData) => {
-    const id = `BIS-2026-${String(students.length + 1).padStart(3, '0')}`;
+  const handleAddStudentData = async (data: StudentFormData) => {
+    setAdminError(null);
     const classTeacher =
       classes.find(c => String(c.classId) === String(data.class))?.sectionTeachers?.[data.section] ||
       classes.find(c => String(c.classId) === String(data.class))?.classTeacher ||
@@ -288,9 +383,8 @@ export default function AdminPortalPage() {
     const classStudentsCount = students.filter(
       st => String(st.class) === String(data.class) && st.section === data.section
     ).length;
-    const s = {
+    const payload = {
       ...data,
-      id,
       roll: data.roll?.trim() || String(classStudentsCount + 1).padStart(2, '0'),
       email:
         data.email?.trim() ||
@@ -306,33 +400,106 @@ export default function AdminPortalPage() {
         email: data.email || '',
       },
     };
-    const updated = [...students, s];
+    const res = await api.createStudentSecure(payload);
+    if (!res.ok && !res.networkError) {
+      setAdminError(res.message || 'Failed to add student to MongoDB.');
+      return;
+    }
+    const created = res.ok && res.data
+      ? res.data
+      : { ...payload, id: `BIS-2026-${String(students.length + 1).padStart(3, '0')}` };
+    const updated = [...students, created];
     setStudents(updated);
     if (typeof window !== 'undefined') {
       localStorage.setItem('bornomala_students', JSON.stringify(updated));
     }
-    api.createStudent(s);
     setModal(null);
+    showAdminToast(`Student ${created.name} (${created.id}) saved to MongoDB!`);
   };
 
-  const handleAddNotice = (e: React.FormEvent) => {
+  const handleAddNotice = async (e: React.FormEvent) => {
     e.preventDefault();
-    const n = { ...newNotice, id: notices.length+1, date: new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}), author:'Principal Rahman' };
-    setNotices([n,...notices]);
-    api.createNotice(n);
+    setAdminError(null);
+    const payload = {
+      ...newNotice,
+      date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      author: 'Principal Rahman'
+    };
+    const res = await api.createNoticeSecure(payload);
+    if (!res.ok && !res.networkError) {
+      setAdminError(res.message || 'Failed to publish notice to MongoDB.');
+      return;
+    }
+    const created = res.ok && res.data ? res.data : { ...payload, id: Date.now() };
+    const updated = [created, ...notices];
+    setNotices(updated);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('bornomala_notices', JSON.stringify(updated));
+    }
     setModal(null);
-    setNewNotice({title:'',category:'Academic',priority:'Medium',content:''});
+    setNewNotice({ title: '', category: 'Academic', priority: 'Medium', content: '' });
+    showAdminToast('Notice published to MongoDB!');
   };
 
-  const deleteStudent = (id:string) => {
-    const updated = students.filter(s=>s.id!==id);
+  const deleteStudent = async (id: string) => {
+    setAdminError(null);
+    const res = await api.deleteStudentSecure(id);
+    if (!res.ok && !res.networkError) {
+      setAdminError(res.message || 'Failed to delete student from MongoDB.');
+      return;
+    }
+    const updated = students.filter(s => s.id !== id);
     setStudents(updated);
     if (typeof window !== 'undefined') {
       localStorage.setItem('bornomala_students', JSON.stringify(updated));
     }
-    api.deleteStudent(id);
+    showAdminToast(`Student ${id} deleted from MongoDB.`);
   };
-  const deleteNotice = (id:number) => { setNotices(notices.filter(n=>n.id!==id)); api.deleteNotice(id); };
+
+  const deleteNotice = async (id: number) => {
+    setAdminError(null);
+    const res = await api.deleteNoticeSecure(id);
+    if (!res.ok && !res.networkError) {
+      setAdminError(res.message || 'Failed to delete notice from MongoDB.');
+      return;
+    }
+    const updated = notices.filter(n => n.id !== id);
+    setNotices(updated);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('bornomala_notices', JSON.stringify(updated));
+    }
+    showAdminToast('Notice deleted from MongoDB.');
+  };
+
+  const deleteInvoice = async (invoiceId: string) => {
+    setAdminError(null);
+    const res = await api.deleteInvoiceSecure(invoiceId);
+    if (!res.ok && !res.networkError) {
+      setAdminError(res.message || 'Failed to delete invoice from MongoDB.');
+      return;
+    }
+    const updated = invoices.filter(i => i.invoiceId !== invoiceId);
+    setInvoices(updated);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('bornomala_invoices', JSON.stringify(updated));
+    }
+    showAdminToast(`Invoice ${invoiceId} deleted from MongoDB.`);
+  };
+
+  const deleteExpense = async (voucherNo: string) => {
+    setAdminError(null);
+    const res = await api.deleteExpenseSecure(voucherNo);
+    if (!res.ok && !res.networkError) {
+      setAdminError(res.message || 'Failed to delete expense from MongoDB.');
+      return;
+    }
+    const updated = expenses.filter(e => e.voucherNo !== voucherNo);
+    setExpenses(updated);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('bornomala_expenses', JSON.stringify(updated));
+    }
+    showAdminToast(`Expense ${voucherNo} deleted from MongoDB.`);
+  };
 
   const Badge = ({text,color}:{text:string;color:string}) => (
     <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${color}`}>{text}</span>
@@ -485,14 +652,14 @@ export default function AdminPortalPage() {
   const DashboardTab = () => (
     <div className="space-y-6">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <KPI label="Total Students" value={stats.totalStudents} icon={GraduationCap} color="bg-indigo-500" sub="↑ 12 this month" />
-        <KPI label="Total Teachers" value={stats.totalTeachers} icon={Users} color="bg-purple-500" sub="84 Active Faculty" />
-        <KPI label="Today's Present" value={stats.todayPresent} icon={UserCheck} color="bg-emerald-500" sub={`${((stats.todayPresent/stats.totalStudents)*100).toFixed(1)}% attendance`} />
-        <KPI label="Today's Absent" value={stats.todayAbsent} icon={UserX} color="bg-rose-500" sub="90 recorded absent" />
-        <KPI label="Monthly Revenue" value={`৳ ${(stats.monthlyRevenue/100000).toFixed(1)} লক্ষ`} icon={TrendingUp} color="bg-teal-500" sub="October 2026" />
-        <KPI label="Monthly Expenses" value={`৳ ${(stats.monthlyExpenses/100000).toFixed(1)} লক্ষ`} icon={TrendingDown} color="bg-orange-500" sub="Salaries & utilities" />
-        <KPI label="Outstanding Dues" value={`৳ ${(stats.outstanding/1000).toFixed(0)}K`} icon={AlertCircle} color="bg-amber-500" sub="42 Pending dues" />
-        <KPI label="Net Profit" value={`৳ ${((stats.monthlyRevenue-stats.monthlyExpenses)/100000).toFixed(1)} লক্ষ`} icon={DollarSign} color="bg-green-600" sub="Surplus this month" />
+        <KPI label="Total Students" value={stats.totalStudents} icon={GraduationCap} color="bg-indigo-500" sub="Synced with MongoDB" />
+        <KPI label="Total Teachers" value={stats.totalTeachers} icon={Users} color="bg-purple-500" sub={`${stats.totalStaff} Support Staff`} />
+        <KPI label="Today's Present" value={stats.todayPresent} icon={UserCheck} color="bg-emerald-500" sub={stats.totalStudents > 0 ? `${((stats.todayPresent / stats.totalStudents) * 100).toFixed(1)}% attendance` : '0% today'} />
+        <KPI label="Today's Absent" value={stats.todayAbsent} icon={UserX} color="bg-rose-500" sub="Recorded today" />
+        <KPI label="Total Revenue" value={`৳ ${stats.monthlyRevenue.toLocaleString('en-BD')}`} icon={TrendingUp} color="bg-teal-500" sub={`${payments.length} payment receipts`} />
+        <KPI label="Total Expenses" value={`৳ ${stats.monthlyExpenses.toLocaleString('en-BD')}`} icon={TrendingDown} color="bg-orange-500" sub={`${expenses.length} expense vouchers`} />
+        <KPI label="Outstanding Dues" value={`৳ ${stats.outstanding.toLocaleString('en-BD')}`} icon={AlertCircle} color="bg-amber-500" sub={`${invoices.filter(i => (i.dueAmount || 0) > 0).length} pending invoices`} />
+        <KPI label="Net Balance" value={`৳ ${(stats.monthlyRevenue - stats.monthlyExpenses).toLocaleString('en-BD')}`} icon={DollarSign} color={stats.monthlyRevenue >= stats.monthlyExpenses ? 'bg-green-600' : 'bg-rose-600'} sub="MongoDB live ledger" />
       </div>
 
       {/* Revenue Chart & Payments Grid */}
@@ -800,11 +967,12 @@ export default function AdminPortalPage() {
                 <th className="px-4 py-3 font-semibold text-right">Paid</th>
                 <th className="px-4 py-3 font-semibold text-right">Due</th>
                 <th className="text-right px-4 py-3 font-semibold">Status</th>
+                <th className="text-right px-4 py-3 font-semibold">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
               {invoices.map((inv:any,i:number) => (
-                <tr key={i} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/40">
+                <tr key={inv.invoiceId || i} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/40">
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-indigo-600">{inv.invoiceId}</td>
                   <td className="px-4 py-3 font-bold text-gray-800 dark:text-slate-100">{inv.studentName}</td>
                   <td className="px-4 py-3 text-gray-600 dark:text-slate-300">{inv.class} {inv.section}</td>
@@ -812,6 +980,15 @@ export default function AdminPortalPage() {
                   <td className="px-4 py-3 text-right text-emerald-600 font-semibold">৳{inv.paidAmount?.toLocaleString()}</td>
                   <td className="px-4 py-3 text-right text-rose-600 font-bold">৳{inv.dueAmount?.toLocaleString()}</td>
                   <td className="px-4 py-3 text-right"><Badge text={inv.status} color={feeColor(inv.status)} /></td>
+                  <td className="px-4 py-3 text-right">
+                    <button
+                      onClick={() => deleteInvoice(inv.invoiceId)}
+                      className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 text-red-500"
+                      title="Delete Invoice"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -929,7 +1106,12 @@ export default function AdminPortalPage() {
   };
 
   const IncomeTab = () => {
-    const income = [{cat:'Tuition Fees',amt:980000},{cat:'Exam Fees',amt:120000},{cat:'Transport',amt:95000},{cat:'Lab & Computer',amt:55000},{cat:'Other',amt:30500}];
+    const incomeMap: Record<string, number> = {};
+    payments.forEach(p => {
+      const key = p.method ? `Payments (${p.method})` : 'Fee Collections';
+      incomeMap[key] = (incomeMap[key] || 0) + (Number(p.amount) || 0);
+    });
+    const income = Object.entries(incomeMap).map(([cat, amt]) => ({ cat, amt }));
     const expenseGrouped = useMemo(() => {
       const map: Record<string, number> = {};
       expenses.forEach(ex => {
@@ -937,10 +1119,10 @@ export default function AdminPortalPage() {
         map[k] = (map[k] || 0) + (Number(ex.amount) || 0);
       });
       return Object.entries(map).map(([cat, amt]) => ({ cat, amt }));
-    }, []);
-    const expense = expenseGrouped.length > 0 ? expenseGrouped : [{cat:'Teacher Salaries',amt:520000},{cat:'Staff Salaries',amt:120000},{cat:'Utilities',amt:65000},{cat:'Maintenance',amt:55000},{cat:'Supplies & Other',amt:60000}];
-    const totalInc = income.reduce((a,b)=>a+b.amt,0);
-    const totalExp = expense.reduce((a,b)=>a+b.amt,0);
+    }, [expenses]);
+    const expense = expenseGrouped;
+    const totalInc = income.reduce((a, b) => a + b.amt, 0);
+    const totalExp = expense.reduce((a, b) => a + b.amt, 0);
     return (
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 px-5 py-4 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm">
@@ -958,40 +1140,88 @@ export default function AdminPortalPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-          <KPI label="Total Income (Oct)" value={`৳ ${(totalInc/100000).toFixed(1)} লক্ষ`} icon={TrendingUp} color="bg-emerald-500" />
-          <KPI label="Total Expenses (Oct)" value={`৳ ${(totalExp/100000).toFixed(1)} লক্ষ`} icon={TrendingDown} color="bg-rose-500" />
-          <KPI label="Net Profit (Oct)" value={`৳ ${((totalInc-totalExp)/100000).toFixed(1)} লক্ষ`} icon={DollarSign} color={totalInc>totalExp?'bg-green-600':'bg-red-600'} />
+          <KPI label="Total Income" value={`৳ ${totalInc.toLocaleString('en-BD')}`} icon={TrendingUp} color="bg-emerald-500" />
+          <KPI label="Total Expenses" value={`৳ ${totalExp.toLocaleString('en-BD')}`} icon={TrendingDown} color="bg-rose-500" />
+          <KPI label="Net Balance" value={`৳ ${(totalInc - totalExp).toLocaleString('en-BD')}`} icon={DollarSign} color={totalInc >= totalExp ? 'bg-green-600' : 'bg-red-600'} />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
           <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-sm space-y-4">
             <h3 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><TrendingUp size={18} className="text-emerald-500" />Income Breakdown</h3>
-            <div className="space-y-3">{income.map(r => (
+            <div className="space-y-3">{income.length === 0 ? <p className="text-xs text-gray-400">No payments recorded yet.</p> : income.map(r => (
               <div key={r.cat} className="flex items-center justify-between text-xs sm:text-sm">
                 <div className="flex items-center gap-3 flex-1 min-w-0">
                   <span className="text-gray-700 dark:text-slate-300 truncate w-32">{r.cat}</span>
                   <div className="flex-1 h-2 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                    <div className="h-full bg-emerald-500 rounded-full" style={{width:`${(r.amt/totalInc)*100}%`}} />
+                    <div className="h-full bg-emerald-500 rounded-full" style={{width:`${totalInc > 0 ? (r.amt/totalInc)*100 : 0}%`}} />
                   </div>
                 </div>
-                <span className="font-bold text-gray-800 dark:text-slate-100 ml-3 shrink-0">৳{(r.amt/1000).toFixed(0)}K</span>
+                <span className="font-bold text-gray-800 dark:text-slate-100 ml-3 shrink-0">৳{r.amt.toLocaleString()}</span>
               </div>
             ))}</div>
             <p className="pt-3 border-t border-gray-100 dark:border-slate-800 text-right font-black text-emerald-600 text-sm">Total: ৳{totalInc.toLocaleString()}</p>
           </div>
           <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-sm space-y-4">
             <h3 className="font-bold text-gray-800 dark:text-slate-100 flex items-center gap-2"><TrendingDown size={18} className="text-rose-500" />Expense Breakdown</h3>
-            <div className="space-y-3">{expense.map(r => (
+            <div className="space-y-3">{expense.length === 0 ? <p className="text-xs text-gray-400">No expenses recorded yet.</p> : expense.map(r => (
               <div key={r.cat} className="flex items-center justify-between text-xs sm:text-sm">
                 <div className="flex items-center gap-3 flex-1 min-w-0">
                   <span className="text-gray-700 dark:text-slate-300 truncate w-32">{r.cat}</span>
                   <div className="flex-1 h-2 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                    <div className="h-full bg-rose-400 rounded-full" style={{width:`${(r.amt/totalExp)*100}%`}} />
+                    <div className="h-full bg-rose-400 rounded-full" style={{width:`${totalExp > 0 ? (r.amt/totalExp)*100 : 0}%`}} />
                   </div>
                 </div>
-                <span className="font-bold text-gray-800 dark:text-slate-100 ml-3 shrink-0">৳{(r.amt/1000).toFixed(0)}K</span>
+                <span className="font-bold text-gray-800 dark:text-slate-100 ml-3 shrink-0">৳{r.amt.toLocaleString()}</span>
               </div>
             ))}</div>
             <p className="pt-3 border-t border-gray-100 dark:border-slate-800 text-right font-black text-rose-600 text-sm">Total: ৳{totalExp.toLocaleString()}</p>
+          </div>
+        </div>
+
+        {/* Recorded Expense Vouchers with MongoDB Delete */}
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-sm space-y-4">
+          <h3 className="font-bold text-gray-800 dark:text-slate-100 text-sm sm:text-base">
+            Recorded Expense Vouchers ({expenses.length})
+          </h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs sm:text-sm min-w-[600px]">
+              <thead>
+                <tr className="bg-gray-50 dark:bg-slate-800 text-gray-500 border-b border-gray-100 dark:border-slate-800">
+                  <th className="text-left px-4 py-3 font-semibold">Voucher #</th>
+                  <th className="text-left px-4 py-3 font-semibold">Title &amp; Category</th>
+                  <th className="text-left px-4 py-3 font-semibold">Date &amp; Method</th>
+                  <th className="text-right px-4 py-3 font-semibold">Amount</th>
+                  <th className="text-right px-4 py-3 font-semibold">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
+                {expenses.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="text-center py-6 text-gray-400 text-xs">No expense vouchers in database.</td>
+                  </tr>
+                ) : (
+                  expenses.map((ex: any, i: number) => (
+                    <tr key={ex.voucherNo || i} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/40">
+                      <td className="px-4 py-3 font-mono text-xs font-semibold text-indigo-600">{ex.voucherNo}</td>
+                      <td className="px-4 py-3">
+                        <div className="font-bold text-gray-800 dark:text-slate-100">{ex.title}</div>
+                        <div className="text-[11px] text-gray-400">{ex.category}</div>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-gray-500">{ex.expenseDate} &bull; {ex.paymentMethod}</td>
+                      <td className="px-4 py-3 text-right font-bold text-rose-600">৳{Number(ex.amount || 0).toLocaleString()}</td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          onClick={() => deleteExpense(ex.voucherNo)}
+                          className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 text-red-500"
+                          title="Delete Expense"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -1071,16 +1301,39 @@ export default function AdminPortalPage() {
 
   /* ─── ATTENDANCE TAB ─── */
   const AttendanceTab = () => {
-    const [attDate] = useState(new Date().toISOString().split('T')[0]);
+    const [attDate, setAttDate] = useState(new Date().toISOString().split('T')[0]);
     const [attClass, setAttClass] = useState('10');
     const [attSec, setAttSec] = useState('A');
     const [attData, setAttData] = useState<Record<string,string>>({});
+    const [savingAtt, setSavingAtt] = useState(false);
     const toggleAtt = (sid:string, val:string) => setAttData({...attData, [sid]: attData[sid]===val?'':val});
-    const selStudents = students.filter(s=>s.class===attClass && s.section===attSec);
+    const selStudents = students.filter(s=>String(s.class)===String(attClass) && s.section===attSec);
+
+    const submitAdminAttendance = async () => {
+      setAdminError(null);
+      setSavingAtt(true);
+      const statusMap: Record<string, string> = { P: 'Present', A: 'Absent', L: 'Late', E: 'Excused' };
+      const records = selStudents.map(s => ({
+        studentId: s.id,
+        studentName: s.name,
+        class: String(attClass),
+        section: attSec,
+        date: attDate,
+        status: statusMap[attData[s.id] || 'P'] || 'Present'
+      }));
+      const res = await api.createAttendanceSecure({ date: attDate, class: attClass, section: attSec, records });
+      setSavingAtt(false);
+      if (!res.ok && !res.networkError) {
+        setAdminError(res.message || 'Failed to save attendance to MongoDB.');
+        return;
+      }
+      showAdminToast(`Attendance for Class ${attClass}-${attSec} (${attDate}) saved to MongoDB!`);
+    };
+
     return (
       <div className="space-y-4">
         <div className="flex gap-2 sm:gap-3 items-center flex-wrap">
-          <input type="date" value={attDate} className="border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm" readOnly />
+          <input type="date" value={attDate} onChange={e=>{setAttDate(e.target.value);setAttData({})}} className="border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm" />
           <select value={attClass} onChange={e=>{setAttClass(e.target.value);setAttData({})}} className="border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm">
             {Array.from({length:10},(_,i)=><option key={i+1} value={String(i+1)}>Class {i+1}</option>)}
           </select>
@@ -1132,8 +1385,8 @@ export default function AdminPortalPage() {
           </div>
           {selStudents.length>0 && (
             <div className="px-4 py-3 border-t border-gray-100 dark:border-slate-800">
-              <button onClick={()=>alert("Attendance saved successfully!")} className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-xl text-xs sm:text-sm font-bold shadow">
-                Submit Attendance
+              <button disabled={savingAtt} onClick={submitAdminAttendance} className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white px-5 py-2 rounded-xl text-xs sm:text-sm font-bold shadow">
+                {savingAtt ? 'Saving to MongoDB...' : 'Submit Attendance'}
               </button>
             </div>
           )}
@@ -1143,23 +1396,49 @@ export default function AdminPortalPage() {
   };
 
   /* ─── SETTINGS TAB ─── */
-  const SettingsTab = () => (
-    <div className="max-w-2xl space-y-6">
-      <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-sm space-y-4">
-        <h3 className="font-bold text-gray-800 dark:text-slate-100 text-sm sm:text-base">School Institutional Information</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-xs sm:text-sm">
-          <div><label className="text-gray-500 text-xs block mb-1">School Name</label><input defaultValue="Bornomala Ideal School" className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none" /></div>
-          <div><label className="text-gray-500 text-xs block mb-1">Bengali Name</label><input defaultValue="বর্ণমালা আইডিয়াল স্কুল" className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none" /></div>
-          <div><label className="text-gray-500 text-xs block mb-1">EIIN</label><input defaultValue="134215" className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none" /></div>
-          <div><label className="text-gray-500 text-xs block mb-1">Academic Year</label><input defaultValue="2026" className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none" /></div>
-          <div className="sm:col-span-2"><label className="text-gray-500 text-xs block mb-1">Address</label><input defaultValue="House 14, Road 5, Dhanmondi, Dhaka - 1205" className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none" /></div>
+  const SettingsTab = () => {
+    const [form, setForm] = useState(schoolSettings);
+    const [savingSettings, setSavingSettings] = useState(false);
+
+    useEffect(() => {
+      setForm(schoolSettings);
+    }, [schoolSettings]);
+
+    const handleSaveSettings = async () => {
+      setAdminError(null);
+      setSavingSettings(true);
+      const res = await api.updateSettingsSecure(form);
+      setSavingSettings(false);
+      if (!res.ok && !res.networkError) {
+        setAdminError(res.message || 'Failed to save institutional settings to MongoDB.');
+        return;
+      }
+      const saved = res.ok && res.data ? res.data : form;
+      setSchoolSettings(saved);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('bornomala_settings', JSON.stringify(saved));
+      }
+      showAdminToast('School settings saved to MongoDB!');
+    };
+
+    return (
+      <div className="max-w-2xl space-y-6">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-sm space-y-4">
+          <h3 className="font-bold text-gray-800 dark:text-slate-100 text-sm sm:text-base">School Institutional Information</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-xs sm:text-sm">
+            <div><label className="text-gray-500 text-xs block mb-1">School Name</label><input value={form.schoolName || ''} onChange={e => setForm({ ...form, schoolName: e.target.value })} className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none" /></div>
+            <div><label className="text-gray-500 text-xs block mb-1">Bengali Name</label><input value={form.bengaliName || ''} onChange={e => setForm({ ...form, bengaliName: e.target.value })} className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none" /></div>
+            <div><label className="text-gray-500 text-xs block mb-1">EIIN</label><input value={form.eiin || ''} onChange={e => setForm({ ...form, eiin: e.target.value })} className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none" /></div>
+            <div><label className="text-gray-500 text-xs block mb-1">Academic Year</label><input value={form.academicYear || ''} onChange={e => setForm({ ...form, academicYear: e.target.value })} className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none" /></div>
+            <div className="sm:col-span-2"><label className="text-gray-500 text-xs block mb-1">Address</label><input value={form.address || ''} onChange={e => setForm({ ...form, address: e.target.value })} className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none" /></div>
+          </div>
+          <button disabled={savingSettings} onClick={handleSaveSettings} className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow">
+            {savingSettings ? 'Saving to MongoDB...' : 'Save Settings'}
+          </button>
         </div>
-        <button onClick={()=>alert("Settings updated!")} className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow">
-          Save Settings
-        </button>
       </div>
-    </div>
-  );
+    );
+  };
 
   /* ─── MODAL OVERLAY ─── */
   const ModalOverlay = ({children,onClose}:{children:React.ReactNode;onClose:()=>void}) => (
@@ -1194,7 +1473,27 @@ export default function AdminPortalPage() {
       {/* ─── MAIN CONTENT ─── */}
       <div className={`transition-all duration-300 ml-0 ${sidebarOpen ? 'md:ml-64' : 'md:ml-20'} min-w-0 flex flex-col flex-1`}>
         <Header />
-        <main className="p-4 sm:p-6 md:p-8 flex-1">
+        <main className="p-4 sm:p-6 md:p-8 flex-1 space-y-4">
+          {authWarning && (
+            <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-bold flex items-center justify-between gap-3">
+              <span>{authWarning}</span>
+              <Link href="/login" className="px-3 py-1 rounded-lg bg-amber-600 text-white hover:bg-amber-700 shrink-0">
+                Sign In Again
+              </Link>
+            </div>
+          )}
+          {adminError && (
+            <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs font-bold flex items-center justify-between gap-3">
+              <span>{adminError}</span>
+              <button onClick={() => setAdminError(null)} className="text-red-500 hover:text-red-700"><X size={14} /></button>
+            </div>
+          )}
+          {promoToast && tab !== 'students' && (
+            <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center justify-between">
+              <span className="flex items-center gap-2"><CheckCircle size={16} />{promoToast}</span>
+              <button onClick={() => setPromoToast(null)} className="text-emerald-500 hover:text-emerald-700"><X size={14} /></button>
+            </div>
+          )}
           {tab === 'dashboard' && <DashboardTab />}
           {tab === 'students' && <StudentsTab />}
           {tab === 'admissions' && (
@@ -1499,8 +1798,9 @@ export default function AdminPortalPage() {
               </button>
             </div>
             <form
-              onSubmit={e => {
+              onSubmit={async e => {
                 e.preventDefault();
+                setAdminError(null);
                 const d = editingFee.data;
                 const updatedRow = {
                   ...d,
@@ -1521,11 +1821,18 @@ export default function AdminPortalPage() {
                 const updatedList = feeStructures.map((item, idx) =>
                   idx === editingFee.index ? updatedRow : item
                 );
-                setFeeStructures(updatedList);
+                const res = await api.updateFeeStructuresSecure(updatedList);
+                if (!res.ok && !res.networkError) {
+                  setAdminError(res.message || 'Failed to save fee structure to MongoDB.');
+                  return;
+                }
+                const savedList = res.ok && Array.isArray(res.data) ? res.data : updatedList;
+                setFeeStructures(savedList);
                 if (typeof window !== 'undefined') {
-                  localStorage.setItem('bornomala_fee_structures', JSON.stringify(updatedList));
+                  localStorage.setItem('bornomala_fee_structures', JSON.stringify(savedList));
                 }
                 setEditingFee(null);
+                showAdminToast('Fee structure saved to MongoDB!');
               }}
               className="space-y-4 text-xs sm:text-sm"
             >

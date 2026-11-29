@@ -31,6 +31,8 @@ const studentSchema = new mongoose.Schema({
   attendance: { type: Number, default: 95.0 },
   feeStatus: { type: String, enum: ['paid', 'pending', 'overdue'], default: 'pending' },
   academicYear: { type: String, default: '2026' },
+  enrolledFromAdmissionId: { type: String },
+  status: { type: String, default: 'Active' },
   promotionHistory: [{
     fromClass: String,
     fromSection: String,
@@ -44,7 +46,8 @@ const studentSchema = new mongoose.Schema({
     name: { type: String },
     relation: { type: String, default: 'Father' },
     phone: { type: String },
-    email: { type: String }
+    email: { type: String },
+    occupation: { type: String }
   },
   attendanceMonthly: [{
     month: String,

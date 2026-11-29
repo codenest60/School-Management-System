@@ -1,12 +1,13 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const router = express.Router();
 
-const authController      = require('../controllers/authController');
-const studentController   = require('../controllers/studentController');
-const teacherController   = require('../controllers/teacherController');
-const financeController   = require('../controllers/financeController');
-const noticeController    = require('../controllers/noticeController');
-const academicController  = require('../controllers/academicController');
+const authController = require('../controllers/authController');
+const studentController = require('../controllers/studentController');
+const teacherController = require('../controllers/teacherController');
+const financeController = require('../controllers/financeController');
+const noticeController = require('../controllers/noticeController');
+const academicController = require('../controllers/academicController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 const { createRateLimiter } = require('../middleware/securityMiddleware');
 
@@ -20,6 +21,7 @@ const loginLimiter = createRateLimiter({
 router.get('/health', (req, res) => {
   res.json({
     status: 'online',
+    database: mongoose.connection.readyState === 1 ? 'connected' : 'fallback',
     timestamp: new Date().toISOString(),
     institution: 'Bornomala Ideal School',
     service: 'Enterprise SMS & ERP Backend'
@@ -31,83 +33,92 @@ router.post('/auth/login', loginLimiter, authController.login);
 router.get('/auth/me', protect, authController.getMe);
 
 // ─── Students CRUD & Class Promotion (Protected RBAC) ───────────────────────
-router.get('/students',        protect, authorize('Admin', 'Teacher', 'Accountant', 'Staff'), studentController.getStudents);
+router.get('/students', protect, authorize('Admin', 'Teacher', 'Accountant', 'Staff', 'Student'), studentController.getStudents);
 router.post('/students/promote', protect, authorize('Admin'), studentController.promoteStudents);
-router.get('/students/:id',    protect, studentController.getStudentById);
-router.post('/students',       protect, authorize('Admin'), studentController.createStudent);
-router.put('/students/:id',    protect, authorize('Admin'), studentController.updateStudent);
+router.get('/students/:id', protect, studentController.getStudentById);
+router.post('/students', protect, authorize('Admin'), studentController.createStudent);
+router.put('/students/:id', protect, authorize('Admin'), studentController.updateStudent);
 router.delete('/students/:id', protect, authorize('Admin'), studentController.deleteStudent);
 
 // ─── Teachers CRUD (Protected RBAC) ─────────────────────────────────────────
-router.get('/teachers',       protect, teacherController.getTeachers);
-router.post('/teachers',      protect, authorize('Admin'), teacherController.createTeacher);
-router.put('/teachers/:id',   protect, authorize('Admin'), teacherController.updateTeacher);
+router.get('/teachers', protect, teacherController.getTeachers);
+router.post('/teachers', protect, authorize('Admin'), teacherController.createTeacher);
+router.put('/teachers/:id', protect, authorize('Admin'), teacherController.updateTeacher);
 router.delete('/teachers/:id', protect, authorize('Admin'), teacherController.deleteTeacher);
 
+// ─── Staff CRUD (Protected RBAC) ────────────────────────────────────────────
+router.get('/staff', protect, authorize('Admin', 'Accountant', 'Staff'), teacherController.getStaff);
+router.post('/staff', protect, authorize('Admin'), teacherController.createStaff);
+router.put('/staff/:id', protect, authorize('Admin'), teacherController.updateStaff);
+router.delete('/staff/:id', protect, authorize('Admin'), teacherController.deleteStaff);
+
 // ─── Finance, Accounts & Expenses (Strict Admin + Accountant RBAC) ──────────
-router.get('/finance/invoices',    protect, authorize('Admin', 'Accountant'), financeController.getInvoices);
-router.post('/finance/payments',   protect, authorize('Admin', 'Accountant'), financeController.createPayment);
-router.get('/finance/payments',    protect, authorize('Admin', 'Accountant'), financeController.getPayments);
-router.get('/finance/expenses',    protect, authorize('Admin', 'Accountant'), financeController.getExpenses);
-router.post('/finance/expenses',   protect, authorize('Admin', 'Accountant'), financeController.createExpense);
-router.delete('/finance/expenses/:id', protect, authorize('Admin'), financeController.deleteExpense);
-router.get('/finance/stats',       protect, authorize('Admin', 'Accountant'), financeController.getFinanceStats);
-router.get('/finance/audit-logs',  protect, authorize('Admin', 'Accountant'), financeController.getFinanceAuditLogs);
+router.get('/finance/invoices', protect, authorize('Admin', 'Accountant', 'Student'), financeController.getInvoices);
+router.post('/finance/invoices', protect, authorize('Admin', 'Accountant'), financeController.createInvoice);
+router.delete('/finance/invoices/:id', protect, authorize('Admin', 'Accountant'), financeController.deleteInvoice);
+router.get('/finance/fee-structures', protect, financeController.getFeeStructures);
+router.put('/finance/fee-structures', protect, authorize('Admin', 'Accountant'), financeController.updateFeeStructures);
+router.post('/finance/payments', protect, authorize('Admin', 'Accountant'), financeController.createPayment);
+router.get('/finance/payments', protect, authorize('Admin', 'Accountant', 'Student'), financeController.getPayments);
+router.get('/finance/expenses', protect, authorize('Admin', 'Accountant'), financeController.getExpenses);
+router.post('/finance/expenses', protect, authorize('Admin', 'Accountant'), financeController.createExpense);
+router.delete('/finance/expenses/:id', protect, authorize('Admin', 'Accountant'), financeController.deleteExpense);
+router.get('/finance/stats', protect, authorize('Admin', 'Accountant'), financeController.getFinanceStats);
+router.get('/finance/audit-logs', protect, authorize('Admin', 'Accountant'), financeController.getFinanceAuditLogs);
 
 // ─── Notices (Public read, Admin write) ─────────────────────────────────────
-router.get('/notices',          noticeController.getNotices);
-router.post('/notices',         protect, authorize('Admin'), noticeController.createNotice);
-router.delete('/notices/:id',   protect, authorize('Admin'), noticeController.deleteNotice);
+router.get('/notices', noticeController.getNotices);
+router.post('/notices', protect, authorize('Admin'), noticeController.createNotice);
+router.delete('/notices/:id', protect, authorize('Admin'), noticeController.deleteNotice);
 
 // ─── Online Admissions (Public apply, Admin manage) ─────────────────────────
-router.post('/admissions/apply',         noticeController.createAdmission);
-router.get('/admissions',                protect, authorize('Admin'), noticeController.getAdmissions);
-router.put('/admissions/:id/status',     protect, authorize('Admin'), noticeController.updateAdmissionStatus);
+router.post('/admissions/apply', noticeController.createAdmission);
+router.get('/admissions', protect, authorize('Admin'), noticeController.getAdmissions);
+router.put('/admissions/:id/status', protect, authorize('Admin'), noticeController.updateAdmissionStatus);
+router.delete('/admissions/:id', protect, authorize('Admin'), noticeController.deleteAdmission);
 
 // ════════════════════════════════════════════════════════════════════════════
 // ACADEMIC MODULE
 // ════════════════════════════════════════════════════════════════════════════
 
-// ─── Subjects ────────────────────────────────────────────────────────────────
-router.get('/subjects',      protect, academicController.getSubjects);
-router.post('/subjects',     protect, authorize('Admin'), academicController.createSubject);
-router.put('/subjects/:id',  protect, authorize('Admin'), academicController.updateSubject);
+router.get('/subjects', protect, academicController.getSubjects);
+router.post('/subjects', protect, authorize('Admin'), academicController.createSubject);
+router.put('/subjects/:id', protect, authorize('Admin'), academicController.updateSubject);
 router.delete('/subjects/:id', protect, authorize('Admin'), academicController.deleteSubject);
 
-// ─── Attendance ──────────────────────────────────────────────────────────────
-router.get('/attendance',                      protect, academicController.getAttendance);
-router.post('/attendance',                     protect, authorize('Teacher', 'Admin'), academicController.createAttendance);
-router.get('/attendance/student/:studentId',   protect, academicController.getStudentAttendance);
+router.get('/attendance', protect, academicController.getAttendance);
+router.post('/attendance', protect, authorize('Teacher', 'Admin'), academicController.createAttendance);
+router.get('/attendance/student/:studentId', protect, academicController.getStudentAttendance);
 
-// ─── Homework ────────────────────────────────────────────────────────────────
-router.get('/homework',           protect, academicController.getHomework);
-router.post('/homework',          protect, authorize('Teacher', 'Admin'), academicController.createHomework);
+router.get('/homework', protect, academicController.getHomework);
+router.post('/homework', protect, authorize('Teacher', 'Admin'), academicController.createHomework);
 router.put('/homework/:id/submit', protect, academicController.submitHomework);
-router.put('/homework/:id/grade',  protect, authorize('Teacher', 'Admin'), academicController.gradeSubmission);
+router.put('/homework/:id/grade', protect, authorize('Teacher', 'Admin'), academicController.gradeSubmission);
 
-// ─── Exam Results ────────────────────────────────────────────────────────────
-router.get('/results',              protect, academicController.getResults);
-router.post('/results',             protect, authorize('Teacher', 'Admin'), academicController.createResult);
-router.put('/results/publish',      protect, authorize('Admin'), academicController.publishResults);
+router.get('/results/lookup', academicController.lookupPublicResult);
+router.get('/results', protect, academicController.getResults);
+router.post('/results', protect, authorize('Teacher', 'Admin'), academicController.createResult);
+router.put('/results/publish', protect, authorize('Admin'), academicController.publishResults);
 
-// ─── Dashboard Stats & Analytics ─────────────────────────────────────────────
-router.get('/dashboard/stats',      protect, academicController.getDashboardStats);
-router.get('/dashboard/analytics',  protect, authorize('Admin'), academicController.getAnalytics);
+router.get('/dashboard/stats', protect, academicController.getDashboardStats);
+router.get('/dashboard/analytics', protect, authorize('Admin'), academicController.getAnalytics);
 
 // ─── User Management (Admin) ─────────────────────────────────────────────────
-router.get('/users',              protect, authorize('Admin'), academicController.getUsers);
-router.post('/users',             protect, authorize('Admin'), academicController.createUser);
-router.put('/users/:id/status',   protect, authorize('Admin'), academicController.updateUserStatus);
-router.delete('/users/:id',       protect, authorize('Admin'), academicController.deleteUser);
+router.get('/users', protect, authorize('Admin'), academicController.getUsers);
+router.post('/users', protect, authorize('Admin'), academicController.createUser);
+router.put('/users/:id/status', protect, authorize('Admin'), academicController.updateUserStatus);
+router.delete('/users/:id', protect, authorize('Admin'), academicController.deleteUser);
 
-// ─── Classes, Exams & Routines (Protected RBAC) ──────────────────────────────
-router.get('/classes',            protect, academicController.getClasses);
-router.put('/classes/:classId',   protect, authorize('Admin'), academicController.updateClass);
-router.get('/exams',              protect, academicController.getExams);
-router.post('/exams',             protect, authorize('Admin'), academicController.createExam);
-router.put('/exams/:id',          protect, authorize('Admin'), academicController.updateExam);
-router.delete('/exams/:id',       protect, authorize('Admin'), academicController.deleteExam);
-router.get('/routines',           protect, academicController.getRoutines);
-router.put('/routines/:key',      protect, authorize('Admin'), academicController.saveRoutine);
+// ─── Classes, Exams, Routines & Settings ─────────────────────────────────────
+router.get('/classes', academicController.getClasses);
+router.put('/classes/:classId', protect, authorize('Admin'), academicController.updateClass);
+router.get('/exams', academicController.getExams);
+router.post('/exams', protect, authorize('Admin'), academicController.createExam);
+router.put('/exams/:id', protect, authorize('Admin'), academicController.updateExam);
+router.delete('/exams/:id', protect, authorize('Admin'), academicController.deleteExam);
+router.get('/routines', academicController.getRoutines);
+router.put('/routines/:key', protect, authorize('Admin'), academicController.saveRoutine);
+router.get('/settings', academicController.getSettings);
+router.put('/settings', protect, authorize('Admin'), academicController.updateSettings);
 
 module.exports = router;

@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import {
   CheckCircle2, XCircle, Eye, Search, UserCheck, Clock,
-  Phone, Mail, MapPin, Droplet, Calendar, School, X, User
+  Phone, Mail, MapPin, Droplet, Calendar, School, X, User, Trash2
 } from 'lucide-react';
 import { api } from '@/lib/api';
 
@@ -27,6 +27,7 @@ export default function AdmissionsTab({
   const [selectedApp, setSelectedApp] = useState<any | null>(null);
   const [assignSection, setAssignSection] = useState('A');
   const [assignRoll, setAssignRoll] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const persistAdmissions = (updated: any[]) => {
     setAdmissions(updated);
@@ -80,7 +81,8 @@ export default function AdmissionsTab({
     setSelectedApp(app);
   };
 
-  const handleApprove = (app: any, customSection?: string, customRoll?: string) => {
+  const handleApprove = async (app: any, customSection?: string, customRoll?: string) => {
+    setActionError(null);
     const classNum = String(app.class || app.applyingClass || '6').replace(/[^0-9]/g, '') || '6';
     const section = customSection || app.section || 'A';
     const classStudentsCount = students.filter(
@@ -88,14 +90,11 @@ export default function AdmissionsTab({
     ).length;
     const roll = (customRoll || '').trim() || String(classStudentsCount + 1).padStart(2, '0');
     const studentName = app.studentName || app.name || 'New Student';
-    const nextNum = students.length + 1;
-    const id = `BIS-2026-${String(nextNum).padStart(3, '0')}`;
     const clsObj = classes.find((c: any) => String(c.classId) === classNum);
     const classTeacher =
       clsObj?.sectionTeachers?.[section] || clsObj?.classTeacher || 'Class Teacher';
 
-    const newStudent = {
-      id,
+    const newStudentPayload = {
       name: studentName,
       class: classNum,
       section,
@@ -135,24 +134,58 @@ export default function AdmissionsTab({
       enrolledFromAdmissionId: app.appId,
     };
 
-    const updatedStudents = [...students, newStudent];
+    const stuRes = await api.createStudentSecure(newStudentPayload);
+    if (!stuRes.ok && !stuRes.networkError) {
+      setActionError(stuRes.message || 'Failed to enroll student in MongoDB.');
+      return;
+    }
+    const createdStudent = stuRes.ok && stuRes.data
+      ? stuRes.data
+      : { ...newStudentPayload, id: `BIS-2026-${String(students.length + 1).padStart(3, '0')}` };
+
+    const admRes = await api.updateAdmissionStatusSecure(app.appId, {
+      status: 'Approved',
+      skipStudentCreate: true,
+      section,
+      roll
+    });
+    if (!admRes.ok && !admRes.networkError) {
+      setActionError(admRes.message || 'Student created, but failed to update admission status.');
+    }
+
+    const updatedStudents = [...students, createdStudent];
     persistStudents(updatedStudents);
-    api.createStudent(newStudent);
 
     const updatedAdmissions = admissions.map(a =>
-      a.appId === app.appId ? { ...a, status: 'Approved', enrolledStudentId: id } : a
+      a.appId === app.appId ? { ...a, status: 'Approved', enrolledStudentId: createdStudent.id } : a
     );
     persistAdmissions(updatedAdmissions);
-    api.updateAdmissionStatus(app.appId, 'Approved');
     setSelectedApp(null);
   };
 
-  const handleReject = (app: any) => {
+  const handleReject = async (app: any) => {
+    setActionError(null);
+    const res = await api.updateAdmissionStatusSecure(app.appId, { status: 'Rejected' });
+    if (!res.ok && !res.networkError) {
+      setActionError(res.message || 'Failed to update admission status.');
+      return;
+    }
     const updated = admissions.map(a =>
       a.appId === app.appId ? { ...a, status: 'Rejected' } : a
     );
     persistAdmissions(updated);
-    api.updateAdmissionStatus(app.appId, 'Rejected');
+    if (selectedApp?.appId === app.appId) setSelectedApp(null);
+  };
+
+  const handleDeleteAdmission = async (app: any) => {
+    setActionError(null);
+    const res = await api.deleteAdmissionSecure(app.appId);
+    if (!res.ok && !res.networkError) {
+      setActionError(res.message || 'Failed to delete admission application.');
+      return;
+    }
+    const updated = admissions.filter(a => a.appId !== app.appId);
+    persistAdmissions(updated);
     if (selectedApp?.appId === app.appId) setSelectedApp(null);
   };
 
@@ -165,6 +198,12 @@ export default function AdmissionsTab({
 
   return (
     <div className="space-y-5">
+      {actionError && (
+        <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs font-bold flex items-center justify-between">
+          <span>{actionError}</span>
+          <button onClick={() => setActionError(null)} className="text-red-500 hover:text-red-700"><X size={14} /></button>
+        </div>
+      )}
       {/* Header Controls */}
       <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
         <div className="flex flex-wrap items-center gap-2">
@@ -309,6 +348,13 @@ export default function AdmissionsTab({
                               <XCircle size={15} />
                             </button>
                           )}
+                          <button
+                            onClick={() => handleDeleteAdmission(app)}
+                            className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600"
+                            title="Delete Application"
+                          >
+                            <Trash2 size={15} />
+                          </button>
                         </div>
                       </td>
                     </tr>

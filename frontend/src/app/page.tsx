@@ -49,8 +49,17 @@ export default function PublicHomePage() {
   const [currentSlide, setCurrentSlide] = useState<number>(0);
   const [isSliderPaused, setIsSliderPaused] = useState<boolean>(false);
 
-  // 3. Notice Category Filter State
+  // 3. Notice Category Filter State & Live Notices
   const [noticeTab, setNoticeTab] = useState<'All' | 'Academic' | 'Exam' | 'Admission'>('All');
+  const [liveNotices, setLiveNotices] = useState<any[]>(INITIAL_NOTICES);
+
+  useEffect(() => {
+    api.getNoticesSecure().then(res => {
+      if (res.ok && Array.isArray(res.data)) {
+        setLiveNotices(res.data);
+      }
+    });
+  }, []);
 
   // Bengali Month & Number formatters
   const bnMonths = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
@@ -244,7 +253,7 @@ export default function PublicHomePage() {
     return () => clearInterval(interval);
   }, []);
 
-  const handleAdmissionSubmit = (data: StudentFormData) => {
+  const handleAdmissionSubmit = async (data: StudentFormData) => {
     const trackingId = `ADM-2026-${Math.floor(1000 + Math.random() * 9000)}`;
     const applicationPayload = {
       ...data,
@@ -255,17 +264,18 @@ export default function PublicHomePage() {
       status: 'Pending Verification',
       date: new Date().toISOString().split('T')[0],
     };
+    const res = await api.applyAdmissionSecure(applicationPayload);
+    const savedApp = res.ok && res.data ? res.data : applicationPayload;
     if (typeof window !== 'undefined') {
       try {
         const existingRaw = localStorage.getItem('bornomala_admissions');
         const existing = existingRaw ? JSON.parse(existingRaw) : [];
-        localStorage.setItem('bornomala_admissions', JSON.stringify([applicationPayload, ...existing]));
+        localStorage.setItem('bornomala_admissions', JSON.stringify([savedApp, ...existing]));
       } catch (e) {
         console.error(e);
       }
     }
-    api.applyAdmission(applicationPayload);
-    setAdmSubmittedId(trackingId);
+    setAdmSubmittedId(res.ok && (res.data?.appId || trackingId) ? (res.data?.appId || trackingId) : trackingId);
   };
 
   const nextSlide = () => {
@@ -277,7 +287,7 @@ export default function PublicHomePage() {
   };
 
   // Filter notices based on active tab
-  const filteredNotices = INITIAL_NOTICES.filter(n => {
+  const filteredNotices = liveNotices.filter(n => {
     if (noticeTab === 'All') return true;
     if (noticeTab === 'Academic') return n.category === 'Academic' || n.category === 'Curriculum';
     if (noticeTab === 'Exam') return n.category === 'Exam' || n.title.includes('Exam') || n.title.includes('পরীক্ষা');
@@ -654,21 +664,21 @@ export default function PublicHomePage() {
       <section className="max-w-7xl mx-auto px-4 -mt-8 sm:-mt-12 relative z-30">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
           
-          {/* 1. Online Admission */}
-          <div 
-            onClick={() => setIsAdmissionOpen(true)}
+          {/* 1. Exam Routine */}
+          <Link 
+            href="/exam-routine"
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-xl hover:shadow-2xl transition transform hover:-translate-y-1.5 cursor-pointer text-center group border-t-4 border-t-amber-500"
           >
             <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950 text-amber-600 mx-auto flex items-center justify-center mb-2.5 group-hover:scale-110 transition">
               <GraduationCap className="w-6 h-6" />
             </div>
-            <h3 className="font-extrabold text-xs sm:text-sm text-slate-800 dark:text-slate-100 font-bengali">অনলাইন ভর্তি</h3>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">আবেদন ও ফলাফল</p>
-          </div>
+            <h3 className="font-extrabold text-xs sm:text-sm text-slate-800 dark:text-slate-100 font-bengali">পরীক্ষার রুটিন</h3>
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">সময়সূচি ও প্রিন্ট</p>
+          </Link>
 
           {/* 2. Results */}
           <Link 
-            href="/login"
+            href="/results"
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-xl hover:shadow-2xl transition transform hover:-translate-y-1.5 cursor-pointer text-center group border-t-4 border-t-emerald-500"
           >
             <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 mx-auto flex items-center justify-center mb-2.5 group-hover:scale-110 transition">
@@ -690,9 +700,9 @@ export default function PublicHomePage() {
             <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">বিকাশ / নগদ / কার্ড</p>
           </Link>
 
-          {/* 4. Routine */}
+          {/* 4. Class Routine */}
           <Link 
-            href="/login"
+            href="/class-routine"
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-xl hover:shadow-2xl transition transform hover:-translate-y-1.5 cursor-pointer text-center group border-t-4 border-t-purple-500"
           >
             <div className="w-12 h-12 rounded-2xl bg-purple-50 dark:bg-purple-950 text-purple-600 mx-auto flex items-center justify-center mb-2.5 group-hover:scale-110 transition">

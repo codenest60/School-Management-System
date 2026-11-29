@@ -78,7 +78,7 @@ export default function AccountantPortalPage() {
     notes: ''
   });
 
-  // Load backend data if available
+  // Load live backend data (MongoDB single source of truth; localStorage only offline fallback)
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const session = localStorage.getItem('bornomala_auth_session');
@@ -103,26 +103,43 @@ export default function AccountantPortalPage() {
         console.error(e);
       }
     }
-    api.getStudents().then(d => {
-      if (d && Array.isArray(d) && d.length > 0 && !localStorage.getItem('bornomala_students')) {
-        setStudents(d);
+
+    const syncAccountantData = async () => {
+      const [stuRes, clsRes, feeRes, invRes, payRes, expRes] = await Promise.all([
+        api.getStudentsSecure(),
+        api.getClassesSecure(),
+        api.getFeeStructuresSecure(),
+        api.getInvoicesSecure(),
+        api.getPaymentsSecure(),
+        api.getExpensesSecure()
+      ]);
+
+      if (stuRes.ok && Array.isArray(stuRes.data)) {
+        setStudents(stuRes.data);
+        localStorage.setItem('bornomala_students', JSON.stringify(stuRes.data));
       }
-    });
-    api.getInvoices().then(d => {
-      if (d && Array.isArray(d) && d.length > 0 && !localStorage.getItem('bornomala_invoices')) {
-        setInvoices(d);
+      if (clsRes.ok && Array.isArray(clsRes.data) && clsRes.data.length > 0) {
+        setClasses(clsRes.data);
+        localStorage.setItem('bornomala_classes', JSON.stringify(clsRes.data));
       }
-    });
-    api.getPayments().then(d => {
-      if (d && Array.isArray(d) && d.length > 0 && !localStorage.getItem('bornomala_payments')) {
-        setPayments(d);
+      if (feeRes.ok && Array.isArray(feeRes.data) && feeRes.data.length > 0) {
+        setFeeStructures(feeRes.data);
+        localStorage.setItem('bornomala_fee_structures', JSON.stringify(feeRes.data));
       }
-    });
-    api.getExpenses().then(d => {
-      if (d && Array.isArray(d) && d.length > 0 && !localStorage.getItem('bornomala_expenses')) {
-        setExpenses(d);
+      if (invRes.ok && Array.isArray(invRes.data)) {
+        setInvoices(invRes.data);
+        localStorage.setItem('bornomala_invoices', JSON.stringify(invRes.data));
       }
-    });
+      if (payRes.ok && Array.isArray(payRes.data)) {
+        setPayments(payRes.data);
+        localStorage.setItem('bornomala_payments', JSON.stringify(payRes.data));
+      }
+      if (expRes.ok && Array.isArray(expRes.data)) {
+        setExpenses(expRes.data);
+        localStorage.setItem('bornomala_expenses', JSON.stringify(expRes.data));
+      }
+    };
+    syncAccountantData();
   }, [router]);
 
   const collectionFilteredStudents = useMemo(() => {

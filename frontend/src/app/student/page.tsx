@@ -34,8 +34,12 @@ export default function StudentPortalPage() {
   const [tab, setTab] = useState<Tab>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // Active student: Rahim Ahmed (BIS-2026-001)
+  // Active student & live MongoDB collections
   const [student, setStudent] = useState<any>(INITIAL_STUDENTS[0]);
+  const [allStudents, setAllStudents] = useState<any[]>(INITIAL_STUDENTS);
+  const [teachersList, setTeachersList] = useState<any[]>(INITIAL_TEACHERS);
+  const [invoicesList, setInvoicesList] = useState<any[]>(INITIAL_INVOICES);
+  const [paymentsList, setPaymentsList] = useState<any[]>(INITIAL_PAYMENTS);
   const [homeworkList, setHomeworkList] = useState<any[]>(INITIAL_HOMEWORK);
   const [notices, setNotices] = useState<any[]>(INITIAL_NOTICES);
   const [routines, setRoutines] = useState<Record<string, any[]>>(INITIAL_ROUTINE);
@@ -49,6 +53,7 @@ export default function StudentPortalPage() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
+    let targetStudentId = 'BIS-2026-001';
     if (typeof window !== 'undefined') {
       const session = localStorage.getItem('bornomala_auth_session');
       if (!session) {
@@ -56,15 +61,39 @@ export default function StudentPortalPage() {
         return;
       }
       try {
+        const parsed = JSON.parse(session);
+        if (parsed?.studentId) targetStudentId = parsed.studentId;
         const savedRoutines = localStorage.getItem('bornomala_routines');
         if (savedRoutines) setRoutines(JSON.parse(savedRoutines));
       } catch (e) {
         console.error(e);
       }
     }
-    api.getStudentById('BIS-2026-001').then(d => d && d.id && setStudent(d));
-    api.getHomework().then(d => d && Array.isArray(d) && d.length > 0 && setHomeworkList(d));
-    api.getNotices().then(d => d && Array.isArray(d) && d.length > 0 && setNotices(d));
+
+    const syncStudentData = async () => {
+      const [stuRes, allStuRes, tchRes, invRes, payRes, hwRes, ntcRes, rtnRes] = await Promise.all([
+        api.getStudentByIdSecure(targetStudentId),
+        api.getStudentsSecure(),
+        api.getTeachersSecure(),
+        api.getInvoicesSecure(),
+        api.getPaymentsSecure(),
+        api.getHomeworkSecure(),
+        api.getNoticesSecure(),
+        api.getRoutinesSecure()
+      ]);
+
+      if (stuRes.ok && stuRes.data?.id) setStudent(stuRes.data);
+      if (allStuRes.ok && Array.isArray(allStuRes.data)) setAllStudents(allStuRes.data);
+      if (tchRes.ok && Array.isArray(tchRes.data)) setTeachersList(tchRes.data);
+      if (invRes.ok && Array.isArray(invRes.data)) setInvoicesList(invRes.data);
+      if (payRes.ok && Array.isArray(payRes.data)) setPaymentsList(payRes.data);
+      if (hwRes.ok && Array.isArray(hwRes.data)) setHomeworkList(hwRes.data);
+      if (ntcRes.ok && Array.isArray(ntcRes.data)) setNotices(ntcRes.data);
+      if (rtnRes.ok && rtnRes.data && typeof rtnRes.data === 'object') {
+        setRoutines({ ...INITIAL_ROUTINE, ...rtnRes.data });
+      }
+    };
+    syncStudentData();
   }, [router]);
 
   const showToast = (msg: string) => {
@@ -72,24 +101,32 @@ export default function StudentPortalPage() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const handleSubmitHomework = (e: React.FormEvent) => {
+  const handleSubmitHomework = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!submitHwModal) return;
+    const res = await api.submitHomeworkSecure(submitHwModal.id, {
+      studentId: student.id,
+      submissionText: hwSubmissionText
+    });
+    if (!res.ok && !res.networkError) {
+      alert(res.message || 'Failed to submit homework.');
+      return;
+    }
     setSubmittedHwIds(prev => [...prev, submitHwModal.id]);
-    showToast(`Homework "${submitHwModal.title}" submitted successfully!`);
+    showToast(`Homework "${submitHwModal.title}" submitted to MongoDB!`);
     setSubmitHwModal(null);
     setHwSubmissionText('');
   };
 
-  // Classmates for Class 10-A
-  const classmates = INITIAL_STUDENTS.filter(s => s.class === student.class && s.section === student.section);
+  // Classmates for active student's class & section
+  const classmates = allStudents.filter(s => s.class === student.class && s.section === student.section);
 
-  // Teachers teaching Class 10
-  const myTeachers = INITIAL_TEACHERS.slice(0, 5);
+  // Teachers teaching student's school
+  const myTeachers = teachersList.slice(0, 5);
 
   // Invoices for this student
-  const studentInvoice = INITIAL_INVOICES.find(i => i.studentId === student.id) || INITIAL_INVOICES[0];
-  const studentPayments = INITIAL_PAYMENTS.filter(p => p.studentId === student.id);
+  const studentInvoice = invoicesList.find(i => i.studentId === student.id) || invoicesList[0];
+  const studentPayments = paymentsList.filter(p => p.studentId === student.id);
 
   return (
     <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans">

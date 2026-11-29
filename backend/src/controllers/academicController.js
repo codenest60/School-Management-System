@@ -1,52 +1,51 @@
 /**
  * academicController.js
  * Bornomala Ideal School — Academic, Attendance, Homework, Results,
- * Dashboard Stats, Analytics, and User management endpoints.
+ * Dashboard Stats, Analytics, Classes, Exams, Routines, Settings, and User management endpoints.
  */
 
-const Subject    = require('../models/Subject');
+const Subject = require('../models/Subject');
 const Attendance = require('../models/Attendance');
-const Homework   = require('../models/Homework');
+const Homework = require('../models/Homework');
 const ExamResult = require('../models/ExamResult');
-const AuditLog   = require('../models/AuditLog');
-const Student    = require('../models/Student');
-const Teacher    = require('../models/Teacher');
-const User       = require('../models/User');
-const Payment    = require('../models/Payment');
+const AuditLog = require('../models/AuditLog');
+const Student = require('../models/Student');
+const Teacher = require('../models/Teacher');
+const Staff = require('../models/Staff');
+const User = require('../models/User');
+const Payment = require('../models/Payment');
+const Expense = require('../models/Expense');
 const FeeInvoice = require('../models/FeeInvoice');
+const AdmissionApplication = require('../models/AdmissionApplication');
 const AcademicClass = require('../models/AcademicClass');
-const bcrypt     = require('bcryptjs');
+const Exam = require('../models/Exam');
+const ClassRoutine = require('../models/ClassRoutine');
+const SchoolSettings = require('../models/SchoolSettings');
 const runtimeStore = require('../config/runtimeStore');
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
-/**
- * Log an audit event (fire-and-forget — never throws).
- */
 async function audit(req, action, resource, resourceId, details) {
   const user = req.user || {};
   const entry = {
-    userId:     user.userId || user.id    || 'system',
-    userName:   user.name  || 'System',
-    role:       user.role  || 'System',
+    userId: user.userId || user.id || 'system',
+    userName: user.name || 'System',
+    role: user.role || 'System',
     action,
     resource,
     resourceId: resourceId ? String(resourceId) : null,
-    details:    details    || null,
-    ip:         req.ip     || req.headers['x-forwarded-for'] || null,
-    timestamp:  new Date().toISOString()
+    details: details || null,
+    ip: req.ip || req.headers['x-forwarded-for'] || null,
+    timestamp: new Date().toISOString()
   };
   runtimeStore.auditLogs.unshift(entry);
   if (runtimeStore.isDbConnected()) {
     try {
       await AuditLog.create(entry);
-    } catch (_) { /* silent */ }
+    } catch (_) {}
   }
 }
 
-/**
- * Calculate GPA from percentage (Bangladesh SSC/HSC scale).
- */
 function percentageToGPA(pct) {
   if (pct >= 80) return 5.0;
   if (pct >= 70) return 4.0;
@@ -71,16 +70,35 @@ function today() {
   return new Date().toISOString().slice(0, 10);
 }
 
+function normalizeAttendanceStatus(status) {
+  const map = { P: 'Present', A: 'Absent', L: 'Late', E: 'Excused' };
+  if (map[status]) return map[status];
+  if (['Present', 'Absent', 'Late', 'Excused'].includes(status)) return status;
+  return 'Present';
+}
+
+function buildUserLookupFilter(paramId) {
+  const raw = String(paramId || '').trim();
+  const conds = [{ id: raw }, { userId: raw }, { email: raw.toLowerCase() }];
+  if (/^[a-f0-9]{24}$/i.test(raw)) {
+    conds.unshift({ _id: raw });
+  }
+  return { $or: conds };
+}
+
 /* ══════════════════════════════════════════════════════════════════
    SUBJECTS
 ══════════════════════════════════════════════════════════════════ */
 
 exports.getSubjects = async (req, res) => {
   try {
+    if (!runtimeStore.isDbConnected()) {
+      return res.json({ success: true, count: 0, data: [] });
+    }
     const filter = {};
-    if (req.query.classId)  filter.classIds = req.query.classId;
-    if (req.query.type)     filter.type     = req.query.type;
-    if (req.query.status)   filter.status   = req.query.status;
+    if (req.query.classId) filter.classIds = req.query.classId;
+    if (req.query.type) filter.type = req.query.type;
+    if (req.query.status) filter.status = req.query.status;
     if (req.query.teacherId) filter.teacherId = req.query.teacherId;
 
     const subjects = await Subject.find(filter).sort({ name: 1 }).lean();
@@ -140,21 +158,29 @@ exports.deleteSubject = async (req, res) => {
 
 exports.getAttendance = async (req, res) => {
   try {
+    if (!runtimeStore.isDbConnected()) {
+      return res.json({
+        success: true,
+        count: 0,
+        summary: { total: 0, present: 0, absent: 0, late: 0, excused: 0 },
+        data: []
+      });
+    }
     const filter = {};
-    if (req.query.date)    filter.date    = req.query.date;
-    if (req.query.class)   filter.class   = req.query.class;
+    if (req.query.date) filter.date = req.query.date;
+    if (req.query.class) filter.class = req.query.class;
     if (req.query.section) filter.section = req.query.section;
-    if (req.query.status)  filter.status  = req.query.status;
+    if (req.query.status) filter.status = req.query.status;
     if (!req.query.date && !req.query.class) {
       filter.date = today();
     }
 
     const records = await Attendance.find(filter).sort({ studentName: 1 }).lean();
     const summary = {
-      total:   records.length,
+      total: records.length,
       present: records.filter(r => r.status === 'Present').length,
-      absent:  records.filter(r => r.status === 'Absent').length,
-      late:    records.filter(r => r.status === 'Late').length,
+      absent: records.filter(r => r.status === 'Absent').length,
+      late: records.filter(r => r.status === 'Late').length,
       excused: records.filter(r => r.status === 'Excused').length
     };
     res.json({ success: true, count: records.length, summary, data: records });
@@ -163,39 +189,54 @@ exports.getAttendance = async (req, res) => {
   }
 };
 
-/**
- * Bulk-insert attendance records.
- * Body: { date, class, section, takenBy, records: [{ studentId, studentName, status, subject }] }
- */
 exports.createAttendance = async (req, res) => {
   try {
     const { date, records, takenBy } = req.body;
-    if (!date || !Array.isArray(records) || !records.length) {
-      return res.status(400).json({ success: false, message: 'date and records[] are required' });
+    if (!Array.isArray(records) || !records.length) {
+      return res.status(400).json({ success: false, message: 'records[] are required' });
     }
 
-    const ops = records.map(r => ({
-      updateOne: {
-        filter: { studentId: r.studentId, date },
-        update: {
-          $set: {
-            studentId:   r.studentId,
-            studentName: r.studentName,
-            class:       r.class || req.body.class,
-            section:     r.section || req.body.section,
-            date,
-            status:      r.status || 'Present',
-            takenBy:     takenBy || (req.user && req.user.id) || 'unknown',
-            subject:     r.subject || null
-          }
-        },
-        upsert: true
-      }
-    }));
+    const resolvedDate = date || records[0]?.date || today();
+    if (!runtimeStore.isDbConnected()) {
+      return res.status(201).json({
+        success: true,
+        message: `Attendance recorded offline for ${records.length} students`,
+        upserted: records.length,
+        modified: 0
+      });
+    }
+
+    // Look up student names in MongoDB when not provided by client
+    const studentIds = records.map(r => r.studentId).filter(Boolean);
+    const dbStudents = await Student.find({ id: { $in: studentIds } }).select('id name class section').lean();
+    const stuMap = new Map(dbStudents.map(s => [s.id, s]));
+
+    const ops = records.map(r => {
+      const stu = stuMap.get(r.studentId);
+      const recordDate = r.date || resolvedDate;
+      return {
+        updateOne: {
+          filter: { studentId: r.studentId, date: recordDate },
+          update: {
+            $set: {
+              studentId: r.studentId,
+              studentName: r.studentName || stu?.name || r.studentId,
+              class: String(r.class || req.body.class || stu?.class || '10'),
+              section: r.section || req.body.section || stu?.section || 'A',
+              date: recordDate,
+              status: normalizeAttendanceStatus(r.status),
+              takenBy: takenBy || req.user?.userId || req.user?.id || 'admin',
+              subject: r.subject || null
+            }
+          },
+          upsert: true
+        }
+      };
+    });
 
     const result = await Attendance.bulkWrite(ops);
     await audit(req, 'BULK_CREATE', 'Attendance', null,
-      `Marked attendance for ${records.length} students on ${date}`);
+      `Marked attendance for ${records.length} students on ${resolvedDate}`);
     res.status(201).json({
       success: true,
       message: `Attendance recorded for ${records.length} students`,
@@ -209,26 +250,37 @@ exports.createAttendance = async (req, res) => {
 
 exports.getStudentAttendance = async (req, res) => {
   try {
+    if (!runtimeStore.isDbConnected()) {
+      return res.json({
+        success: true,
+        studentId: req.params.studentId,
+        summary: { total: 0, present: 0, absent: 0, late: 0, excused: 0, attendanceRate: '0.00' },
+        data: []
+      });
+    }
     const { studentId } = req.params;
     const filter = { studentId };
     if (req.query.month) {
-      // Filter by month e.g. "2026-11"
       filter.date = { $regex: `^${req.query.month}` };
     }
 
     const records = await Attendance.find(filter).sort({ date: -1 }).lean();
-    const total   = records.length;
+    const total = records.length;
     const present = records.filter(r => r.status === 'Present').length;
-    const absent  = records.filter(r => r.status === 'Absent').length;
-    const late    = records.filter(r => r.status === 'Late').length;
+    const absent = records.filter(r => r.status === 'Absent').length;
+    const late = records.filter(r => r.status === 'Late').length;
     const excused = records.filter(r => r.status === 'Excused').length;
 
     res.json({
       success: true,
       studentId,
       summary: {
-        total, present, absent, late, excused,
-        attendanceRate: total ? ((present + late) / total * 100).toFixed(2) : '0.00'
+        total,
+        present,
+        absent,
+        late,
+        excused,
+        attendanceRate: total ? (((present + late) / total) * 100).toFixed(2) : '0.00'
       },
       data: records
     });
@@ -243,12 +295,15 @@ exports.getStudentAttendance = async (req, res) => {
 
 exports.getHomework = async (req, res) => {
   try {
+    if (!runtimeStore.isDbConnected()) {
+      return res.json({ success: true, count: 0, data: [] });
+    }
     const filter = {};
-    if (req.query.class)     filter.class     = req.query.class;
-    if (req.query.section)   filter.section   = { $in: [req.query.section, 'All'] };
+    if (req.query.class) filter.class = req.query.class;
+    if (req.query.section) filter.section = { $in: [req.query.section, 'All'] };
     if (req.query.teacherId) filter.teacherId = req.query.teacherId;
-    if (req.query.subject)   filter.subject   = req.query.subject;
-    if (req.query.status)    filter.status    = req.query.status;
+    if (req.query.subject) filter.subject = req.query.subject;
+    if (req.query.status) filter.status = req.query.status;
 
     const homeworks = await Homework.find(filter).sort({ createdAt: -1 }).lean();
     res.json({ success: true, count: homeworks.length, data: homeworks });
@@ -260,24 +315,28 @@ exports.getHomework = async (req, res) => {
 exports.createHomework = async (req, res) => {
   try {
     const { id, title, description, subject, class: cls, section,
-            teacherId, teacherName, dueDate, attachmentUrl } = req.body;
+      teacherId, teacherName, dueDate, attachmentUrl } = req.body;
 
-    if (!id || !title || !description || !subject || !cls || !dueDate) {
+    if (!title || !subject || !cls || !dueDate) {
       return res.status(400).json({
         success: false,
-        message: 'id, title, description, subject, class and dueDate are required'
+        message: 'title, subject, class and dueDate are required'
       });
     }
 
+    const hwId = id || `HW-${Date.now().toString().slice(-5)}`;
     const hw = await Homework.create({
-      id, title, description, subject,
-      class:        cls,
-      section:      section || 'All',
-      teacherId:    teacherId || (req.user && req.user.id),
-      teacherName:  teacherName || (req.user && req.user.name) || 'Unknown',
+      id: hwId,
+      title,
+      description: description || title,
+      subject,
+      class: cls,
+      section: section || 'All',
+      teacherId: teacherId || req.user?.userId || req.user?.id || 'T-01',
+      teacherName: teacherName || req.user?.name || 'Teacher',
       dueDate,
       attachmentUrl: attachmentUrl || null,
-      status:       'Active'
+      status: 'Active'
     });
 
     await audit(req, 'CREATE', 'Homework', hw.id, `Created homework: ${title}`);
@@ -290,15 +349,11 @@ exports.createHomework = async (req, res) => {
   }
 };
 
-/**
- * Submit homework.
- * PUT /homework/:id/submit
- * Body: { studentId, fileUrl }
- */
 exports.submitHomework = async (req, res) => {
   try {
-    const { studentId, fileUrl } = req.body;
-    if (!studentId) {
+    const { studentId, fileUrl, submissionText } = req.body;
+    const resolvedStudentId = studentId || req.user?.studentId || req.user?.userId;
+    if (!resolvedStudentId) {
       return res.status(400).json({ success: false, message: 'studentId is required' });
     }
 
@@ -308,12 +363,13 @@ exports.submitHomework = async (req, res) => {
       return res.status(400).json({ success: false, message: 'This homework is closed for submissions' });
     }
 
-    const existing = hw.submissions.find(s => s.studentId === studentId);
+    const submittedContent = fileUrl || submissionText || 'Submitted online';
+    const existing = hw.submissions.find(s => s.studentId === resolvedStudentId);
     if (existing) {
       existing.submittedAt = new Date().toISOString();
-      existing.fileUrl = fileUrl || existing.fileUrl;
+      existing.fileUrl = submittedContent;
     } else {
-      hw.submissions.push({ studentId, submittedAt: new Date().toISOString(), fileUrl });
+      hw.submissions.push({ studentId: resolvedStudentId, submittedAt: new Date().toISOString(), fileUrl: submittedContent });
     }
 
     await hw.save();
@@ -323,11 +379,6 @@ exports.submitHomework = async (req, res) => {
   }
 };
 
-/**
- * Grade a submission.
- * PUT /homework/:id/grade
- * Body: { studentId, grade, feedback }
- */
 exports.gradeSubmission = async (req, res) => {
   try {
     const { studentId, grade, feedback } = req.body;
@@ -343,7 +394,7 @@ exports.gradeSubmission = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Submission not found for this student' });
     }
 
-    submission.grade    = grade;
+    submission.grade = grade;
     submission.feedback = feedback || null;
 
     await hw.save();
@@ -360,11 +411,14 @@ exports.gradeSubmission = async (req, res) => {
 
 exports.getResults = async (req, res) => {
   try {
+    if (!runtimeStore.isDbConnected()) {
+      return res.json({ success: true, count: 0, data: [] });
+    }
     const filter = {};
-    if (req.query.studentId)   filter.studentId   = req.query.studentId;
-    if (req.query.class)       filter.class       = req.query.class;
-    if (req.query.section)     filter.section     = req.query.section;
-    if (req.query.examType)    filter.examType    = req.query.examType;
+    if (req.query.studentId) filter.studentId = req.query.studentId;
+    if (req.query.class) filter.class = req.query.class;
+    if (req.query.section) filter.section = req.query.section;
+    if (req.query.examType) filter.examType = req.query.examType;
     if (req.query.academicYear) filter.academicYear = req.query.academicYear;
 
     const results = await ExamResult.find(filter).sort({ createdAt: -1 }).lean();
@@ -374,8 +428,119 @@ exports.getResults = async (req, res) => {
   }
 };
 
+exports.lookupPublicResult = async (req, res) => {
+  try {
+    const { class: cls, section, exam, roll } = req.query;
+    if (!cls || !roll) {
+      return res.status(400).json({ success: false, message: 'class and roll are required' });
+    }
+    const normRoll = String(roll).trim();
+    const paddedRoll = normRoll.padStart(2, '0');
+    const examNorm = String(exam || '').replace(/\s*examination$/i, '').trim();
+
+    if (!runtimeStore.isDbConnected()) {
+      return res.json({ success: true, data: null });
+    }
+
+    const stu = await Student.findOne({
+      class: String(cls),
+      ...(section ? { section: String(section) } : {}),
+      roll: { $in: [normRoll, paddedRoll] }
+    }).lean();
+
+    const resultDoc = await ExamResult.findOne({
+      class: String(cls),
+      ...(section ? { section: String(section) } : {}),
+      roll: { $in: [normRoll, paddedRoll] },
+      ...(examNorm ? { examType: { $regex: examNorm, $options: 'i' } } : {})
+    }).lean();
+
+    if (!stu && !resultDoc) {
+      return res.json({ success: true, data: null });
+    }
+
+    const subjects = resultDoc?.subjects?.length
+      ? resultDoc.subjects
+      : (stu?.marks || []).filter(m => !examNorm || String(m.examType || '').toLowerCase().includes(examNorm.toLowerCase()));
+
+    res.json({
+      success: true,
+      data: {
+        student: stu ? { id: stu.id, name: stu.name, class: stu.class, section: stu.section, roll: stu.roll } : null,
+        subjects
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 exports.createResult = async (req, res) => {
   try {
+    // Format A: Bulk subject scores from Teacher Portal: { class, section, subject, examType, maxMarks, scores }
+    if (req.body.scores && typeof req.body.scores === 'object' && req.body.subject) {
+      const { class: cls, section = 'A', subject, examType, maxMarks = 100, scores, academicYear } = req.body;
+      const year = String(academicYear || new Date().getFullYear());
+      const studentIds = Object.keys(scores);
+      const dbStudents = await Student.find({ id: { $in: studentIds } }).lean();
+      const stuMap = new Map(dbStudents.map(s => [s.id, s]));
+
+      const savedDocs = [];
+      for (const sid of studentIds) {
+        const obtained = Number(scores[sid]) || 0;
+        const total = Number(maxMarks) || 100;
+        const pct = total > 0 ? parseFloat(((obtained / total) * 100).toFixed(2)) : 0;
+        const grade = marksToGrade(pct);
+        const stu = stuMap.get(sid);
+
+        let doc = await ExamResult.findOne({ studentId: sid, examType, academicYear: year });
+        if (!doc) {
+          doc = new ExamResult({
+            studentId: sid,
+            studentName: stu?.name || sid,
+            class: String(cls || stu?.class || '10'),
+            section: section || stu?.section || 'A',
+            roll: stu?.roll || '01',
+            examType,
+            academicYear: year,
+            subjects: [{ name: subject, marks: obtained, total, percentage: pct, grade }],
+            totalMarks: total,
+            totalObtained: obtained,
+            percentage: pct,
+            gpa: percentageToGPA(pct)
+          });
+        } else {
+          const existingSub = doc.subjects.find(s => s.name === subject);
+          if (existingSub) {
+            existingSub.marks = obtained;
+            existingSub.total = total;
+            existingSub.percentage = pct;
+            existingSub.grade = grade;
+          } else {
+            doc.subjects.push({ name: subject, marks: obtained, total, percentage: pct, grade });
+          }
+          doc.totalMarks = doc.subjects.reduce((acc, s) => acc + s.total, 0);
+          doc.totalObtained = doc.subjects.reduce((acc, s) => acc + s.marks, 0);
+          doc.percentage = doc.totalMarks > 0 ? parseFloat(((doc.totalObtained / doc.totalMarks) * 100).toFixed(2)) : 0;
+          doc.gpa = percentageToGPA(doc.percentage);
+        }
+        await doc.save();
+        savedDocs.push(doc);
+
+        // Sync marks array on Student document too so Student Portal & Admin Drawer reflect updates
+        if (stu) {
+          const updatedMarks = [...(stu.marks || []).filter(m => !(m.subject === subject && m.examType === examType))];
+          updatedMarks.push({ subject, examType, marks: obtained, total, percentage: pct, grade });
+          await Student.updateOne({ id: sid }, { $set: { marks: updatedMarks } });
+        }
+      }
+
+      await audit(req, 'CREATE', 'ExamResult', `${cls}-${section}-${subject}`,
+        `Saved ${subject} (${examType}) marks for ${savedDocs.length} students`);
+      return res.status(201).json({ success: true, count: savedDocs.length, data: savedDocs });
+    }
+
+    // Format B: Single student result document
     const {
       studentId, studentName, class: cls, section, roll,
       examType, academicYear, subjects
@@ -388,22 +553,21 @@ exports.createResult = async (req, res) => {
       });
     }
 
-    // Auto-calculate totals
     const enriched = subjects.map(s => {
       const pct = s.total > 0 ? parseFloat(((s.marks / s.total) * 100).toFixed(2)) : 0;
       return {
-        name:       s.name,
-        marks:      s.marks,
-        total:      s.total,
+        name: s.name,
+        marks: s.marks,
+        total: s.total,
         percentage: pct,
-        grade:      s.grade || marksToGrade(pct)
+        grade: s.grade || marksToGrade(pct)
       };
     });
 
-    const totalMarks    = enriched.reduce((acc, s) => acc + s.total, 0);
+    const totalMarks = enriched.reduce((acc, s) => acc + s.total, 0);
     const totalObtained = enriched.reduce((acc, s) => acc + s.marks, 0);
-    const percentage    = totalMarks > 0 ? parseFloat(((totalObtained / totalMarks) * 100).toFixed(2)) : 0;
-    const gpa           = percentageToGPA(percentage);
+    const percentage = totalMarks > 0 ? parseFloat(((totalObtained / totalMarks) * 100).toFixed(2)) : 0;
+    const gpa = percentageToGPA(percentage);
 
     const result = await ExamResult.create({
       studentId, studentName, class: cls, section: section || 'A',
@@ -436,7 +600,7 @@ exports.publishResults = async (req, res) => {
       `Published ${examType} ${academicYear} results (${updated.modifiedCount} records)`);
     res.json({
       success: true,
-      message: `Results published successfully`,
+      message: 'Results published successfully',
       count: updated.modifiedCount
     });
   } catch (err) {
@@ -448,96 +612,66 @@ exports.publishResults = async (req, res) => {
    DASHBOARD STATS
 ══════════════════════════════════════════════════════════════════ */
 
-const FALLBACK_STATS = {
-  totalStudents:    428,
-  totalTeachers:    32,
-  todayPresent:     381,
-  todayAbsent:      47,
-  monthlyRevenue:   1850000,
-  monthlyExpenses:  620000,
-  outstandingFees:  340000,
-  recentPayments: [
-    { receiptNo: 'RCP-001', studentName: 'Rahul Ahmed',    class: 'Class 10', amount: 5500,  method: 'bKash', date: '2026-11-21', status: 'Confirmed' },
-    { receiptNo: 'RCP-002', studentName: 'Fatema Khatun',  class: 'Class 8',  amount: 4800,  method: 'Cash',  date: '2026-11-20', status: 'Confirmed' },
-    { receiptNo: 'RCP-003', studentName: 'Arif Hossain',   class: 'Class 9',  amount: 5200,  method: 'Nagad', date: '2026-11-19', status: 'Confirmed' },
-    { receiptNo: 'RCP-004', studentName: 'Nadia Islam',    class: 'Class 7',  amount: 4500,  method: 'Cash',  date: '2026-11-18', status: 'Confirmed' },
-    { receiptNo: 'RCP-005', studentName: 'Karim Uddin',    class: 'Class 6',  amount: 4200,  method: 'bKash', date: '2026-11-17', status: 'Confirmed' }
-  ],
-  recentAdmissions: [
-    { id: 'BIS-2026-421', name: 'Tanvir Rahman',   class: 'Class 6',  date: '2026-11-20', status: 'Active' },
-    { id: 'BIS-2026-422', name: 'Sumaiya Akter',   class: 'Class 8',  date: '2026-11-19', status: 'Active' },
-    { id: 'BIS-2026-423', name: 'Jakir Hossain',   class: 'Class 10', date: '2026-11-18', status: 'Active' },
-    { id: 'BIS-2026-424', name: 'Riya Chakraborty', class: 'Class 7', date: '2026-11-17', status: 'Active' }
-  ]
-};
-
 exports.getDashboardStats = async (req, res) => {
   try {
-    const todayStr = today();
-    const thisMonth = todayStr.slice(0, 7); // "YYYY-MM"
+    if (!runtimeStore.isDbConnected()) {
+      return res.json({
+        success: true,
+        data: {
+          totalStudents: runtimeStore.students.length,
+          totalTeachers: runtimeStore.teachers.length,
+          totalStaff: runtimeStore.staff.length,
+          todayPresent: 0,
+          todayAbsent: 0,
+          monthlyRevenue: runtimeStore.payments.reduce((s, p) => s + (Number(p.amount) || 0), 0),
+          monthlyExpenses: runtimeStore.expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0),
+          outstandingFees: runtimeStore.invoices.reduce((s, i) => s + (Number(i.dueAmount) || 0), 0),
+          recentPayments: runtimeStore.payments.slice(0, 5),
+          recentAdmissions: runtimeStore.admissions.slice(0, 5)
+        }
+      });
+    }
 
+    const todayStr = today();
     const [
       totalStudents,
       totalTeachers,
+      totalStaff,
       todayAttendance,
-      monthlyPayments,
+      paymentSum,
+      expenseSum,
+      dueSum,
       recentPayments,
-      recentAdmissions,
-      outstandingInvoices
+      recentAdmissions
     ] = await Promise.all([
-      Student.countDocuments().catch(() => null),
-      Teacher.countDocuments().catch(() => null),
-      Attendance.find({ date: todayStr }).lean().catch(() => null),
-      Payment.find({ date: { $regex: `^${thisMonth}` } }).lean().catch(() => null),
-      Payment.find().sort({ createdAt: -1 }).limit(5).lean().catch(() => null),
-      Student.find().sort({ createdAt: -1 }).limit(4)
-        .select('id name class createdAt status').lean().catch(() => null),
-      FeeInvoice.find({ status: { $in: ['Pending', 'Overdue'] } }).lean().catch(() => null)
+      Student.countDocuments(),
+      Teacher.countDocuments(),
+      Staff.countDocuments(),
+      Attendance.find({ date: todayStr }).lean(),
+      Payment.aggregate([{ $group: { _id: null, total: { $sum: '$amount' } } }]),
+      Expense.aggregate([{ $group: { _id: null, total: { $sum: '$amount' } } }]),
+      FeeInvoice.aggregate([{ $group: { _id: null, total: { $sum: '$dueAmount' } } }]),
+      Payment.find().sort({ createdAt: -1 }).limit(5).lean(),
+      AdmissionApplication.find().sort({ createdAt: -1 }).limit(6).lean()
     ]);
 
-    // Fallback to seed data for any failed query
-    const data = {
-      totalStudents: totalStudents !== null ? totalStudents : FALLBACK_STATS.totalStudents,
-      totalTeachers: totalTeachers !== null ? totalTeachers : FALLBACK_STATS.totalTeachers,
-      todayPresent: todayAttendance !== null
-        ? todayAttendance.filter(a => a.status === 'Present' || a.status === 'Late').length
-        : FALLBACK_STATS.todayPresent,
-      todayAbsent: todayAttendance !== null
-        ? todayAttendance.filter(a => a.status === 'Absent').length
-        : FALLBACK_STATS.todayAbsent,
-      monthlyRevenue: monthlyPayments !== null
-        ? monthlyPayments.reduce((s, p) => s + (p.amount || 0), 0)
-        : FALLBACK_STATS.monthlyRevenue,
-      monthlyExpenses: FALLBACK_STATS.monthlyExpenses, // from HR/payroll (future module)
-      outstandingFees: outstandingInvoices !== null
-        ? outstandingInvoices.reduce((s, inv) => s + (inv.amount || 0), 0)
-        : FALLBACK_STATS.outstandingFees,
-      recentPayments: recentPayments !== null && recentPayments.length
-        ? recentPayments.map(p => ({
-            receiptNo:   p.receiptNo,
-            studentName: p.studentName,
-            class:       p.class,
-            amount:      p.amount,
-            method:      p.method,
-            date:        p.date,
-            status:      p.status
-          }))
-        : FALLBACK_STATS.recentPayments,
-      recentAdmissions: recentAdmissions !== null && recentAdmissions.length
-        ? recentAdmissions.map(s => ({
-            id:     s.id,
-            name:   s.name,
-            class:  s.class,
-            date:   s.createdAt ? s.createdAt.toISOString().slice(0, 10) : todayStr,
-            status: s.status || 'Active'
-          }))
-        : FALLBACK_STATS.recentAdmissions
-    };
-
-    res.json({ success: true, data });
+    res.json({
+      success: true,
+      data: {
+        totalStudents,
+        totalTeachers,
+        totalStaff,
+        todayPresent: todayAttendance.filter(a => a.status === 'Present' || a.status === 'Late').length,
+        todayAbsent: todayAttendance.filter(a => a.status === 'Absent').length,
+        monthlyRevenue: paymentSum[0]?.total ?? 0,
+        monthlyExpenses: expenseSum[0]?.total ?? 0,
+        outstandingFees: dueSum[0]?.total ?? 0,
+        recentPayments,
+        recentAdmissions
+      }
+    });
   } catch (err) {
-    // Full fallback
-    res.json({ success: true, data: FALLBACK_STATS, _fallback: true });
+    res.status(500).json({ success: false, message: err.message });
   }
 };
 
@@ -545,235 +679,122 @@ exports.getDashboardStats = async (req, res) => {
    ANALYTICS
 ══════════════════════════════════════════════════════════════════ */
 
-const FALLBACK_ANALYTICS = {
-  academic: {
-    classPerformance: [
-      { class: 'Class 6',  avgGPA: 4.2, avgPercentage: 76.4, totalStudents: 52, passed: 50 },
-      { class: 'Class 7',  avgGPA: 3.9, avgPercentage: 72.1, totalStudents: 48, passed: 45 },
-      { class: 'Class 8',  avgGPA: 4.1, avgPercentage: 75.0, totalStudents: 54, passed: 52 },
-      { class: 'Class 9',  avgGPA: 3.7, avgPercentage: 68.5, totalStudents: 46, passed: 42 },
-      { class: 'Class 10', avgGPA: 4.0, avgPercentage: 73.8, totalStudents: 50, passed: 48 }
-    ],
-    subjectFailRate: [
-      { subject: 'Mathematics',  failRate: 12.4 },
-      { subject: 'English',      failRate: 8.2 },
-      { subject: 'Physics',      failRate: 15.1 },
-      { subject: 'Chemistry',    failRate: 13.8 },
-      { subject: 'Biology',      failRate: 7.5 },
-      { subject: 'Bengali',      failRate: 4.3 }
-    ],
-    topStudents: [
-      { studentId: 'BIS-2026-001', studentName: 'Rahul Ahmed',    class: 'Class 10', gpa: 5.0, percentage: 92.4 },
-      { studentId: 'BIS-2026-002', studentName: 'Nadia Islam',    class: 'Class 9',  gpa: 5.0, percentage: 91.1 },
-      { studentId: 'BIS-2026-003', studentName: 'Fatema Khatun',  class: 'Class 10', gpa: 4.8, percentage: 88.6 },
-      { studentId: 'BIS-2026-004', studentName: 'Arif Hossain',   class: 'Class 8',  gpa: 4.7, percentage: 86.3 },
-      { studentId: 'BIS-2026-005', studentName: 'Sumaiya Akter',  class: 'Class 7',  gpa: 4.6, percentage: 84.9 }
-    ]
-  },
-  attendance: {
-    classWiseAttendance: [
-      { class: 'Class 6',  rate: 94.2, present: 49, absent: 3,  total: 52 },
-      { class: 'Class 7',  rate: 91.5, present: 44, absent: 4,  total: 48 },
-      { class: 'Class 8',  rate: 96.1, present: 52, absent: 2,  total: 54 },
-      { class: 'Class 9',  rate: 88.3, present: 41, absent: 5,  total: 46 },
-      { class: 'Class 10', rate: 92.0, present: 46, absent: 4,  total: 50 }
-    ],
-    mostAbsentStudents: [
-      { studentId: 'BIS-2026-010', studentName: 'Karim Uddin',   class: 'Class 9',  absences: 14 },
-      { studentId: 'BIS-2026-011', studentName: 'Riya Sen',      class: 'Class 7',  absences: 11 },
-      { studentId: 'BIS-2026-012', studentName: 'Jahid Islam',   class: 'Class 8',  absences: 9  },
-      { studentId: 'BIS-2026-013', studentName: 'Mitu Begum',    class: 'Class 6',  absences: 8  },
-      { studentId: 'BIS-2026-014', studentName: 'Shakib Ahmed',  class: 'Class 10', absences: 7  }
-    ]
-  },
-  finance: {
-    monthlyTrend: [
-      { month: 'Jun', revenue: 1620000, expenses: 580000 },
-      { month: 'Jul', revenue: 1720000, expenses: 600000 },
-      { month: 'Aug', revenue: 1680000, expenses: 610000 },
-      { month: 'Sep', revenue: 1750000, expenses: 590000 },
-      { month: 'Oct', revenue: 1800000, expenses: 615000 },
-      { month: 'Nov', revenue: 1850000, expenses: 620000 }
-    ],
-    collectionRate: 82.4
-  }
-};
-
 exports.getAnalytics = async (req, res) => {
   try {
     const academicYear = req.query.academicYear || new Date().getFullYear().toString();
+    if (!runtimeStore.isDbConnected()) {
+      return res.json({
+        success: true,
+        academicYear,
+        data: { academic: { classPerformance: [], subjectFailRate: [], topStudents: [] }, attendance: { classWiseAttendance: [], mostAbsentStudents: [] }, finance: { monthlyTrend: [], collectionRate: 0 } }
+      });
+    }
 
-    // ── Academic Analytics ──────────────────────────────────────────
-    const classPerformanceRaw = await ExamResult.aggregate([
-      { $match: { academicYear } },
-      {
-        $group: {
-          _id:          '$class',
-          avgGPA:       { $avg: '$gpa' },
-          avgPct:       { $avg: '$percentage' },
-          totalStudents:{ $addToSet: '$studentId' },
-          totalResults: { $sum: 1 },
-          passed:       { $sum: { $cond: [{ $gte: ['$gpa', 1.0] }, 1, 0] } }
-        }
-      },
-      { $sort: { _id: 1 } }
-    ]).catch(() => []);
-
-    const subjectFailRateRaw = await ExamResult.aggregate([
-      { $match: { academicYear } },
-      { $unwind: '$subjects' },
-      {
-        $group: {
-          _id:    '$subjects.name',
-          total:  { $sum: 1 },
-          failed: { $sum: { $cond: [{ $lt: ['$subjects.percentage', 33] }, 1, 0] } }
-        }
-      },
-      { $sort: { failed: -1 } },
-      { $limit: 10 }
-    ]).catch(() => []);
-
-    const topStudentsRaw = await ExamResult.aggregate([
-      { $match: { academicYear, examType: 'Annual' } },
-      { $sort: { gpa: -1, percentage: -1 } },
-      { $limit: 5 },
-      {
-        $project: {
-          _id: 0,
-          studentId:   1,
-          studentName: 1,
-          class:       1,
-          gpa:         1,
-          percentage:  1
-        }
-      }
-    ]).catch(() => []);
-
-    // ── Attendance Analytics ────────────────────────────────────────
-    const thisMonth = `${academicYear}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
-
-    const cwAttendanceRaw = await Attendance.aggregate([
-      { $match: { date: { $regex: `^${thisMonth}` } } },
-      {
-        $group: {
-          _id:   '$class',
-          total: { $sum: 1 },
-          present: {
-            $sum: { $cond: [{ $in: ['$status', ['Present', 'Late']] }, 1, 0] }
-          },
-          absent: {
-            $sum: { $cond: [{ $eq: ['$status', 'Absent'] }, 1, 0] }
+    const [classPerformanceRaw, subjectFailRateRaw, topStudentsRaw, cwAttendanceRaw, mostAbsentRaw, totalInvoiced, totalCollected] = await Promise.all([
+      ExamResult.aggregate([
+        { $match: { academicYear } },
+        {
+          $group: {
+            _id: '$class',
+            avgGPA: { $avg: '$gpa' },
+            avgPct: { $avg: '$percentage' },
+            totalStudents: { $addToSet: '$studentId' },
+            passed: { $sum: { $cond: [{ $gte: ['$gpa', 1.0] }, 1, 0] } }
           }
+        },
+        { $sort: { _id: 1 } }
+      ]),
+      ExamResult.aggregate([
+        { $match: { academicYear } },
+        { $unwind: '$subjects' },
+        {
+          $group: {
+            _id: '$subjects.name',
+            total: { $sum: 1 },
+            failed: { $sum: { $cond: [{ $lt: ['$subjects.percentage', 33] }, 1, 0] } }
+          }
+        },
+        { $sort: { failed: -1 } },
+        { $limit: 10 }
+      ]),
+      ExamResult.aggregate([
+        { $match: { academicYear } },
+        { $sort: { gpa: -1, percentage: -1 } },
+        { $limit: 5 },
+        { $project: { _id: 0, studentId: 1, studentName: 1, class: 1, gpa: 1, percentage: 1 } }
+      ]),
+      Attendance.aggregate([
+        {
+          $group: {
+            _id: '$class',
+            total: { $sum: 1 },
+            present: { $sum: { $cond: [{ $in: ['$status', ['Present', 'Late']] }, 1, 0] } },
+            absent: { $sum: { $cond: [{ $eq: ['$status', 'Absent'] }, 1, 0] } }
+          }
+        },
+        { $sort: { _id: 1 } }
+      ]),
+      Attendance.aggregate([
+        { $match: { status: 'Absent' } },
+        {
+          $group: {
+            _id: '$studentId',
+            studentName: { $first: '$studentName' },
+            class: { $first: '$class' },
+            absences: { $sum: 1 }
+          }
+        },
+        { $sort: { absences: -1 } },
+        { $limit: 5 }
+      ]),
+      FeeInvoice.aggregate([{ $group: { _id: null, total: { $sum: '$totalAmount' } } }]),
+      Payment.aggregate([{ $group: { _id: null, total: { $sum: '$amount' } } }])
+    ]);
+
+    const invoicedAmt = totalInvoiced[0]?.total || 0;
+    const collectedAmt = totalCollected[0]?.total || 0;
+
+    res.json({
+      success: true,
+      academicYear,
+      data: {
+        academic: {
+          classPerformance: classPerformanceRaw.map(r => ({
+            class: r._id,
+            avgGPA: parseFloat((r.avgGPA || 0).toFixed(2)),
+            avgPercentage: parseFloat((r.avgPct || 0).toFixed(1)),
+            totalStudents: r.totalStudents.length,
+            passed: r.passed
+          })),
+          subjectFailRate: subjectFailRateRaw.map(r => ({
+            subject: r._id,
+            failRate: r.total > 0 ? parseFloat(((r.failed / r.total) * 100).toFixed(1)) : 0
+          })),
+          topStudents: topStudentsRaw
+        },
+        attendance: {
+          classWiseAttendance: cwAttendanceRaw.map(r => ({
+            class: r._id,
+            rate: r.total > 0 ? parseFloat(((r.present / r.total) * 100).toFixed(1)) : 0,
+            present: r.present,
+            absent: r.absent,
+            total: r.total
+          })),
+          mostAbsentStudents: mostAbsentRaw.map(r => ({
+            studentId: r._id,
+            studentName: r.studentName,
+            class: r.class,
+            absences: r.absences
+          }))
+        },
+        finance: {
+          monthlyTrend: [],
+          collectionRate: invoicedAmt > 0 ? parseFloat(((collectedAmt / invoicedAmt) * 100).toFixed(1)) : 0
         }
-      },
-      { $sort: { _id: 1 } }
-    ]).catch(() => []);
-
-    const mostAbsentRaw = await Attendance.aggregate([
-      { $match: { status: 'Absent', date: { $regex: `^${academicYear}` } } },
-      {
-        $group: {
-          _id:         '$studentId',
-          studentName: { $first: '$studentName' },
-          class:       { $first: '$class' },
-          absences:    { $sum: 1 }
-        }
-      },
-      { $sort: { absences: -1 } },
-      { $limit: 5 }
-    ]).catch(() => []);
-
-    // ── Finance Analytics ───────────────────────────────────────────
-    const monthlyTrendRaw = await Payment.aggregate([
-      { $match: { date: { $regex: `^${academicYear}` } } },
-      {
-        $group: {
-          _id:    { $substr: ['$date', 0, 7] }, // "YYYY-MM"
-          revenue: { $sum: '$amount' }
-        }
-      },
-      { $sort: { _id: 1 } }
-    ]).catch(() => []);
-
-    const totalInvoiced = await FeeInvoice.aggregate([
-      { $match: { createdAt: { $gte: new Date(`${academicYear}-01-01`) } } },
-      { $group: { _id: null, total: { $sum: '$amount' } } }
-    ]).catch(() => []);
-
-    const totalCollected = await Payment.aggregate([
-      { $match: { date: { $regex: `^${academicYear}` } } },
-      { $group: { _id: null, total: { $sum: '$amount' } } }
-    ]).catch(() => []);
-
-    const invoicedAmt  = totalInvoiced[0]?.total  || 0;
-    const collectedAmt = totalCollected[0]?.total  || 0;
-    const collectionRate = invoicedAmt > 0
-      ? parseFloat(((collectedAmt / invoicedAmt) * 100).toFixed(1))
-      : FALLBACK_ANALYTICS.finance.collectionRate;
-
-    const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-
-    // Build final response — merge DB data with fallback for empty arrays
-    const data = {
-      academic: {
-        classPerformance: classPerformanceRaw.length
-          ? classPerformanceRaw.map(r => ({
-              class:        r._id,
-              avgGPA:       parseFloat(r.avgGPA.toFixed(2)),
-              avgPercentage:parseFloat(r.avgPct.toFixed(1)),
-              totalStudents:r.totalStudents.length,
-              passed:       r.passed
-            }))
-          : FALLBACK_ANALYTICS.academic.classPerformance,
-
-        subjectFailRate: subjectFailRateRaw.length
-          ? subjectFailRateRaw.map(r => ({
-              subject:  r._id,
-              failRate: r.total > 0 ? parseFloat(((r.failed / r.total) * 100).toFixed(1)) : 0
-            }))
-          : FALLBACK_ANALYTICS.academic.subjectFailRate,
-
-        topStudents: topStudentsRaw.length
-          ? topStudentsRaw
-          : FALLBACK_ANALYTICS.academic.topStudents
-      },
-
-      attendance: {
-        classWiseAttendance: cwAttendanceRaw.length
-          ? cwAttendanceRaw.map(r => ({
-              class:   r._id,
-              rate:    r.total > 0 ? parseFloat(((r.present / r.total) * 100).toFixed(1)) : 0,
-              present: r.present,
-              absent:  r.absent,
-              total:   r.total
-            }))
-          : FALLBACK_ANALYTICS.attendance.classWiseAttendance,
-
-        mostAbsentStudents: mostAbsentRaw.length
-          ? mostAbsentRaw.map(r => ({
-              studentId:   r._id,
-              studentName: r.studentName,
-              class:       r.class,
-              absences:    r.absences
-            }))
-          : FALLBACK_ANALYTICS.attendance.mostAbsentStudents
-      },
-
-      finance: {
-        monthlyTrend: monthlyTrendRaw.length
-          ? monthlyTrendRaw.map(r => ({
-              month:    monthNames[parseInt(r._id.slice(5), 10) - 1] || r._id,
-              revenue:  r.revenue,
-              expenses: FALLBACK_ANALYTICS.finance.monthlyTrend[0]?.expenses || 600000
-            }))
-          : FALLBACK_ANALYTICS.finance.monthlyTrend,
-        collectionRate
       }
-    };
-
-    res.json({ success: true, academicYear, data });
+    });
   } catch (err) {
-    res.json({ success: true, data: FALLBACK_ANALYTICS, _fallback: true });
+    res.status(500).json({ success: false, message: err.message });
   }
 };
 
@@ -784,37 +805,35 @@ exports.getAnalytics = async (req, res) => {
 exports.getUsers = async (req, res) => {
   try {
     const filter = {};
-    if (req.query.role)   filter.role   = req.query.role;
+    if (req.query.role) filter.role = req.query.role;
     if (req.query.status) filter.status = req.query.status;
     if (req.query.search) {
       filter.$or = [
-        { name:  { $regex: req.query.search, $options: 'i' } },
-        { email: { $regex: req.query.search, $options: 'i' } }
+        { name: { $regex: req.query.search, $options: 'i' } },
+        { email: { $regex: req.query.search, $options: 'i' } },
+        { userId: { $regex: req.query.search, $options: 'i' } }
       ];
     }
 
-    const dbOk = runtimeStore.isDbConnected();
-    let users = dbOk
-      ? await User.find(filter)
-          .select('-password')
-          .sort({ createdAt: -1 })
-          .lean()
-          .catch(() => [])
-      : [];
-
-    if (!users || users.length === 0) {
-      const q = (req.query.search || '').toLowerCase();
-      users = runtimeStore.users.filter(u => {
-        const matchRole = !req.query.role || u.role === req.query.role;
-        const matchStatus = !req.query.status || u.status === req.query.status;
-        const matchSearch =
-          !q ||
-          u.name?.toLowerCase().includes(q) ||
-          u.email?.toLowerCase().includes(q) ||
-          u.userId?.toLowerCase().includes(q);
-        return matchRole && matchStatus && matchSearch;
-      });
+    if (runtimeStore.isDbConnected()) {
+      const users = await User.find(filter)
+        .select('-password')
+        .sort({ createdAt: -1 })
+        .lean();
+      return res.json({ success: true, count: users.length, data: users });
     }
+
+    const q = (req.query.search || '').toLowerCase();
+    const users = runtimeStore.users.filter(u => {
+      const matchRole = !req.query.role || u.role === req.query.role;
+      const matchStatus = !req.query.status || u.status === req.query.status;
+      const matchSearch =
+        !q ||
+        u.name?.toLowerCase().includes(q) ||
+        u.email?.toLowerCase().includes(q) ||
+        u.userId?.toLowerCase().includes(q);
+      return matchRole && matchStatus && matchSearch;
+    });
 
     res.json({ success: true, count: users.length, data: users });
   } catch (err) {
@@ -824,7 +843,7 @@ exports.getUsers = async (req, res) => {
 
 exports.createUser = async (req, res) => {
   try {
-    const { userId, name, email, password, role, phone, avatar, department, studentId } = req.body;
+    const { id, userId, name, email, password, role, phone, avatar, department, studentId, status } = req.body;
     if (!name || !email || !password || !role) {
       return res.status(400).json({
         success: false,
@@ -833,27 +852,56 @@ exports.createUser = async (req, res) => {
     }
 
     const finalUserId = userId || `U-${Date.now().toString().slice(-5)}`;
+    const finalId = id || `U-${Date.now().toString().slice(-5)}`;
     const dbOk = runtimeStore.isDbConnected();
-    const existingDb = dbOk
-      ? await User.findOne({
-          $or: [
-            { email: email.toLowerCase() },
-            ...(finalUserId ? [{ userId: finalUserId }] : [])
-          ]
-        }).catch(() => null)
-      : null;
+
+    if (dbOk) {
+      const existingDb = await User.findOne({
+        $or: [
+          { email: email.toLowerCase() },
+          ...(finalUserId ? [{ userId: finalUserId }] : [])
+        ]
+      });
+      if (existingDb) {
+        return res.status(409).json({ success: false, message: 'Email or User ID already registered' });
+      }
+
+      const userDoc = await User.create({
+        id: finalId,
+        userId: finalUserId,
+        name: name.trim(),
+        email: email.toLowerCase().trim(),
+        password,
+        visiblePassword: password,
+        role,
+        phone,
+        avatar: avatar || name.slice(0, 2).toUpperCase(),
+        department,
+        studentId,
+        status: status || 'Active'
+      });
+
+      const responseUser = userDoc.toObject();
+      delete responseUser.password;
+      runtimeStore.users.unshift({ ...responseUser, password });
+
+      await audit(req, 'CREATE_USER', 'User', responseUser._id?.toString() || finalUserId,
+        `Created user ${name} (${finalUserId}) with role ${role}`);
+      return res.status(201).json({ success: true, data: responseUser });
+    }
+
     const existingRuntime = runtimeStore.users.find(
       u => u.email?.toLowerCase() === email.toLowerCase() || (finalUserId && u.userId === finalUserId)
     );
-    if (existingDb || existingRuntime) {
+    if (existingRuntime) {
       return res.status(409).json({ success: false, message: 'Email or User ID already registered' });
     }
 
     const userPayload = {
-      id: `U-${Date.now().toString().slice(-4)}`,
+      id: finalId,
       userId: finalUserId,
-      name,
-      email: email.toLowerCase(),
+      name: name.trim(),
+      email: email.toLowerCase().trim(),
       password,
       visiblePassword: password,
       role,
@@ -861,17 +909,11 @@ exports.createUser = async (req, res) => {
       avatar: avatar || name.slice(0, 2).toUpperCase(),
       department,
       studentId,
-      status: 'Active'
+      status: status || 'Active'
     };
-
-    const userDoc = dbOk ? await User.create(userPayload).catch(() => null) : null;
-    const responseUser = userDoc ? userDoc.toObject() : { ...userPayload };
-    delete responseUser.password;
-
     runtimeStore.users.unshift(userPayload);
-
-    await audit(req, 'CREATE_USER', 'User', responseUser._id?.toString() || userPayload.userId,
-      `Created user ${name} (${finalUserId}) with role ${role}`);
+    const responseUser = { ...userPayload };
+    delete responseUser.password;
     res.status(201).json({ success: true, data: responseUser });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -889,25 +931,31 @@ exports.updateUserStatus = async (req, res) => {
       });
     }
 
-    let user = await User.findByIdAndUpdate(
-      req.params.id,
-      { $set: { status } },
-      { new: true }
-    ).select('-password').catch(() => null);
+    if (runtimeStore.isDbConnected()) {
+      const user = await User.findOneAndUpdate(
+        buildUserLookupFilter(req.params.id),
+        { $set: { status } },
+        { new: true }
+      ).select('-password');
+
+      if (!user) return res.status(404).json({ success: false, message: 'User not found in database' });
+
+      const rUser = runtimeStore.users.find(
+        u => u.id === req.params.id || u.userId === req.params.id || u.email === user.email
+      );
+      if (rUser) rUser.status = status;
+
+      await audit(req, 'UPDATE_STATUS', 'User', user._id?.toString() || user.userId,
+        `Status of ${user.name} changed to ${status}`);
+      return res.json({ success: true, data: user });
+    }
 
     const rUser = runtimeStore.users.find(
       u => u.id === req.params.id || u.userId === req.params.id || u.email === req.params.id
     );
-    if (rUser) {
-      rUser.status = status;
-      if (!user) user = rUser;
-    }
-
-    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
-
-    await audit(req, 'UPDATE_STATUS', 'User', user._id?.toString() || user.userId,
-      `Status of ${user.name} changed to ${status}`);
-    res.json({ success: true, data: user });
+    if (!rUser) return res.status(404).json({ success: false, message: 'User not found' });
+    rUser.status = status;
+    res.json({ success: true, data: rUser });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -915,11 +963,27 @@ exports.updateUserStatus = async (req, res) => {
 
 exports.deleteUser = async (req, res) => {
   try {
-    await User.findByIdAndDelete(req.params.id).catch(() => null);
+    if (runtimeStore.isDbConnected()) {
+      const deleted = await User.findOneAndDelete(buildUserLookupFilter(req.params.id));
+      runtimeStore.users = runtimeStore.users.filter(
+        u =>
+          String(u._id || '') !== req.params.id &&
+          u.id !== req.params.id &&
+          u.userId !== req.params.id &&
+          u.email !== req.params.id.toLowerCase()
+      );
+      if (!deleted) return res.status(404).json({ success: false, message: 'User not found in database' });
+      await audit(req, 'DELETE_USER', 'User', req.params.id, `Deleted user ${deleted.email}`);
+      return res.json({ success: true, message: 'User deleted from MongoDB successfully' });
+    }
+
+    const prev = runtimeStore.users.length;
     runtimeStore.users = runtimeStore.users.filter(
       u => u.id !== req.params.id && u.userId !== req.params.id && u.email !== req.params.id
     );
-    await audit(req, 'DELETE_USER', 'User', req.params.id, `Deleted user ${req.params.id}`);
+    if (runtimeStore.users.length === prev) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
     res.json({ success: true, message: 'User deleted successfully' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -927,16 +991,17 @@ exports.deleteUser = async (req, res) => {
 };
 
 /* ══════════════════════════════════════════════════════════════════
-   CLASSES, EXAMS & ROUTINES (In-memory resilient + DB sync)
+   CLASSES, EXAMS, ROUTINES & SETTINGS (MongoDB Backed)
 ══════════════════════════════════════════════════════════════════ */
-
-let inMemoryExams = [];
-let inMemoryRoutines = {};
 
 exports.getClasses = async (req, res) => {
   try {
-    const classes = await AcademicClass.find().sort({ classId: 1 }).lean().catch(() => []);
-    res.json({ success: true, data: classes });
+    if (runtimeStore.isDbConnected()) {
+      const classes = await AcademicClass.find().lean();
+      classes.sort((a, b) => Number(a.classId) - Number(b.classId));
+      return res.json({ success: true, data: classes });
+    }
+    res.json({ success: true, data: runtimeStore.classes });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -944,42 +1009,175 @@ exports.getClasses = async (req, res) => {
 
 exports.updateClass = async (req, res) => {
   try {
-    const updated = await AcademicClass.findOneAndUpdate(
-      { classId: req.params.classId },
-      { $set: req.body },
-      { new: true, upsert: true }
-    ).catch(() => ({ classId: req.params.classId, ...req.body }));
-    res.json({ success: true, data: updated });
+    if (runtimeStore.isDbConnected()) {
+      const payload = { ...req.body, classId: req.params.classId };
+      delete payload._id;
+      const updated = await AcademicClass.findOneAndUpdate(
+        { classId: req.params.classId },
+        { $set: payload },
+        { new: true, upsert: true }
+      );
+      await audit(req, 'UPDATE_CLASS', 'AcademicClass', req.params.classId, `Updated Class ${updated.name}`);
+      return res.json({ success: true, data: updated });
+    }
+    res.json({ success: true, data: { classId: req.params.classId, ...req.body } });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
 };
 
 exports.getExams = async (req, res) => {
-  res.json({ success: true, data: inMemoryExams });
+  try {
+    if (runtimeStore.isDbConnected()) {
+      const exams = await Exam.find().sort({ createdAt: -1, date: 1 }).lean();
+      return res.json({ success: true, data: exams });
+    }
+    res.json({ success: true, data: runtimeStore.exams });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
 };
 
 exports.createExam = async (req, res) => {
-  const exam = { id: req.body.id || `EXM-${Date.now()}`, ...req.body };
-  inMemoryExams.unshift(exam);
-  res.status(201).json({ success: true, data: exam });
+  try {
+    const id = req.body.id || `EXM-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`;
+    const payload = { ...req.body, id };
+
+    if (runtimeStore.isDbConnected()) {
+      const exam = await Exam.create(payload);
+      runtimeStore.exams.unshift(exam.toObject());
+      await audit(req, 'CREATE_EXAM', 'Exam', exam.id, `Created exam ${exam.examName} (${exam.subject})`);
+      return res.status(201).json({ success: true, data: exam });
+    }
+
+    runtimeStore.exams.unshift(payload);
+    res.status(201).json({ success: true, data: payload });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
 };
 
 exports.updateExam = async (req, res) => {
-  inMemoryExams = inMemoryExams.map(e => e.id === req.params.id ? { ...e, ...req.body } : e);
-  res.json({ success: true, data: { id: req.params.id, ...req.body } });
+  try {
+    const updateBody = { ...req.body };
+    delete updateBody._id;
+
+    if (runtimeStore.isDbConnected()) {
+      let updated = await Exam.findOneAndUpdate(
+        { id: req.params.id },
+        { $set: updateBody },
+        { new: true, runValidators: true }
+      );
+      if (!updated && /^[a-f0-9]{24}$/i.test(req.params.id)) {
+        updated = await Exam.findByIdAndUpdate(req.params.id, { $set: updateBody }, { new: true, runValidators: true });
+      }
+      if (!updated) return res.status(404).json({ success: false, message: 'Exam not found' });
+      await audit(req, 'UPDATE_EXAM', 'Exam', req.params.id, `Updated exam ${updated.subject}`);
+      return res.json({ success: true, data: updated });
+    }
+
+    runtimeStore.exams = runtimeStore.exams.map(e => (e.id === req.params.id ? { ...e, ...updateBody } : e));
+    res.json({ success: true, data: { id: req.params.id, ...updateBody } });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
 };
 
 exports.deleteExam = async (req, res) => {
-  inMemoryExams = inMemoryExams.filter(e => e.id !== req.params.id);
-  res.json({ success: true, message: 'Exam deleted' });
+  try {
+    if (runtimeStore.isDbConnected()) {
+      let deleted = await Exam.findOneAndDelete({ id: req.params.id });
+      if (!deleted && /^[a-f0-9]{24}$/i.test(req.params.id)) {
+        deleted = await Exam.findByIdAndDelete(req.params.id);
+      }
+      runtimeStore.exams = runtimeStore.exams.filter(e => e.id !== req.params.id);
+      if (!deleted) return res.status(404).json({ success: false, message: 'Exam not found in database' });
+      await audit(req, 'DELETE_EXAM', 'Exam', req.params.id, `Deleted exam ${req.params.id}`);
+      return res.json({ success: true, message: 'Exam deleted from MongoDB successfully' });
+    }
+
+    const prev = runtimeStore.exams.length;
+    runtimeStore.exams = runtimeStore.exams.filter(e => e.id !== req.params.id);
+    if (runtimeStore.exams.length === prev) return res.status(404).json({ success: false, message: 'Exam not found' });
+    res.json({ success: true, message: 'Exam deleted' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
 };
 
 exports.getRoutines = async (req, res) => {
-  res.json({ success: true, data: inMemoryRoutines });
+  try {
+    if (runtimeStore.isDbConnected()) {
+      const docs = await ClassRoutine.find().lean();
+      const map = {};
+      for (const doc of docs) {
+        map[doc.routineKey] = doc.periods || [];
+      }
+      return res.json({ success: true, data: map });
+    }
+    res.json({ success: true, data: runtimeStore.routines });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
 };
 
 exports.saveRoutine = async (req, res) => {
-  inMemoryRoutines[req.params.key] = req.body.periods || [];
-  res.json({ success: true, data: inMemoryRoutines[req.params.key] });
+  try {
+    const periods = Array.isArray(req.body.periods) ? req.body.periods : [];
+    const routineKey = req.params.key;
+
+    if (runtimeStore.isDbConnected()) {
+      const doc = await ClassRoutine.findOneAndUpdate(
+        { routineKey },
+        { $set: { routineKey, periods } },
+        { new: true, upsert: true }
+      );
+      runtimeStore.routines[routineKey] = doc.periods;
+      await audit(req, 'SAVE_ROUTINE', 'ClassRoutine', routineKey, `Saved routine for ${routineKey}`);
+      return res.json({ success: true, data: doc.periods });
+    }
+
+    runtimeStore.routines[routineKey] = periods;
+    res.json({ success: true, data: periods });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+};
+
+exports.getSettings = async (req, res) => {
+  try {
+    if (runtimeStore.isDbConnected()) {
+      let settings = await SchoolSettings.findOne({ key: 'default' }).lean();
+      if (!settings) {
+        settings = await SchoolSettings.create(runtimeStore.settings);
+      }
+      return res.json({ success: true, data: settings });
+    }
+    res.json({ success: true, data: runtimeStore.settings });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.updateSettings = async (req, res) => {
+  try {
+    const payload = { ...req.body, key: 'default' };
+    delete payload._id;
+
+    if (runtimeStore.isDbConnected()) {
+      const settings = await SchoolSettings.findOneAndUpdate(
+        { key: 'default' },
+        { $set: payload },
+        { new: true, upsert: true }
+      );
+      runtimeStore.settings = settings.toObject();
+      await audit(req, 'UPDATE_SETTINGS', 'SchoolSettings', 'default', 'Updated school institutional settings');
+      return res.json({ success: true, data: settings });
+    }
+
+    runtimeStore.settings = { ...runtimeStore.settings, ...payload };
+    res.json({ success: true, data: runtimeStore.settings });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
 };

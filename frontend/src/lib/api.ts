@@ -276,24 +276,107 @@ export interface RoutinePeriod {
 }
 
 export const INITIAL_EXAMS = [
-  { id: "EXM-2026-01", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Mathematics", date: "2026-10-22", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 33, invigilator: "Farhan Hossain", syllabus: "Chapters 1-8 (Algebra, Geometry, Trigonometry)", status: "Upcoming" },
-  { id: "EXM-2026-02", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Physics", date: "2026-10-24", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 33, invigilator: "Shafiqul Alam", syllabus: "Chapters 1-6 (Motion, Force, Work & Energy, Optics)", status: "Upcoming" },
-  { id: "EXM-2026-03", examName: "Half-Yearly Examination", className: "Class 9", section: "A", subject: "English", date: "2026-10-26", time: "10:00 AM - 01:00 PM", room: "Exam Hall 2 (Room 301)", totalMarks: 100, passMarks: 33, invigilator: "Nazneen Akter", syllabus: "Grammar, Essay Writing, Seen & Unseen Comprehension", status: "Upcoming" },
-  { id: "EXM-2026-04", examName: "First Term Examination", className: "Class 10", section: "All", subject: "All Subjects", date: "2026-07-15", time: "09:30 AM - 12:30 PM", room: "Main Examination Block", totalMarks: 100, passMarks: 33, invigilator: "Rumana Parvin", syllabus: "First Term Complete Syllabus", status: "Published" },
-  { id: "EXM-2026-05", examName: "Monthly Class Test", className: "Class 8", section: "B", subject: "Mathematics", date: "2026-10-10", time: "09:00 AM - 10:00 AM", room: "Room 204", totalMarks: 50, passMarks: 17, invigilator: "Jahangir Alam", syllabus: "Algebraic Expressions & Factorization", status: "Published" }
+  { id: "EXM-2026-01", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Bangla 1st Paper", date: "2026-10-18", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 33, invigilator: "Rumana Parvin", syllabus: "Chapters 1-6 (Prose & Poetry)", status: "Upcoming" },
+  { id: "EXM-2026-02", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "English 1st Paper", date: "2026-10-20", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 33, invigilator: "Nazneen Akter", syllabus: "Seen & Unseen Comprehension, Essay", status: "Upcoming" },
+  { id: "EXM-2026-03", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Mathematics", date: "2026-10-22", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 33, invigilator: "Farhan Hossain", syllabus: "Chapters 1-8 (Algebra, Geometry, Trigonometry)", status: "Upcoming" },
+  { id: "EXM-2026-04", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Physics", date: "2026-10-24", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 33, invigilator: "Shafiqul Alam", syllabus: "Chapters 1-6 (Motion, Force, Work & Energy, Optics)", status: "Upcoming" },
+  { id: "EXM-2026-05", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Chemistry", date: "2026-10-26", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 33, invigilator: "Shafiqul Alam", syllabus: "Chapters 1-5 (Matter, Periodic Table, Chemical Bonding)", status: "Upcoming" },
+  { id: "EXM-2026-06", examName: "Half-Yearly Examination", className: "Class 9", section: "A", subject: "English", date: "2026-10-21", time: "10:00 AM - 01:00 PM", room: "Exam Hall 2 (Room 301)", totalMarks: 100, passMarks: 33, invigilator: "Nazneen Akter", syllabus: "Grammar, Essay Writing, Seen & Unseen Comprehension", status: "Upcoming" },
+  { id: "EXM-2026-07", examName: "Half-Yearly Examination", className: "Class 9", section: "B", subject: "Mathematics", date: "2026-10-23", time: "10:00 AM - 01:00 PM", room: "Exam Hall 2 (Room 301)", totalMarks: 100, passMarks: 33, invigilator: "Farhan Hossain", syllabus: "Sets, Algebraic Expressions, Geometry", status: "Upcoming" },
+  { id: "EXM-2026-08", examName: "First Term Examination", className: "Class 10", section: "All", subject: "All Subjects", date: "2026-07-15", time: "09:30 AM - 12:30 PM", room: "Main Examination Block", totalMarks: 100, passMarks: 33, invigilator: "Rumana Parvin", syllabus: "First Term Complete Syllabus", status: "Published" },
+  { id: "EXM-2026-09", examName: "Monthly Class Test", className: "Class 8", section: "B", subject: "Mathematics", date: "2026-10-10", time: "09:00 AM - 10:00 AM", room: "Room 204", totalMarks: 50, passMarks: 17, invigilator: "Jahangir Alam", syllabus: "Algebraic Expressions & Factorization", status: "Published" },
+  { id: "EXM-2026-10", examName: "Half-Yearly Examination", className: "Class 8", section: "All", subject: "Bangla & English", date: "2026-10-19", time: "09:30 AM - 12:30 PM", room: "Room 204", totalMarks: 100, passMarks: 33, invigilator: "Rumana Parvin", syllabus: "First Half Syllabus", status: "Upcoming" },
+  { id: "EXM-2026-11", examName: "Half-Yearly Examination", className: "Class 7", section: "All", subject: "ICT & Mathematics", date: "2026-10-20", time: "09:30 AM - 12:30 PM", room: "Room 203", totalMarks: 100, passMarks: 33, invigilator: "Jahangir Alam", syllabus: "Chapters 1-4", status: "Upcoming" },
+  { id: "EXM-2026-12", examName: "Half-Yearly Examination", className: "Class 6", section: "All", subject: "Bangladesh & Global Studies", date: "2026-10-21", time: "09:30 AM - 12:30 PM", room: "Room 202", totalMarks: 100, passMarks: 33, invigilator: "Monirul Islam", syllabus: "Chapters 1-5", status: "Upcoming" },
+  { id: "EXM-2026-13", examName: "Half-Yearly Examination", className: "Class 5", section: "All", subject: "Mathematics & Science", date: "2026-10-22", time: "09:30 AM - 12:00 PM", room: "Room 201", totalMarks: 100, passMarks: 33, invigilator: "Dilruba Begum", syllabus: "Chapters 1-6", status: "Upcoming" },
+  { id: "EXM-2026-14", examName: "Half-Yearly Examination", className: "Class 4", section: "All", subject: "General Science", date: "2026-10-23", time: "09:30 AM - 12:00 PM", room: "Room 104", totalMarks: 100, passMarks: 33, invigilator: "Farzana Yeasmin", syllabus: "Chapters 1-5", status: "Upcoming" },
+  { id: "EXM-2026-15", examName: "Half-Yearly Examination", className: "Class 3", section: "All", subject: "English & Bangla", date: "2026-10-20", time: "09:30 AM - 11:30 AM", room: "Room 103", totalMarks: 100, passMarks: 33, invigilator: "Ms. Shamsun Nahar", syllabus: "Half-Yearly Units 1-4", status: "Upcoming" },
+  { id: "EXM-2026-16", examName: "Half-Yearly Examination", className: "Class 2", section: "All", subject: "Elementary Mathematics", date: "2026-10-19", time: "09:30 AM - 11:30 AM", room: "Room 102", totalMarks: 100, passMarks: 33, invigilator: "Ms. Yasmin Ara", syllabus: "Addition, Subtraction & Tables", status: "Upcoming" },
+  { id: "EXM-2026-17", examName: "Half-Yearly Examination", className: "Class 1", section: "All", subject: "Bangla & Number Sense", date: "2026-10-18", time: "09:30 AM - 11:30 AM", room: "Room 101", totalMarks: 100, passMarks: 33, invigilator: "Ms. Shahana Sultana", syllabus: "First Term Rhymes & Counting", status: "Upcoming" }
 ];
 
-export const INITIAL_ROUTINE: Record<string, RoutinePeriod[]> = {
-  "10-A": [
-    { period: 1, time: "8:00 - 8:45", sat: { subject: "Bangla", teacher: "Rumana Parvin" }, sun: { subject: "Mathematics", teacher: "Farhan Hossain" }, mon: { subject: "English", teacher: "Nazneen Akter" }, tue: { subject: "Physics", teacher: "Farhan Hossain" }, wed: { subject: "Chemistry", teacher: "Shafiqul Alam" }, thu: { subject: "Higher Math", teacher: "Farhan Hossain" } },
-    { period: 2, time: "8:45 - 9:30", sat: { subject: "English", teacher: "Nazneen Akter" }, sun: { subject: "Physics", teacher: "Farhan Hossain" }, mon: { subject: "Mathematics", teacher: "Farhan Hossain" }, tue: { subject: "Bangla", teacher: "Rumana Parvin" }, wed: { subject: "Biology", teacher: "Farzana Yeasmin" }, thu: { subject: "ICT", teacher: "Jahangir Alam" } },
-    { period: 3, time: "9:30 - 10:15", sat: { subject: "Mathematics", teacher: "Farhan Hossain" }, sun: { subject: "Chemistry", teacher: "Shafiqul Alam" }, mon: { subject: "Physics", teacher: "Farhan Hossain" }, tue: { subject: "Higher Math", teacher: "Farhan Hossain" }, wed: { subject: "English", teacher: "Nazneen Akter" }, thu: { subject: "Bangla", teacher: "Rumana Parvin" } },
-    { period: 4, time: "10:30 - 11:15", sat: { subject: "Physics", teacher: "Farhan Hossain" }, sun: { subject: "English", teacher: "Nazneen Akter" }, mon: { subject: "Chemistry", teacher: "Shafiqul Alam" }, tue: { subject: "ICT", teacher: "Jahangir Alam" }, wed: { subject: "Mathematics", teacher: "Farhan Hossain" }, thu: { subject: "Religion", teacher: "Monirul Islam" } },
-    { period: 5, time: "11:15 - 12:00", sat: { subject: "Chemistry", teacher: "Shafiqul Alam" }, sun: { subject: "Biology", teacher: "Farzana Yeasmin" }, mon: { subject: "Higher Math", teacher: "Farhan Hossain" }, tue: { subject: "English", teacher: "Nazneen Akter" }, wed: { subject: "Religion", teacher: "Monirul Islam" }, thu: { subject: "Physical Ed.", teacher: "Monirul Islam" } },
-    { period: 6, time: "12:00 - 12:45", sat: { subject: "ICT", teacher: "Jahangir Alam" }, sun: { subject: "Higher Math", teacher: "Farhan Hossain" }, mon: { subject: "Biology", teacher: "Farzana Yeasmin" }, tue: { subject: "Religion", teacher: "Monirul Islam" }, wed: { subject: "Bangla", teacher: "Rumana Parvin" }, thu: { subject: "English", teacher: "Nazneen Akter" } },
-    { period: 7, time: "12:45 - 1:30", sat: { subject: "Religion", teacher: "Monirul Islam" }, sun: { subject: "Bangla", teacher: "Rumana Parvin" }, mon: { subject: "ICT", teacher: "Jahangir Alam" }, tue: { subject: "Chemistry", teacher: "Shafiqul Alam" }, wed: { subject: "Physical Ed.", teacher: "Monirul Islam" }, thu: { subject: "Mathematics", teacher: "Farhan Hossain" } }
-  ]
-};
+const CLASS_10_A_ROUTINE: RoutinePeriod[] = [
+  { period: 1, time: "8:00 - 8:45", sat: { subject: "Bangla", teacher: "Rumana Parvin" }, sun: { subject: "Mathematics", teacher: "Farhan Hossain" }, mon: { subject: "English", teacher: "Nazneen Akter" }, tue: { subject: "Physics", teacher: "Farhan Hossain" }, wed: { subject: "Chemistry", teacher: "Shafiqul Alam" }, thu: { subject: "Higher Math", teacher: "Farhan Hossain" } },
+  { period: 2, time: "8:45 - 9:30", sat: { subject: "English", teacher: "Nazneen Akter" }, sun: { subject: "Physics", teacher: "Farhan Hossain" }, mon: { subject: "Mathematics", teacher: "Farhan Hossain" }, tue: { subject: "Bangla", teacher: "Rumana Parvin" }, wed: { subject: "Biology", teacher: "Farzana Yeasmin" }, thu: { subject: "ICT", teacher: "Jahangir Alam" } },
+  { period: 3, time: "9:30 - 10:15", sat: { subject: "Mathematics", teacher: "Farhan Hossain" }, sun: { subject: "Chemistry", teacher: "Shafiqul Alam" }, mon: { subject: "Physics", teacher: "Farhan Hossain" }, tue: { subject: "Higher Math", teacher: "Farhan Hossain" }, wed: { subject: "English", teacher: "Nazneen Akter" }, thu: { subject: "Bangla", teacher: "Rumana Parvin" } },
+  { period: 4, time: "10:30 - 11:15", sat: { subject: "Physics", teacher: "Farhan Hossain" }, sun: { subject: "English", teacher: "Nazneen Akter" }, mon: { subject: "Chemistry", teacher: "Shafiqul Alam" }, tue: { subject: "ICT", teacher: "Jahangir Alam" }, wed: { subject: "Mathematics", teacher: "Farhan Hossain" }, thu: { subject: "Religion", teacher: "Monirul Islam" } },
+  { period: 5, time: "11:15 - 12:00", sat: { subject: "Chemistry", teacher: "Shafiqul Alam" }, sun: { subject: "Biology", teacher: "Farzana Yeasmin" }, mon: { subject: "Higher Math", teacher: "Farhan Hossain" }, tue: { subject: "English", teacher: "Nazneen Akter" }, wed: { subject: "Religion", teacher: "Monirul Islam" }, thu: { subject: "Physical Ed.", teacher: "Monirul Islam" } },
+  { period: 6, time: "12:00 - 12:45", sat: { subject: "ICT", teacher: "Jahangir Alam" }, sun: { subject: "Higher Math", teacher: "Farhan Hossain" }, mon: { subject: "Biology", teacher: "Farzana Yeasmin" }, tue: { subject: "Religion", teacher: "Monirul Islam" }, wed: { subject: "Bangla", teacher: "Rumana Parvin" }, thu: { subject: "English", teacher: "Nazneen Akter" } },
+  { period: 7, time: "12:45 - 1:30", sat: { subject: "Religion", teacher: "Monirul Islam" }, sun: { subject: "Bangla", teacher: "Rumana Parvin" }, mon: { subject: "ICT", teacher: "Jahangir Alam" }, tue: { subject: "Chemistry", teacher: "Shafiqul Alam" }, wed: { subject: "Physical Ed.", teacher: "Monirul Islam" }, thu: { subject: "Mathematics", teacher: "Farhan Hossain" } }
+];
+
+const SECONDARY_SLOTS: RoutineSlot[] = [
+  { subject: "Bangla", teacher: "Rumana Parvin" },
+  { subject: "English", teacher: "Nazneen Akter" },
+  { subject: "Mathematics", teacher: "Farhan Hossain" },
+  { subject: "Physics", teacher: "Farhan Hossain" },
+  { subject: "Chemistry", teacher: "Shafiqul Alam" },
+  { subject: "Biology", teacher: "Farzana Yeasmin" },
+  { subject: "ICT", teacher: "Jahangir Alam" },
+  { subject: "Higher Math", teacher: "Farhan Hossain" },
+  { subject: "Religion", teacher: "Monirul Islam" },
+  { subject: "BGS", teacher: "Monirul Islam" }
+];
+
+const JUNIOR_SLOTS: RoutineSlot[] = [
+  { subject: "Bangla", teacher: "Rumana Parvin" },
+  { subject: "English", teacher: "Nazneen Akter" },
+  { subject: "Mathematics", teacher: "Farhan Hossain" },
+  { subject: "General Science", teacher: "Shafiqul Alam" },
+  { subject: "ICT", teacher: "Jahangir Alam" },
+  { subject: "Bangladesh & Global St.", teacher: "Monirul Islam" },
+  { subject: "Religion & Moral Ed.", teacher: "Monirul Islam" },
+  { subject: "Physical Ed.", teacher: "Monirul Islam" }
+];
+
+const PRIMARY_SLOTS: RoutineSlot[] = [
+  { subject: "Bangla", teacher: "Ms. Shahana Sultana" },
+  { subject: "English", teacher: "Ms. Yasmin Ara" },
+  { subject: "Elementary Math", teacher: "Dilruba Begum" },
+  { subject: "General Science", teacher: "Farzana Yeasmin" },
+  { subject: "Social Studies", teacher: "Ms. Shamsun Nahar" },
+  { subject: "Religion & Moral Ed.", teacher: "Dilruba Begum" },
+  { subject: "Drawing & Art", teacher: "Ms. Shahana Sultana" }
+];
+
+const PERIOD_TIMES = [
+  "8:00 - 8:45",
+  "8:45 - 9:30",
+  "9:30 - 10:15",
+  "10:30 - 11:15",
+  "11:15 - 12:00",
+  "12:00 - 12:45",
+  "12:45 - 1:30"
+];
+
+/** Builds a balanced Sat-Thu class routine tailored by class level and section offset. */
+export function buildDefaultRoutineForClass(classId: string | number, section: string = "A"): RoutinePeriod[] {
+  const numClass = parseInt(String(classId), 10) || 1;
+  const secUpper = String(section || "A").toUpperCase();
+  if (numClass === 10 && secUpper === "A") return CLASS_10_A_ROUTINE;
+
+  const pool = numClass >= 9 ? SECONDARY_SLOTS : numClass >= 6 ? JUNIOR_SLOTS : PRIMARY_SLOTS;
+  const totalPeriods = numClass >= 9 ? 7 : numClass >= 6 ? 6 : 5;
+  const secOffset = Math.max(0, secUpper.charCodeAt(0) - 65);
+  const pick = (offset: number): RoutineSlot => ({ ...pool[(offset + numClass + secOffset) % pool.length] });
+
+  return Array.from({ length: totalPeriods }, (_, idx) => ({
+    period: idx + 1,
+    time: PERIOD_TIMES[idx],
+    sat: pick(idx),
+    sun: pick(idx + 2),
+    mon: pick(idx + 4),
+    tue: pick(idx + 1),
+    wed: pick(idx + 3),
+    thu: pick(idx + 5)
+  }));
+}
+
+export const INITIAL_ROUTINE: Record<string, RoutinePeriod[]> = Object.fromEntries(
+  INITIAL_CLASSES.flatMap(cls =>
+    cls.sections.map(sec => [`${cls.classId}-${sec}`, buildDefaultRoutineForClass(cls.classId, sec)])
+  )
+);
 
 export const INITIAL_EXPENSES = [
   {
@@ -322,6 +405,16 @@ export const INITIAL_EXPENSES = [
     notes: "Half-yearly exam stationary purchase", recordedBy: "Mr. Akram Khan", recordedByRole: "Accountant", status: "Verified"
   }
 ];
+
+export const INITIAL_SCHOOL_SETTINGS = {
+  schoolName: "Bornomala Ideal School",
+  bengaliName: "বর্ণমালা আইডিয়াল স্কুল",
+  eiin: "134215",
+  academicYear: "2026",
+  address: "House 14, Road 5, Dhanmondi, Dhaka - 1205",
+  phone: "+880 2-9876543",
+  email: "info@bornomala.edu.bd"
+};
 
 /* ═══════════════════════════════════════════════════════════════
    GENERIC API FETCHER WITH FALLBACK + STRICT SECURE MUTATION HELPER
@@ -395,10 +488,15 @@ export const api = {
 
   // Students
   getStudents: (params?: string) => apiFetch(`/students${params ? '?' + params : ''}`, INITIAL_STUDENTS),
+  getStudentsSecure: (params?: string) => apiSecureRequest<any[]>(`/students${params ? '?' + params : ''}`),
   getStudentById: (id: string) => apiFetch(`/students/${id}`, INITIAL_STUDENTS.find(s => s.id === id) || INITIAL_STUDENTS[0]),
+  getStudentByIdSecure: (id: string) => apiSecureRequest<any>(`/students/${id}`),
   createStudent: (student: any) => apiFetch('/students', student, { method: 'POST', body: JSON.stringify(student) }),
+  createStudentSecure: (student: any) => apiSecureRequest<any>('/students', { method: 'POST', body: JSON.stringify(student) }),
   updateStudent: (id: string, data: any) => apiFetch(`/students/${id}`, data, { method: 'PUT', body: JSON.stringify(data) }),
+  updateStudentSecure: (id: string, data: any) => apiSecureRequest<any>(`/students/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteStudent: (id: string) => apiFetch(`/students/${id}`, { success: true }, { method: 'DELETE' }),
+  deleteStudentSecure: (id: string) => apiSecureRequest<any>(`/students/${id}`, { method: 'DELETE' }),
   promoteStudents: (payload: {
     studentIds: string[];
     targetClass: string;
@@ -415,31 +513,61 @@ export const api = {
 
   // Teachers
   getTeachers: () => apiFetch('/teachers', INITIAL_TEACHERS),
+  getTeachersSecure: () => apiSecureRequest<any[]>('/teachers'),
   createTeacher: (teacher: any) => apiFetch('/teachers', teacher, { method: 'POST', body: JSON.stringify(teacher) }),
+  createTeacherSecure: (teacher: any) => apiSecureRequest<any>('/teachers', { method: 'POST', body: JSON.stringify(teacher) }),
   updateTeacher: (id: string, data: any) => apiFetch(`/teachers/${id}`, data, { method: 'PUT', body: JSON.stringify(data) }),
+  updateTeacherSecure: (id: string, data: any) => apiSecureRequest<any>(`/teachers/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteTeacher: (id: string) => apiFetch(`/teachers/${id}`, { success: true }, { method: 'DELETE' }),
+  deleteTeacherSecure: (id: string) => apiSecureRequest<any>(`/teachers/${id}`, { method: 'DELETE' }),
+
+  // Staff
+  getStaff: () => apiFetch('/staff', INITIAL_STAFF),
+  getStaffSecure: () => apiSecureRequest<any[]>('/staff'),
+  createStaffSecure: (member: any) => apiSecureRequest<any>('/staff', { method: 'POST', body: JSON.stringify(member) }),
+  updateStaffSecure: (id: string, data: any) => apiSecureRequest<any>(`/staff/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteStaffSecure: (id: string) => apiSecureRequest<any>(`/staff/${id}`, { method: 'DELETE' }),
 
   // Classes
   getClasses: () => apiFetch('/classes', INITIAL_CLASSES),
+  getClassesSecure: () => apiSecureRequest<any[]>('/classes'),
   updateClass: (classId: string, data: any) => apiFetch(`/classes/${classId}`, data, { method: 'PUT', body: JSON.stringify(data) }),
+  updateClassSecure: (classId: string, data: any) => apiSecureRequest<any>(`/classes/${classId}`, { method: 'PUT', body: JSON.stringify(data) }),
 
   // Exams
   getExams: () => apiFetch('/exams', INITIAL_EXAMS),
+  getExamsSecure: () => apiSecureRequest<any[]>('/exams'),
   createExam: (exam: any) => apiFetch('/exams', exam, { method: 'POST', body: JSON.stringify(exam) }),
+  createExamSecure: (exam: any) => apiSecureRequest<any>('/exams', { method: 'POST', body: JSON.stringify(exam) }),
   updateExam: (id: string, data: any) => apiFetch(`/exams/${id}`, data, { method: 'PUT', body: JSON.stringify(data) }),
+  updateExamSecure: (id: string, data: any) => apiSecureRequest<any>(`/exams/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteExam: (id: string) => apiFetch(`/exams/${id}`, { success: true }, { method: 'DELETE' }),
+  deleteExamSecure: (id: string) => apiSecureRequest<any>(`/exams/${id}`, { method: 'DELETE' }),
 
   // Routines
-  getRoutines: () => apiFetch('/routines', INITIAL_ROUTINE),
+  getRoutines: async () => {
+    const remote = await apiFetch<Record<string, RoutinePeriod[]>>('/routines', {});
+    return { ...INITIAL_ROUTINE, ...(remote || {}) };
+  },
+  getRoutinesSecure: () => apiSecureRequest<Record<string, RoutinePeriod[]>>('/routines'),
   saveRoutine: (key: string, periods: any[]) => apiFetch(`/routines/${key}`, { success: true }, { method: 'PUT', body: JSON.stringify({ periods }) }),
+  saveRoutineSecure: (key: string, periods: any[]) => apiSecureRequest<any>(`/routines/${key}`, { method: 'PUT', body: JSON.stringify({ periods }) }),
 
-  // Finance & Expenses
+  // Finance, Fee Structures & Expenses
   getInvoices: (params?: string) => apiFetch(`/finance/invoices${params ? '?' + params : ''}`, INITIAL_INVOICES),
+  getInvoicesSecure: (params?: string) => apiSecureRequest<any[]>(`/finance/invoices${params ? '?' + params : ''}`),
+  createInvoiceSecure: (invoice: any) => apiSecureRequest<any>('/finance/invoices', { method: 'POST', body: JSON.stringify(invoice) }),
+  deleteInvoiceSecure: (invoiceId: string) => apiSecureRequest<any>(`/finance/invoices/${invoiceId}`, { method: 'DELETE' }),
+  getFeeStructuresSecure: () => apiSecureRequest<any[]>('/finance/fee-structures'),
+  updateFeeStructuresSecure: (structures: any[]) =>
+    apiSecureRequest<any[]>('/finance/fee-structures', { method: 'PUT', body: JSON.stringify({ structures }) }),
   createPayment: (payment: any) => apiFetch('/finance/payments', payment, { method: 'POST', body: JSON.stringify(payment) }),
   createPaymentSecure: (payment: any) =>
     apiSecureRequest('/finance/payments', { method: 'POST', body: JSON.stringify(payment) }),
   getPayments: () => apiFetch('/finance/payments', INITIAL_PAYMENTS),
+  getPaymentsSecure: () => apiSecureRequest<any[]>('/finance/payments'),
   getExpenses: () => apiFetch('/finance/expenses', INITIAL_EXPENSES),
+  getExpensesSecure: () => apiSecureRequest<any[]>('/finance/expenses'),
   createExpenseSecure: (expense: any) =>
     apiSecureRequest('/finance/expenses', { method: 'POST', body: JSON.stringify(expense) }),
   deleteExpenseSecure: (voucherNo: string) =>
@@ -450,31 +578,55 @@ export const api = {
     totalExpenses: 820000, netBalance: 460500,
     totalOutstandingDues: 125000, paidStudentsCount: 920
   }),
+  getFinanceStatsSecure: () => apiSecureRequest<any>('/finance/stats'),
 
   // Notices
   getNotices: () => apiFetch('/notices', INITIAL_NOTICES),
+  getNoticesSecure: () => apiSecureRequest<any[]>('/notices'),
   createNotice: (notice: any) => apiFetch('/notices', notice, { method: 'POST', body: JSON.stringify(notice) }),
+  createNoticeSecure: (notice: any) => apiSecureRequest<any>('/notices', { method: 'POST', body: JSON.stringify(notice) }),
   deleteNotice: (id: number) => apiFetch(`/notices/${id}`, { success: true }, { method: 'DELETE' }),
+  deleteNoticeSecure: (id: number | string) => apiSecureRequest<any>(`/notices/${id}`, { method: 'DELETE' }),
 
   // Admissions
   getAdmissions: () => apiFetch('/admissions', INITIAL_ADMISSIONS),
+  getAdmissionsSecure: () => apiSecureRequest<any[]>('/admissions'),
   applyAdmission: (app: any) => apiFetch('/admissions/apply', { success: true, trackingId: `ADM-2026-${Math.floor(1000 + Math.random() * 9000)}` }, { method: 'POST', body: JSON.stringify(app) }),
+  applyAdmissionSecure: (app: any) => apiSecureRequest<any>('/admissions/apply', { method: 'POST', body: JSON.stringify(app) }),
   updateAdmissionStatus: (id: string, status: string) => apiFetch(`/admissions/${id}/status`, { success: true }, { method: 'PUT', body: JSON.stringify({ status }) }),
+  updateAdmissionStatusSecure: (id: string, body: { status: string; skipStudentCreate?: boolean; section?: string; roll?: string }) =>
+    apiSecureRequest<any>(`/admissions/${id}/status`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteAdmissionSecure: (id: string) => apiSecureRequest<any>(`/admissions/${id}`, { method: 'DELETE' }),
 
   // Attendance
   getAttendance: (params?: string) => apiFetch(`/attendance${params ? '?' + params : ''}`, []),
+  getAttendanceSecure: (params?: string) => apiSecureRequest<any[]>(`/attendance${params ? '?' + params : ''}`),
   createAttendance: (records: any[]) => apiFetch('/attendance', { success: true }, { method: 'POST', body: JSON.stringify({ records }) }),
+  createAttendanceSecure: (payload: { date: string; class?: string; section?: string; records: any[] }) =>
+    apiSecureRequest<any>('/attendance', { method: 'POST', body: JSON.stringify(payload) }),
   getStudentAttendance: (studentId: string) => apiFetch(`/attendance/student/${studentId}`, []),
+  getStudentAttendanceSecure: (studentId: string) => apiSecureRequest<any>(`/attendance/student/${studentId}`),
 
   // Homework
   getHomework: (params?: string) => apiFetch(`/homework${params ? '?' + params : ''}`, INITIAL_HOMEWORK),
+  getHomeworkSecure: (params?: string) => apiSecureRequest<any[]>(`/homework${params ? '?' + params : ''}`),
   createHomework: (hw: any) => apiFetch('/homework', hw, { method: 'POST', body: JSON.stringify(hw) }),
+  createHomeworkSecure: (hw: any) => apiSecureRequest<any>('/homework', { method: 'POST', body: JSON.stringify(hw) }),
+  submitHomeworkSecure: (id: string, payload: { studentId: string; submissionText?: string; fileUrl?: string }) =>
+    apiSecureRequest<any>(`/homework/${id}/submit`, { method: 'PUT', body: JSON.stringify(payload) }),
 
   // Results
   getResults: (params?: string) => apiFetch(`/results${params ? '?' + params : ''}`, []),
+  getResultsSecure: (params?: string) => apiSecureRequest<any[]>(`/results${params ? '?' + params : ''}`),
+  lookupPublicResult: (params: { class: string; section: string; exam: string; roll: string }) =>
+    apiFetch(
+      `/results/lookup?class=${encodeURIComponent(params.class)}&section=${encodeURIComponent(params.section)}&exam=${encodeURIComponent(params.exam)}&roll=${encodeURIComponent(params.roll)}`,
+      null
+    ),
   createResult: (result: any) => apiFetch('/results', result, { method: 'POST', body: JSON.stringify(result) }),
+  createResultSecure: (result: any) => apiSecureRequest<any>('/results', { method: 'POST', body: JSON.stringify(result) }),
 
-  // Dashboard
+  // Dashboard & Settings
   getDashboardStats: () => apiFetch('/dashboard/stats', {
     totalStudents: 1485, totalTeachers: 84, totalStaff: 24,
     todayPresent: 1395, todayAbsent: 90, monthlyRevenue: 1280500,
@@ -482,6 +634,7 @@ export const api = {
     recentPayments: INITIAL_PAYMENTS.slice(0, 5),
     recentAdmissions: INITIAL_ADMISSIONS.slice(0, 5)
   }),
+  getDashboardStatsSecure: () => apiSecureRequest<any>('/dashboard/stats'),
   getAnalytics: () => apiFetch('/dashboard/analytics', {
     classPerformance: [
       { class: "Class 1", avgScore: 92.4 }, { class: "Class 2", avgScore: 89.8 },
@@ -505,6 +658,9 @@ export const api = {
       { month: "Sep", collected: 1390000 }, { month: "Oct", collected: 1280500 }
     ]
   }),
+  getAnalyticsSecure: () => apiSecureRequest<any>('/dashboard/analytics'),
+  getSettingsSecure: () => apiSecureRequest<any>('/settings'),
+  updateSettingsSecure: (settings: any) => apiSecureRequest<any>('/settings', { method: 'PUT', body: JSON.stringify(settings) }),
 
   // Users
   getUsers: () => apiFetch('/users', [
@@ -515,7 +671,12 @@ export const api = {
     { id: "U-05", userId: "TCH-002", name: "Ms. Nazneen Akter", email: "nazneen.akter@bornomala.edu.bd", password: "teacher123", role: "Teacher", status: "Active", avatar: "NA", department: "English" },
     { id: "U-06", userId: "STD-2026-001", studentId: "BIS-2026-001", name: "Rahim Ahmed", email: "rahim.ahmed@student.bornomala.edu.bd", password: "student123", role: "Student", status: "Active", avatar: "RA", department: "Class 10 - A" }
   ]),
+  getUsersSecure: () => apiSecureRequest<any[]>('/users'),
   createUser: (user: any) => apiFetch('/users', user, { method: 'POST', body: JSON.stringify(user) }),
+  createUserSecure: (user: any) => apiSecureRequest<any>('/users', { method: 'POST', body: JSON.stringify(user) }),
   updateUserStatus: (id: string, status: string) => apiFetch(`/users/${id}/status`, { success: true }, { method: 'PUT', body: JSON.stringify({ status }) }),
+  updateUserStatusSecure: (id: string, status: string) =>
+    apiSecureRequest<any>(`/users/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
   deleteUser: (id: string) => apiFetch(`/users/${id}`, { success: true }, { method: 'DELETE' }),
+  deleteUserSecure: (id: string) => apiSecureRequest<any>(`/users/${id}`, { method: 'DELETE' }),
 };

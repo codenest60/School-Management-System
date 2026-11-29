@@ -28,6 +28,7 @@ export default function UsersTab({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [revealedPasswords, setRevealedPasswords] = useState<Record<string, boolean>>({});
   const [showModalPassword, setShowModalPassword] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Student linking selectors inside Create User modal
   const [selectedClass, setSelectedClass] = useState<string>('');
@@ -157,41 +158,53 @@ export default function UsersTab({
     }));
   };
 
-  const handleToggleStatus = (u: any) => {
+  const handleToggleStatus = async (u: any) => {
+    setActionError(null);
     const nextStatus = u.status === 'Active' ? 'Suspended' : 'Active';
-    const uid = u.id || u._id || u.email;
+    const targetKey = u._id || u.id || u.userId || u.email;
+    const res = await api.updateUserStatusSecure(targetKey, nextStatus);
+    if (!res.ok && !res.networkError) {
+      setActionError(res.message || 'Failed to update user status in MongoDB.');
+      return;
+    }
+    const uid = u._id || u.id || u.userId || u.email;
     const updated = users.map(item =>
-      (item.id || item._id || item.email) === uid ? { ...item, status: nextStatus } : item
+      (item._id || item.id || item.userId || item.email) === uid
+        ? (res.ok && res.data ? res.data : { ...item, status: nextStatus })
+        : item
     );
     saveUsers(updated);
-    if (u._id || u.id) {
-      api.updateUserStatus(u._id || u.id, nextStatus);
-    }
   };
 
-  const handleDeleteUser = (u: any) => {
-    const uid = u.id || u._id || u.email;
-    const updated = users.filter(item => (item.id || item._id || item.email) !== uid);
-    saveUsers(updated);
-    if (u._id || u.id) {
-      api.deleteUser(u._id || u.id);
+  const handleDeleteUser = async (u: any) => {
+    setActionError(null);
+    const targetKey = u._id || u.id || u.userId || u.email;
+    const res = await api.deleteUserSecure(targetKey);
+    if (!res.ok && !res.networkError) {
+      setActionError(res.message || 'Failed to delete user from MongoDB.');
+      setConfirmDeleteId(null);
+      return;
     }
+    const uid = u._id || u.id || u.userId || u.email;
+    const updated = users.filter(item => (item._id || item.id || item.userId || item.email) !== uid);
+    saveUsers(updated);
     setConfirmDeleteId(null);
   };
 
-  const handleCreateUser = (e: React.FormEvent) => {
+  const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    const id = `U-${Date.now().toString().slice(-4)}`;
+    setActionError(null);
+    const id = `U-${Date.now().toString().slice(-5)}`;
     const userId = newUser.userId.trim() || generateUserId(newUser.role);
     const avatar = newUser.name
       .replace(/^(Mr\.|Ms\.|Md\.|Dr\.)\s*/i, '')
       .slice(0, 2)
       .toUpperCase();
-    const created = {
+    const payload = {
       id,
       userId,
       name: newUser.name.trim(),
-      email: newUser.email.trim(),
+      email: newUser.email.trim().toLowerCase(),
       password: newUser.password,
       visiblePassword: newUser.password,
       role: newUser.role,
@@ -200,9 +213,14 @@ export default function UsersTab({
       studentId: newUser.role === 'Student' ? newUser.studentId || selectedStudentId || undefined : undefined,
       avatar,
     };
+    const res = await api.createUserSecure(payload);
+    if (!res.ok && !res.networkError) {
+      setActionError(res.message || 'Failed to create user in MongoDB.');
+      return;
+    }
+    const created = res.ok && res.data ? res.data : payload;
     const updated = [created, ...users];
     saveUsers(updated);
-    api.createUser(created);
     setSelectedStudentId('');
     setNewUser({
       userId: '',
@@ -378,6 +396,12 @@ export default function UsersTab({
 
   return (
     <div className="space-y-6">
+      {actionError && (
+        <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs font-bold flex items-center justify-between">
+          <span>{actionError}</span>
+          <button onClick={() => setActionError(null)} className="text-red-500 hover:text-red-700"><X size={14} /></button>
+        </div>
+      )}
       {/* Unlinked Students Notice Banner */}
       {unlinkedStudents.length > 0 && (
         <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

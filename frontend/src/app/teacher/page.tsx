@@ -129,9 +129,31 @@ export default function TeacherPortalPage() {
         console.error(e);
       }
     }
-    api.getStudents().then(d => d && Array.isArray(d) && d.length > 0 && setStudents(d));
-    api.getHomework().then(d => d && Array.isArray(d) && d.length > 0 && setHomeworkList(d));
-    api.getNotices().then(d => d && Array.isArray(d) && d.length > 0 && setNotices(d));
+    const syncTeacherData = async () => {
+      const [stuRes, clsRes, hwRes, ntcRes, rtnRes] = await Promise.all([
+        api.getStudentsSecure(),
+        api.getClassesSecure(),
+        api.getHomeworkSecure(),
+        api.getNoticesSecure(),
+        api.getRoutinesSecure()
+      ]);
+      if (stuRes.ok && Array.isArray(stuRes.data)) {
+        setStudents(stuRes.data);
+      }
+      if (clsRes.ok && Array.isArray(clsRes.data) && clsRes.data.length > 0) {
+        setClasses(clsRes.data);
+      }
+      if (hwRes.ok && Array.isArray(hwRes.data)) {
+        setHomeworkList(hwRes.data);
+      }
+      if (ntcRes.ok && Array.isArray(ntcRes.data)) {
+        setNotices(ntcRes.data);
+      }
+      if (rtnRes.ok && rtnRes.data && typeof rtnRes.data === 'object') {
+        setRoutines({ ...INITIAL_ROUTINE, ...rtnRes.data });
+      }
+    };
+    syncTeacherData();
   }, [router]);
 
   const showToast = (msg: string) => {
@@ -174,7 +196,7 @@ export default function TeacherPortalPage() {
     showToast(`Marked all students as '${status === 'P' ? 'Present' : status === 'A' ? 'Absent' : status}'`);
   };
 
-  const handleSaveAttendance = () => {
+  const handleSaveAttendance = async () => {
     const sheetData: Record<string, 'P' | 'A' | 'L' | 'E'> = { ...(savedAttendanceSheets[attSheetKey] || {}) };
     classStudents.forEach(st => {
       if (!sheetData[st.id]) sheetData[st.id] = getStudentAttStatus(st.id);
@@ -184,16 +206,25 @@ export default function TeacherPortalPage() {
     if (typeof window !== 'undefined') {
       localStorage.setItem('bornomala_attendance_sheets', JSON.stringify(nextSheets));
     }
-    api.createAttendance(
-      classStudents.map(st => ({
+    const statusMap: Record<string, string> = { P: 'Present', A: 'Absent', L: 'Late', E: 'Excused' };
+    const res = await api.createAttendanceSecure({
+      date: attendanceDate,
+      class: selectedClass,
+      section: selectedSection,
+      records: classStudents.map(st => ({
         studentId: st.id,
+        studentName: st.name,
         class: selectedClass,
         section: selectedSection,
         date: attendanceDate,
-        status: sheetData[st.id]
+        status: statusMap[sheetData[st.id]] || 'Present'
       }))
-    );
-    showToast(`Attendance for Class ${selectedClass}-${selectedSection} saved for ${attendanceDate}!`);
+    });
+    if (!res.ok && !res.networkError) {
+      alert(res.message || 'Failed to save attendance to MongoDB.');
+      return;
+    }
+    showToast(`Attendance for Class ${selectedClass}-${selectedSection} saved to MongoDB for ${attendanceDate}!`);
   };
 
   // Marks Grade Calculation (Percentage-aware so Class Test out of 20/25/50 works cleanly)
@@ -240,7 +271,7 @@ export default function TeacherPortalPage() {
     setIsEditingMarks(true);
   };
 
-  const handleSaveMarks = () => {
+  const handleSaveMarks = async () => {
     const scoresToSave: Record<string, number> = {};
     classStudents.forEach(st => {
       const val = getStudentMarkValue(st.id);
@@ -256,7 +287,7 @@ export default function TeacherPortalPage() {
     if (typeof window !== 'undefined') {
       localStorage.setItem('bornomala_teacher_marks', JSON.stringify(nextStore));
     }
-    api.createResult({
+    const res = await api.createResultSecure({
       class: selectedClass,
       section: selectedSection,
       subject: marksSubject,
@@ -264,9 +295,13 @@ export default function TeacherPortalPage() {
       maxMarks: entry.maxMarks,
       scores: scoresToSave
     });
+    if (!res.ok && !res.networkError) {
+      alert(res.message || 'Failed to save marks to MongoDB.');
+      return;
+    }
     setIsEditingMarks(false);
     setDraftMarksMap({});
-    showToast(`${marksSubject} (${marksExamType}) marks for Class ${selectedClass}-${selectedSection} saved!`);
+    showToast(`${marksSubject} (${marksExamType}) marks for Class ${selectedClass}-${selectedSection} saved to MongoDB!`);
   };
 
   const handlePrintMarks = (mode: 'single' | 'combined') => {
@@ -419,14 +454,14 @@ export default function TeacherPortalPage() {
     printWin.document.close();
   };
 
-  const handleCreateHomework = (e: React.FormEvent) => {
+  const handleCreateHomework = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newHwTitle || !newHwDueDate) {
       alert('Please fill required fields.');
       return;
     }
     const newHw = {
-      id: `HW-${Math.floor(100 + Math.random() * 900)}`,
+      id: `HW-${Date.now().toString().slice(-5)}`,
       title: newHwTitle,
       subject: newHwSubject,
       class: newHwClass,
@@ -434,16 +469,21 @@ export default function TeacherPortalPage() {
       teacherId: teacher.id,
       teacherName: teacher.name,
       dueDate: newHwDueDate,
-      description: newHwDesc,
+      description: newHwDesc || newHwTitle,
       status: 'Active',
       submissions: []
     };
-    setHomeworkList([newHw, ...homeworkList]);
-    api.createHomework(newHw);
+    const res = await api.createHomeworkSecure(newHw);
+    if (!res.ok && !res.networkError) {
+      alert(res.message || 'Failed to save homework to MongoDB.');
+      return;
+    }
+    const created = res.ok && res.data ? res.data : newHw;
+    setHomeworkList([created, ...homeworkList]);
     setHwModalOpen(false);
     setNewHwTitle('');
     setNewHwDesc('');
-    showToast('New homework assigned to students!');
+    showToast('New homework saved to MongoDB!');
   };
 
   return (

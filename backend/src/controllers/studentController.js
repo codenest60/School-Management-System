@@ -23,58 +23,81 @@ async function auditStudent(req, action, resourceId, details) {
   }
 }
 
+async function generateNextStudentId() {
+  const year = new Date().getFullYear();
+  const prefix = `BIS-${year}-`;
+  if (runtimeStore.isDbConnected()) {
+    const existing = await Student.find({ id: { $regex: `^${prefix}` } }).select('id').lean();
+    let maxNum = 0;
+    for (const s of existing) {
+      const tail = parseInt(String(s.id).replace(prefix, ''), 10);
+      if (!Number.isNaN(tail) && tail > maxNum) maxNum = tail;
+    }
+    return `${prefix}${String(maxNum + 1).padStart(3, '0')}`;
+  }
+  let maxNum = 0;
+  for (const s of runtimeStore.students) {
+    const tail = parseInt(String(s.id || '').replace(prefix, ''), 10);
+    if (!Number.isNaN(tail) && tail > maxNum) maxNum = tail;
+  }
+  return `${prefix}${String(maxNum + 1).padStart(3, '0')}`;
+}
+
 exports.getStudents = async (req, res) => {
   try {
-    const { search, class: classFilter, status, page = 1, limit = 50 } = req.query;
-    const query = {};
+    const { search, class: classFilter, status, page = 1, limit = 200 } = req.query;
 
-    if (search) {
-      query.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { id: { $regex: search, $options: 'i' } },
-        { roll: { $regex: search, $options: 'i' } }
-      ];
-    }
-    if (classFilter && classFilter !== 'all') {
-      query.class = classFilter;
-    }
-    if (status && status !== 'all') {
-      query.feeStatus = status;
-    }
+    if (runtimeStore.isDbConnected()) {
+      const query = {};
+      if (search) {
+        query.$or = [
+          { name: { $regex: search, $options: 'i' } },
+          { id: { $regex: search, $options: 'i' } },
+          { roll: { $regex: search, $options: 'i' } }
+        ];
+      }
+      if (classFilter && classFilter !== 'all') {
+        query.class = classFilter;
+      }
+      if (status && status !== 'all') {
+        query.feeStatus = status;
+      }
 
-    const dbOk = runtimeStore.isDbConnected();
-    let students = dbOk
-      ? await Student.find(query)
+      const [students, total] = await Promise.all([
+        Student.find(query)
           .skip((page - 1) * Number(limit))
           .limit(Number(limit))
-          .sort({ roll: 1 })
-          .lean()
-          .catch(() => [])
-      : [];
+          .sort({ class: 1, roll: 1, createdAt: -1 })
+          .lean(),
+        Student.countDocuments(query)
+      ]);
 
-    let total = 0;
-    if (students && students.length > 0) {
-      total = dbOk ? await Student.countDocuments(query).catch(() => students.length) : students.length;
-    } else {
-      const q = (search || '').toLowerCase();
-      students = runtimeStore.students.filter(s => {
-        const matchSearch =
-          !q ||
-          s.name?.toLowerCase().includes(q) ||
-          s.id?.toLowerCase().includes(q) ||
-          s.roll?.toLowerCase().includes(q);
-        const matchCls = !classFilter || classFilter === 'all' || String(s.class) === String(classFilter);
-        const matchStatus = !status || status === 'all' || s.feeStatus === status;
-        return matchSearch && matchCls && matchStatus;
+      return res.json({
+        success: true,
+        total,
+        page: Number(page),
+        pages: Math.ceil(total / Number(limit)) || 1,
+        data: students
       });
-      total = students.length;
     }
+
+    const q = (search || '').toLowerCase();
+    const students = runtimeStore.students.filter(s => {
+      const matchSearch =
+        !q ||
+        s.name?.toLowerCase().includes(q) ||
+        s.id?.toLowerCase().includes(q) ||
+        s.roll?.toLowerCase().includes(q);
+      const matchCls = !classFilter || classFilter === 'all' || String(s.class) === String(classFilter);
+      const matchStatus = !status || status === 'all' || s.feeStatus === status;
+      return matchSearch && matchCls && matchStatus;
+    });
 
     res.json({
       success: true,
-      total,
+      total: students.length,
       page: Number(page),
-      pages: Math.ceil(total / Number(limit)) || 1,
+      pages: Math.ceil(students.length / Number(limit)) || 1,
       data: students
     });
   } catch (error) {
@@ -84,7 +107,6 @@ exports.getStudents = async (req, res) => {
 
 exports.getStudentById = async (req, res) => {
   try {
-    // Enforce student self-access when authenticated as Student
     if (req.user?.role === 'Student' && req.user?.studentId && req.user.studentId !== req.params.id) {
       return res.status(403).json({
         success: false,
@@ -92,12 +114,16 @@ exports.getStudentById = async (req, res) => {
       });
     }
 
-    let student = runtimeStore.isDbConnected()
-      ? await Student.findOne({ id: req.params.id }).lean().catch(() => null)
-      : null;
-    if (!student) {
+    let student = null;
+    if (runtimeStore.isDbConnected()) {
+      student = await Student.findOne({ id: req.params.id }).lean();
+      if (!student && /^[a-f0-9]{24}$/i.test(req.params.id)) {
+        student = await Student.findById(req.params.id).lean();
+      }
+    } else {
       student = runtimeStore.students.find(s => s.id === req.params.id);
     }
+
     if (!student) return res.status(404).json({ success: false, message: 'Student not found' });
     res.json({ success: true, data: student });
   } catch (error) {
@@ -107,14 +133,26 @@ exports.getStudentById = async (req, res) => {
 
 exports.createStudent = async (req, res) => {
   try {
-    const count = await Student.countDocuments().catch(() => runtimeStore.students.length);
-    const id = req.body.id || `BIS-2026-${String(Math.max(count, runtimeStore.students.length) + 1).padStart(3, '0')}`;
+    const id = (req.body.id && String(req.body.id).trim()) || (await generateNextStudentId());
     const payload = { ...req.body, id };
-    const student = new Student(payload);
-    await student.save().catch(() => {});
-    if (!runtimeStore.students.some(s => s.id === id)) {
-      runtimeStore.students.push(payload);
+
+    if (runtimeStore.isDbConnected()) {
+      const existing = await Student.findOne({ id }).lean();
+      if (existing) {
+        payload.id = await generateNextStudentId();
+      }
+      const student = await Student.create(payload);
+      if (!runtimeStore.students.some(s => s.id === student.id)) {
+        runtimeStore.students.push(student.toObject());
+      }
+      await auditStudent(req, 'CREATE_STUDENT', student.id, `Created student ${student.name} (Class ${student.class})`);
+      return res.status(201).json({ success: true, data: student });
     }
+
+    if (runtimeStore.students.some(s => s.id === id)) {
+      return res.status(409).json({ success: false, message: `Student with ID ${id} already exists` });
+    }
+    runtimeStore.students.push(payload);
     await auditStudent(req, 'CREATE_STUDENT', id, `Created student ${payload.name} (Class ${payload.class})`);
     res.status(201).json({ success: true, data: payload });
   } catch (error) {
@@ -124,12 +162,21 @@ exports.createStudent = async (req, res) => {
 
 exports.updateStudent = async (req, res) => {
   try {
-    let student = await Student.findOneAndUpdate({ id: req.params.id }, req.body, { new: true }).catch(() => null);
+    let student = null;
+    if (runtimeStore.isDbConnected()) {
+      student = await Student.findOneAndUpdate({ id: req.params.id }, { $set: req.body }, { new: true, runValidators: true });
+      if (!student && /^[a-f0-9]{24}$/i.test(req.params.id)) {
+        student = await Student.findByIdAndUpdate(req.params.id, { $set: req.body }, { new: true, runValidators: true });
+      }
+      if (!student) return res.status(404).json({ success: false, message: 'Student not found' });
+    }
+
     const idx = runtimeStore.students.findIndex(s => s.id === req.params.id);
     if (idx !== -1) {
       runtimeStore.students[idx] = { ...runtimeStore.students[idx], ...req.body };
       if (!student) student = runtimeStore.students[idx];
     }
+
     if (!student) return res.status(404).json({ success: false, message: 'Student not found' });
     await auditStudent(req, 'UPDATE_STUDENT', req.params.id, `Updated student record ${req.params.id}`);
     res.json({ success: true, data: student });
@@ -140,7 +187,19 @@ exports.updateStudent = async (req, res) => {
 
 exports.deleteStudent = async (req, res) => {
   try {
-    await Student.findOneAndDelete({ id: req.params.id }).catch(() => null);
+    if (runtimeStore.isDbConnected()) {
+      let deleted = await Student.findOneAndDelete({ id: req.params.id });
+      if (!deleted && /^[a-f0-9]{24}$/i.test(req.params.id)) {
+        deleted = await Student.findByIdAndDelete(req.params.id);
+      }
+      runtimeStore.students = runtimeStore.students.filter(s => s.id !== req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ success: false, message: 'Student not found in database' });
+      }
+      await auditStudent(req, 'DELETE_STUDENT', req.params.id, `Removed student ${req.params.id}`);
+      return res.json({ success: true, message: 'Student removed from MongoDB successfully', id: deleted.id });
+    }
+
     const prevLen = runtimeStore.students.length;
     runtimeStore.students = runtimeStore.students.filter(s => s.id !== req.params.id);
     if (runtimeStore.students.length === prevLen) {
@@ -182,16 +241,21 @@ exports.promoteStudents = async (req, res) => {
     const promotedDate = new Date().toISOString().split('T')[0];
     const promotedBy = req.user?.name || 'Admin';
     const promotedRecords = [];
+    const dbOk = runtimeStore.isDbConnected();
 
-    // Calculate starting roll in destination class-section
-    const existingInTarget = runtimeStore.students.filter(
-      s => String(s.class) === String(targetClass) && s.section === targetSection && !studentIds.includes(s.id)
-    );
-    let nextRollNum = existingInTarget.length + 1;
+    let nextRollNum = dbOk
+      ? (await Student.countDocuments({
+          class: String(targetClass),
+          section: targetSection,
+          id: { $nin: studentIds }
+        })) + 1
+      : runtimeStore.students.filter(
+          s => String(s.class) === String(targetClass) && s.section === targetSection && !studentIds.includes(s.id)
+        ).length + 1;
 
     for (const sid of studentIds) {
       const runtimeStu = runtimeStore.students.find(s => s.id === sid);
-      const dbStu = runtimeStore.isDbConnected() ? await Student.findOne({ id: sid }).catch(() => null) : null;
+      const dbStu = dbOk ? await Student.findOne({ id: sid }) : null;
       const source = dbStu || runtimeStu;
       if (!source) continue;
 
@@ -222,13 +286,14 @@ exports.promoteStudents = async (req, res) => {
       if (dbStu) {
         Object.assign(dbStu, updateFields);
         dbStu.promotionHistory = [...(dbStu.promotionHistory || []), historyEntry];
-        await dbStu.save().catch(() => {});
+        await dbStu.save();
+        promotedRecords.push(dbStu.toObject());
       }
 
       if (runtimeStu) {
         Object.assign(runtimeStu, updateFields);
         runtimeStu.promotionHistory = [...(runtimeStu.promotionHistory || []), historyEntry];
-        promotedRecords.push(runtimeStu);
+        if (!dbStu) promotedRecords.push(runtimeStu);
       }
     }
 
@@ -241,7 +306,7 @@ exports.promoteStudents = async (req, res) => {
 
     res.json({
       success: true,
-      message: `Promoted ${promotedRecords.length || studentIds.length} student(s) to Class ${targetClass}-${targetSection}`,
+      message: `Promoted ${promotedRecords.length} student(s) to Class ${targetClass}-${targetSection}`,
       data: promotedRecords
     });
   } catch (error) {

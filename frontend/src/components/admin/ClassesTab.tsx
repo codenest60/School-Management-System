@@ -79,18 +79,23 @@ export default function ClassesTab({ classes, setClasses, teachers }: ClassesTab
     });
   };
 
-  const handleSaveClass = (e: React.FormEvent) => {
+  const handleSaveClass = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingClass) return;
 
+    const res = await api.updateClassSecure(editingClass.classId, editingClass);
+    if (!res.ok && !res.networkError) {
+      alert(res.message || 'Failed to save class updates to database.');
+      return;
+    }
+    const savedClass = res.ok && res.data ? res.data : editingClass;
     const updated = classes.map(c =>
-      c.classId === editingClass.classId ? editingClass : c
+      c.classId === editingClass.classId ? savedClass : c
     );
     setClasses(updated);
     if (typeof window !== 'undefined') {
       localStorage.setItem('bornomala_classes', JSON.stringify(updated));
     }
-    api.updateClass(editingClass.classId, editingClass);
     setEditingClass(null);
   };
 

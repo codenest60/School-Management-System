@@ -11,7 +11,9 @@ const teacherSchema = new mongoose.Schema({
   qualification: { type: String },
   status: { type: String, default: 'Active' },
   avatarBg: { type: String, default: '#4f46e5' },
-  salary: { type: Number, default: 45000 }
+  salary: { type: Number, default: 45000 },
+  joiningDate: { type: String },
+  subjects: [{ type: String }]
 }, { timestamps: true });
 
 module.exports = mongoose.model('Teacher', teacherSchema);

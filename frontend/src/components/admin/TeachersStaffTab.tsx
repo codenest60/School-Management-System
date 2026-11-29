@@ -24,6 +24,8 @@ export default function TeachersStaffTab({
   const [search, setSearch] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   const [newMember, setNewMember] = useState({
     memberType: 'Teacher' as 'Teacher' | 'Staff',
@@ -57,15 +59,27 @@ export default function TeachersStaffTab({
     return matchCategory && matchSearch;
   });
 
-  const handleDelete = (id: string, category: 'Teacher' | 'Staff') => {
+  const handleDelete = async (id: string, category: 'Teacher' | 'Staff') => {
+    setActionError(null);
     if (category === 'Teacher') {
+      const res = await api.deleteTeacherSecure(id);
+      if (!res.ok && !res.networkError) {
+        setActionError(res.message || 'Failed to delete teacher from database.');
+        setConfirmDeleteId(null);
+        return;
+      }
       const updated = teachers.filter(t => t.id !== id);
       setTeachers(updated);
       if (typeof window !== 'undefined') {
         localStorage.setItem('bornomala_teachers', JSON.stringify(updated));
       }
-      api.deleteTeacher(id);
     } else {
+      const res = await api.deleteStaffSecure(id);
+      if (!res.ok && !res.networkError) {
+        setActionError(res.message || 'Failed to delete staff member from database.');
+        setConfirmDeleteId(null);
+        return;
+      }
       const updated = staff.filter(s => s.id !== id);
       setStaff(updated);
       if (typeof window !== 'undefined') {
@@ -75,15 +89,17 @@ export default function TeachersStaffTab({
     setConfirmDeleteId(null);
   };
 
-  const handleAddMember = (e: React.FormEvent) => {
+  const handleAddMember = async (e: React.FormEvent) => {
     e.preventDefault();
+    setActionError(null);
+    setIsSaving(true);
     const isTeacher = newMember.memberType === 'Teacher';
     const colors = ['#4f46e5', '#0d9488', '#ec4899', '#10b981', '#f97316', '#0284c7', '#8b5cf6'];
     const avatarBg = colors[Math.floor(Math.random() * colors.length)];
 
     if (isTeacher) {
       const id = `T-${String(teachers.length + 1).padStart(2, '0')}-${Date.now().toString().slice(-3)}`;
-      const created = {
+      const payload = {
         id,
         name: newMember.name.trim(),
         designation: newMember.designation.trim() || 'Assistant Teacher',
@@ -98,15 +114,21 @@ export default function TeachersStaffTab({
         joiningDate: new Date().toISOString().split('T')[0],
         subjects: []
       };
+      const res = await api.createTeacherSecure(payload);
+      setIsSaving(false);
+      if (!res.ok && !res.networkError) {
+        setActionError(res.message || 'Failed to save teacher to database.');
+        return;
+      }
+      const created = res.ok && res.data ? res.data : payload;
       const updated = [created, ...teachers];
       setTeachers(updated);
       if (typeof window !== 'undefined') {
         localStorage.setItem('bornomala_teachers', JSON.stringify(updated));
       }
-      api.createTeacher(created);
     } else {
       const id = `S-${String(staff.length + 1).padStart(2, '0')}-${Date.now().toString().slice(-3)}`;
-      const created = {
+      const payload = {
         id,
         type: 'Staff',
         name: newMember.name.trim(),
@@ -121,6 +143,13 @@ export default function TeachersStaffTab({
         salary: Number(newMember.salary) || 30000,
         joiningDate: new Date().toISOString().split('T')[0]
       };
+      const res = await api.createStaffSecure(payload);
+      setIsSaving(false);
+      if (!res.ok && !res.networkError) {
+        setActionError(res.message || 'Failed to save staff member to database.');
+        return;
+      }
+      const created = res.ok && res.data ? res.data : payload;
       const updated = [created, ...staff];
       setStaff(updated);
       if (typeof window !== 'undefined') {
@@ -144,6 +173,12 @@ export default function TeachersStaffTab({
 
   return (
     <div className="space-y-5">
+      {actionError && (
+        <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs font-bold flex items-center justify-between">
+          <span>{actionError}</span>
+          <button onClick={() => setActionError(null)} className="text-red-500 hover:text-red-700"><X size={14} /></button>
+        </div>
+      )}
       {/* Top Action & Filter Bar */}
       <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
         <div className="flex flex-wrap items-center gap-2">
@@ -423,9 +458,10 @@ export default function TeachersStaffTab({
 
               <button
                 type="submit"
-                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl font-bold shadow transition"
+                disabled={isSaving}
+                className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white py-2.5 rounded-xl font-bold shadow transition"
               >
-                Save {newMember.memberType}
+                {isSaving ? 'Saving to MongoDB...' : `Save ${newMember.memberType}`}
               </button>
             </form>
           </div>

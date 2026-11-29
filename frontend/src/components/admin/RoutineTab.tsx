@@ -52,14 +52,19 @@ export default function RoutineTab({ routines, setRoutines, classes, teachers }:
 
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
 
-  const persistRoutine = (nextPeriods: RoutinePeriod[]) => {
-    const nextRoutines = { ...routines, [routineKey]: nextPeriods };
+  const persistRoutine = async (nextPeriods: RoutinePeriod[]) => {
+    const res = await api.saveRoutineSecure(routineKey, nextPeriods);
+    if (!res.ok && !res.networkError) {
+      alert(res.message || 'Failed to save routine to MongoDB.');
+      return;
+    }
+    const savedPeriods = res.ok && Array.isArray(res.data) ? res.data : nextPeriods;
+    const nextRoutines = { ...routines, [routineKey]: savedPeriods };
     setRoutines(nextRoutines);
     if (typeof window !== 'undefined') {
       localStorage.setItem('bornomala_routines', JSON.stringify(nextRoutines));
     }
-    api.saveRoutine(routineKey, nextPeriods);
-    setSavedBanner(`Routine updated for Class ${selectedClassId} (${effectiveSection})`);
+    setSavedBanner(`Routine saved to MongoDB for Class ${selectedClassId} (${effectiveSection})`);
     setTimeout(() => setSavedBanner(null), 2500);
   };
 

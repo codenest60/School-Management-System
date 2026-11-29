@@ -4,42 +4,58 @@ require('dotenv').config();
 const User = require('../models/User');
 const Student = require('../models/Student');
 const Teacher = require('../models/Teacher');
+const Staff = require('../models/Staff');
 const AcademicClass = require('../models/AcademicClass');
 const FeeInvoice = require('../models/FeeInvoice');
+const FeeStructure = require('../models/FeeStructure');
 const Payment = require('../models/Payment');
+const Expense = require('../models/Expense');
 const Notice = require('../models/Notice');
 const AdmissionApplication = require('../models/AdmissionApplication');
+const Exam = require('../models/Exam');
+const ClassRoutine = require('../models/ClassRoutine');
+const SchoolSettings = require('../models/SchoolSettings');
+const runtimeStore = require('../config/runtimeStore');
 
 const SEED_USERS = [
-  { name: 'Principal Md. Mizanur Rahman', email: 'admin@bornomala.edu.bd', password: 'admin123', role: 'Admin', avatar: 'PR', phone: '+880 1711-234567' },
-  { name: 'Mr. Akram Khan', email: 'accounts@bornomala.edu.bd', password: 'accounts123', role: 'Accountant', avatar: 'AK', phone: '+880 1819-876543' },
-  { name: 'Mr. Farhan Hossain', email: 'farhan.hossain@bornomala.edu.bd', password: 'teacher123', role: 'Teacher', avatar: 'FH', phone: '+880 1711-001122' },
-  { name: 'Rahim Ahmed', email: 'rahim.ahmed@student.bornomala.edu.bd', password: 'student123', role: 'Student', avatar: 'RA', phone: '+880 1711-234567' },
-  { name: 'Md. Kamal Ahmed', email: 'guardian@bornomala.edu.bd', password: 'parent123', role: 'Parent', avatar: 'KA', phone: '+880 1711-987654' }
+  { id: 'U-01', userId: 'ADM-001', name: 'Principal Md. Mizanur Rahman', email: 'admin@bornomala.edu.bd', password: 'admin123', visiblePassword: 'admin123', role: 'Admin', avatar: 'PR', phone: '+880 1711-234567', department: 'Administration' },
+  { id: 'U-02', userId: 'ACC-001', name: 'Mr. Akram Khan', email: 'accounts@bornomala.edu.bd', password: 'accounts123', visiblePassword: 'accounts123', role: 'Accountant', avatar: 'AK', phone: '+880 1819-876543', department: 'Finance & Accounts' },
+  { id: 'U-03', userId: 'STF-001', name: 'Md. Rafiqul Islam', email: 'office@bornomala.edu.bd', password: 'staff123', visiblePassword: 'staff123', role: 'Staff', avatar: 'RI', phone: '+880 1811-776655', department: 'Office Admin' },
+  { id: 'U-04', userId: 'TCH-001', name: 'Mr. Farhan Hossain', email: 'farhan.hossain@bornomala.edu.bd', password: 'teacher123', visiblePassword: 'teacher123', role: 'Teacher', avatar: 'FH', phone: '+880 1711-001122', department: 'Mathematics & Physics' },
+  { id: 'U-05', userId: 'TCH-002', name: 'Ms. Nazneen Akter', email: 'nazneen.akter@bornomala.edu.bd', password: 'teacher123', visiblePassword: 'teacher123', role: 'Teacher', avatar: 'NA', phone: '+880 1811-002233', department: 'English' },
+  { id: 'U-06', userId: 'STD-2026-001', studentId: 'BIS-2026-001', name: 'Rahim Ahmed', email: 'rahim.ahmed@student.bornomala.edu.bd', password: 'student123', visiblePassword: 'student123', role: 'Student', avatar: 'RA', phone: '+880 1711-234567', department: 'Class 10 - A' },
+  { id: 'U-07', userId: 'PAR-001', name: 'Md. Kamal Ahmed', email: 'guardian@bornomala.edu.bd', password: 'parent123', visiblePassword: 'parent123', role: 'Parent', avatar: 'KA', phone: '+880 1711-987654', department: 'Parent Portal' }
 ];
 
 const SEED_CLASSES = [
-  { classId: "1", name: "Class 1", sections: ["A", "B"], totalStudents: 140, classTeacher: "Ms. Shahana Sultana", room: "Room 101" },
-  { classId: "2", name: "Class 2", sections: ["A", "B"], totalStudents: 145, classTeacher: "Ms. Yasmin Ara", room: "Room 102" },
-  { classId: "3", name: "Class 3", sections: ["A", "B"], totalStudents: 150, classTeacher: "Ms. Shamsun Nahar", room: "Room 103" },
-  { classId: "4", name: "Class 4", sections: ["A", "B"], totalStudents: 152, classTeacher: "Ms. Farzana Yeasmin", room: "Room 104" },
-  { classId: "5", name: "Class 5", sections: ["A", "B"], totalStudents: 158, classTeacher: "Ms. Dilruba Begum", room: "Room 201" },
-  { classId: "6", name: "Class 6", sections: ["A", "B"], totalStudents: 148, classTeacher: "Mr. Monirul Islam", room: "Room 202" },
-  { classId: "7", name: "Class 7", sections: ["A", "B"], totalStudents: 145, classTeacher: "Mr. Jahangir Alam", room: "Room 203" },
-  { classId: "8", name: "Class 8", sections: ["A", "B"], totalStudents: 152, classTeacher: "Ms. Rumana Parvin", room: "Room 204" },
-  { classId: "9", name: "Class 9", sections: ["A", "B"], totalStudents: 145, classTeacher: "Mr. Shafiqul Alam", room: "Room 301" },
-  { classId: "10", name: "Class 10", sections: ["A", "B"], totalStudents: 150, classTeacher: "Mr. Farhan Hossain", room: "Room 302" }
+  { classId: "1", name: "Class 1", sections: ["A", "B"], totalStudents: 140, classTeacher: "Ms. Shahana Sultana", sectionTeachers: { A: "Ms. Shahana Sultana", B: "Ms. Dilruba Begum" }, room: "Room 101" },
+  { classId: "2", name: "Class 2", sections: ["A", "B"], totalStudents: 145, classTeacher: "Ms. Yasmin Ara", sectionTeachers: { A: "Ms. Yasmin Ara", B: "Ms. Farzana Yeasmin" }, room: "Room 102" },
+  { classId: "3", name: "Class 3", sections: ["A", "B"], totalStudents: 150, classTeacher: "Ms. Shamsun Nahar", sectionTeachers: { A: "Ms. Shamsun Nahar", B: "Ms. Shahana Sultana" }, room: "Room 103" },
+  { classId: "4", name: "Class 4", sections: ["A", "B"], totalStudents: 152, classTeacher: "Farzana Yeasmin", sectionTeachers: { A: "Farzana Yeasmin", B: "Dilruba Begum" }, room: "Room 104" },
+  { classId: "5", name: "Class 5", sections: ["A", "B"], totalStudents: 158, classTeacher: "Dilruba Begum", sectionTeachers: { A: "Dilruba Begum", B: "Monirul Islam" }, room: "Room 201" },
+  { classId: "6", name: "Class 6", sections: ["A", "B"], totalStudents: 148, classTeacher: "Monirul Islam", sectionTeachers: { A: "Monirul Islam", B: "Jahangir Alam" }, room: "Room 202" },
+  { classId: "7", name: "Class 7", sections: ["A", "B"], totalStudents: 145, classTeacher: "Jahangir Alam", sectionTeachers: { A: "Jahangir Alam", B: "Rumana Parvin" }, room: "Room 203" },
+  { classId: "8", name: "Class 8", sections: ["A", "B"], totalStudents: 152, classTeacher: "Rumana Parvin", sectionTeachers: { A: "Rumana Parvin", B: "Shafiqul Alam" }, room: "Room 204" },
+  { classId: "9", name: "Class 9", sections: ["A", "B"], totalStudents: 145, classTeacher: "Shafiqul Alam", sectionTeachers: { A: "Shafiqul Alam", B: "Nazneen Akter" }, room: "Room 301" },
+  { classId: "10", name: "Class 10", sections: ["A", "B"], totalStudents: 150, classTeacher: "Farhan Hossain", sectionTeachers: { A: "Farhan Hossain", B: "Nazneen Akter" }, room: "Room 302" }
 ];
 
 const SEED_TEACHERS = [
-  { id: "T-01", name: "Farhan Hossain", designation: "Senior Teacher (Mathematics & Physics)", classTeacher: "Class 10 - Section A", email: "farhan.hossain@bornomala.edu.bd", phone: "+880 1711-001122", experience: "12 Years", qualification: "M.Sc in Applied Mathematics, DU", status: "Active", avatarBg: "#4f46e5", salary: 52000 },
-  { id: "T-02", name: "Nazneen Akter", designation: "Assistant Headmistress (English)", classTeacher: "Class 10 - Section B", email: "nazneen.akter@bornomala.edu.bd", phone: "+880 1811-002233", experience: "15 Years", qualification: "M.A in English Literature, JU", status: "Active", avatarBg: "#ec4899", salary: 58000 },
-  { id: "T-03", name: "Shafiqul Alam", designation: "Senior Teacher (Chemistry & Science)", classTeacher: "Class 9 - Section A & B", email: "shafiqul.alam@bornomala.edu.bd", phone: "+880 1911-003344", experience: "10 Years", qualification: "M.Sc in Chemistry, RU", status: "Active", avatarBg: "#10b981", salary: 50000 },
-  { id: "T-04", name: "Rumana Parvin", designation: "Senior Teacher (Bangla & Literature)", classTeacher: "Class 8 - Section A", email: "rumana.parvin@bornomala.edu.bd", phone: "+880 1722-004455", experience: "8 Years", qualification: "M.A in Bengali Language & Lit, DU", status: "Active", avatarBg: "#f97316", salary: 46000 },
-  { id: "T-05", name: "Jahangir Alam", designation: "Teacher (ICT & Computer Science)", classTeacher: "Class 7 - Section A", email: "jahangir.alam@bornomala.edu.bd", phone: "+880 1833-005566", experience: "7 Years", qualification: "B.Sc in CSE, BUET", status: "Active", avatarBg: "#06b6d4", salary: 48000 },
-  { id: "T-06", name: "Monirul Islam", designation: "Teacher (Social Studies & History)", classTeacher: "Class 6 - Section A", email: "monirul.islam@bornomala.edu.bd", phone: "+880 1944-006677", experience: "6 Years", qualification: "M.S.S in Sociology, DU", status: "Active", avatarBg: "#8b5cf6", salary: 42000 },
-  { id: "T-07", name: "Dilruba Begum", designation: "Primary Wing Coordinator", classTeacher: "Class 5 - Section A", email: "dilruba.begum@bornomala.edu.bd", phone: "+880 1755-007788", experience: "11 Years", qualification: "B.Ed, M.A in Education", status: "Active", avatarBg: "#eab308", salary: 49000 },
-  { id: "T-08", name: "Farzana Yeasmin", designation: "Assistant Teacher (General Science)", classTeacher: "Class 4 - Section A", email: "farzana.yeasmin@bornomala.edu.bd", phone: "+880 1866-008899", experience: "5 Years", qualification: "B.Sc (Hons) in Botany, DU", status: "Active", avatarBg: "#14b8a6", salary: 38000 }
+  { id: "T-01", name: "Farhan Hossain", designation: "Senior Teacher (Mathematics & Physics)", classTeacher: "Class 10 - Section A", email: "farhan.hossain@bornomala.edu.bd", phone: "+880 1711-001122", experience: "12 Years", qualification: "M.Sc in Applied Mathematics, DU", status: "Active", avatarBg: "#4f46e5", salary: 52000, joiningDate: "2014-01-15", subjects: ["Mathematics", "Higher Mathematics", "Physics"] },
+  { id: "T-02", name: "Nazneen Akter", designation: "Assistant Headmistress (English)", classTeacher: "Class 10 - Section B", email: "nazneen.akter@bornomala.edu.bd", phone: "+880 1811-002233", experience: "15 Years", qualification: "M.A in English Literature, JU", status: "Active", avatarBg: "#ec4899", salary: 58000, joiningDate: "2011-06-01", subjects: ["English"] },
+  { id: "T-03", name: "Shafiqul Alam", designation: "Senior Teacher (Chemistry & Science)", classTeacher: "Class 9 - Section A & B", email: "shafiqul.alam@bornomala.edu.bd", phone: "+880 1911-003344", experience: "10 Years", qualification: "M.Sc in Chemistry, RU", status: "Active", avatarBg: "#10b981", salary: 50000, joiningDate: "2016-02-20", subjects: ["Chemistry", "General Science"] },
+  { id: "T-04", name: "Rumana Parvin", designation: "Senior Teacher (Bangla & Literature)", classTeacher: "Class 8 - Section A", email: "rumana.parvin@bornomala.edu.bd", phone: "+880 1722-004455", experience: "8 Years", qualification: "M.A in Bengali Language & Lit, DU", status: "Active", avatarBg: "#f97316", salary: 46000, joiningDate: "2018-07-01", subjects: ["Bangla"] },
+  { id: "T-05", name: "Jahangir Alam", designation: "Teacher (ICT & Computer Science)", classTeacher: "Class 7 - Section A", email: "jahangir.alam@bornomala.edu.bd", phone: "+880 1833-005566", experience: "7 Years", qualification: "B.Sc in CSE, BUET", status: "Active", avatarBg: "#06b6d4", salary: 48000, joiningDate: "2019-01-10", subjects: ["ICT"] },
+  { id: "T-06", name: "Monirul Islam", designation: "Teacher (Social Studies & History)", classTeacher: "Class 6 - Section A", email: "monirul.islam@bornomala.edu.bd", phone: "+880 1944-006677", experience: "6 Years", qualification: "M.S.S in Sociology, DU", status: "Active", avatarBg: "#8b5cf6", salary: 42000, joiningDate: "2020-01-15", subjects: ["Social Studies"] },
+  { id: "T-07", name: "Dilruba Begum", designation: "Primary Wing Coordinator", classTeacher: "Class 5 - Section A", email: "dilruba.begum@bornomala.edu.bd", phone: "+880 1755-007788", experience: "11 Years", qualification: "B.Ed, M.A in Education", status: "Active", avatarBg: "#eab308", salary: 49000, joiningDate: "2015-03-01", subjects: ["All Primary Subjects"] },
+  { id: "T-08", name: "Farzana Yeasmin", designation: "Assistant Teacher (General Science)", classTeacher: "Class 4 - Section A", email: "farzana.yeasmin@bornomala.edu.bd", phone: "+880 1866-008899", experience: "5 Years", qualification: "B.Sc (Hons) in Botany, DU", status: "Active", avatarBg: "#14b8a6", salary: 38000, joiningDate: "2021-06-15", subjects: ["Science"] }
+];
+
+const SEED_STAFF = [
+  { id: "S-01", name: "Mr. Akram Khan", type: "Staff", designation: "Chief Accountant", department: "Finance & Accounts", email: "accounts@bornomala.edu.bd", phone: "+880 1711-889900", experience: "9 Years", qualification: "M.Com in Accounting, DU", status: "Active", avatarBg: "#0d9488", salary: 45000, joiningDate: "2017-03-01" },
+  { id: "S-02", name: "Md. Rafiqul Islam", type: "Staff", designation: "Senior Office Administrator", department: "Administration", email: "office@bornomala.edu.bd", phone: "+880 1811-776655", experience: "11 Years", qualification: "MBA in Management, JU", status: "Active", avatarBg: "#6366f1", salary: 40000, joiningDate: "2015-08-10" },
+  { id: "S-03", name: "Ms. Taslima Khatun", type: "Staff", designation: "Head Librarian", department: "Central Library", email: "library@bornomala.edu.bd", phone: "+880 1911-554433", experience: "7 Years", qualification: "M.A in Information Science, DU", status: "Active", avatarBg: "#d97706", salary: 34000, joiningDate: "2019-02-01" },
+  { id: "S-04", name: "Md. Tariqul Haque", type: "Staff", designation: "Science & ICT Lab Assistant", department: "Laboratories", email: "lab@bornomala.edu.bd", phone: "+880 1722-332211", experience: "5 Years", qualification: "B.Sc in Physics, NU", status: "Active", avatarBg: "#0284c7", salary: 28000, joiningDate: "2021-04-15" }
 ];
 
 const SEED_STUDENTS = [
@@ -201,55 +217,61 @@ const SEED_NOTICES = [
   { id: 5, title: "Winter Uniform Enforcement Notice", date: "Sep 28, 2026", category: "Notice", priority: "Low", author: "Administration", content: "From November 01, 2026, students must wear the designated navy blue blazer with school crest and official necktie." }
 ];
 
+const SEED_EXAMS = [
+  { id: "EXM-2026-01", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Mathematics", date: "2026-10-22", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 33, invigilator: "Farhan Hossain", syllabus: "Chapters 1-8 (Algebra, Geometry, Trigonometry)", status: "Upcoming" },
+  { id: "EXM-2026-02", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Physics", date: "2026-10-24", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 33, invigilator: "Shafiqul Alam", syllabus: "Chapters 1-6 (Motion, Force, Work & Energy, Optics)", status: "Upcoming" },
+  { id: "EXM-2026-03", examName: "Half-Yearly Examination", className: "Class 9", section: "A", subject: "English", date: "2026-10-26", time: "10:00 AM - 01:00 PM", room: "Exam Hall 2 (Room 301)", totalMarks: 100, passMarks: 33, invigilator: "Nazneen Akter", syllabus: "Grammar, Essay Writing, Seen & Unseen Comprehension", status: "Upcoming" }
+];
+
+const SEED_ADMISSIONS = [
+  { appId: "ADM-2026-081", studentName: "Samiul Haque", applyingClass: "Class 6", class: "6", gender: "Male", guardianName: "Enamul Haque", phone: "+880 1819-334455", address: "Dhanmondi, Dhaka", date: "2026-10-14", status: "Pending Verification" },
+  { appId: "ADM-2026-082", studentName: "Mariam Akter", applyingClass: "Class 1", class: "1", gender: "Female", guardianName: "Jashim Uddin", phone: "+880 1912-778899", address: "Kalabagan, Dhaka", date: "2026-10-15", status: "Approved" },
+  { appId: "ADM-2026-083", studentName: "Ayman Sadiq", applyingClass: "Class 9", class: "9", gender: "Male", guardianName: "Dr. Rafiqul Islam", phone: "+880 1715-112233", address: "Mohammadpur, Dhaka", date: "2026-10-15", status: "Under Review" }
+];
+
 async function seedDatabase() {
   const connStr = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/bornomala_school_db';
-  console.log(`Connecting to MongoDB at: ${connStr}...`);
-  
+  console.log('Connecting to MongoDB...');
+
   try {
-    await mongoose.connect(connStr, { serverSelectionTimeoutMS: 5000 });
+    await mongoose.connect(connStr, { serverSelectionTimeoutMS: 8000 });
     console.log('[MongoDB Connected Successfully]');
 
     console.log('Clearing existing collections...');
-    await User.deleteMany({});
-    await Student.deleteMany({});
-    await Teacher.deleteMany({});
-    await AcademicClass.deleteMany({});
-    await FeeInvoice.deleteMany({});
-    await Payment.deleteMany({});
-    await Notice.deleteMany({});
-    await AdmissionApplication.deleteMany({});
+    await Promise.all([
+      User.deleteMany({}),
+      Student.deleteMany({}),
+      Teacher.deleteMany({}),
+      Staff.deleteMany({}),
+      AcademicClass.deleteMany({}),
+      FeeInvoice.deleteMany({}),
+      FeeStructure.deleteMany({}),
+      Payment.deleteMany({}),
+      Expense.deleteMany({}),
+      Notice.deleteMany({}),
+      AdmissionApplication.deleteMany({}),
+      Exam.deleteMany({}),
+      ClassRoutine.deleteMany({}),
+      SchoolSettings.deleteMany({})
+    ]);
 
-    console.log('Seeding Users with hashed passwords...');
     for (const u of SEED_USERS) {
-      const user = new User(u);
-      await user.save();
+      await User.create(u);
     }
-    console.log(`✓ Seeded ${SEED_USERS.length} user accounts (Admin, Accountant, Teacher, Student, Parent)`);
-
-    console.log('Seeding Classes...');
     await AcademicClass.insertMany(SEED_CLASSES);
-    console.log(`✓ Seeded ${SEED_CLASSES.length} academic classes`);
-
-    console.log('Seeding Teachers...');
     await Teacher.insertMany(SEED_TEACHERS);
-    console.log(`✓ Seeded ${SEED_TEACHERS.length} teachers`);
-
-    console.log('Seeding Students...');
+    await Staff.insertMany(SEED_STAFF);
     await Student.insertMany(SEED_STUDENTS);
-    console.log(`✓ Seeded ${SEED_STUDENTS.length} student records`);
-
-    console.log('Seeding Invoices & Payments...');
     await FeeInvoice.insertMany(SEED_INVOICES);
+    await FeeStructure.insertMany(runtimeStore.feeStructures);
     await Payment.insertMany(SEED_PAYMENTS);
-    console.log(`✓ Seeded fee invoices and payment receipts`);
-
-    console.log('Seeding Notices...');
+    await Expense.insertMany(runtimeStore.expenses);
     await Notice.insertMany(SEED_NOTICES);
-    console.log(`✓ Seeded ${SEED_NOTICES.length} official school notices`);
+    await AdmissionApplication.insertMany(SEED_ADMISSIONS);
+    await Exam.insertMany(SEED_EXAMS);
+    await SchoolSettings.create(runtimeStore.settings);
 
-    console.log('\n======================================================');
-    console.log('✨ [SUCCESS] Bornomala Ideal School database fully seeded!');
-    console.log('======================================================');
+    console.log('✨ [SUCCESS] Bornomala Ideal School MongoDB database fully seeded!');
     process.exit(0);
   } catch (err) {
     console.error('[Seeding Error]:', err.message);

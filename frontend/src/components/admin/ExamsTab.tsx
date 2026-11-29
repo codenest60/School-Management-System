@@ -38,6 +38,7 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
   const [editingExam, setEditingExam] = useState<any | null>(null);
   const [isAddMode, setIsAddMode] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
@@ -79,50 +80,64 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
     setEditingExam({ ...exam });
   };
 
-  const handleSaveExam = (e: React.FormEvent) => {
+  const handleSaveExam = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingExam) return;
+    setActionError(null);
 
     if (isAddMode) {
-      const created = {
+      const payload = {
         ...editingExam,
-        id: `EXM-${new Date().getFullYear()}-${String(exams.length + 1).padStart(2, '0')}-${Date.now().toString().slice(-3)}`,
+        id: `EXM-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`,
         totalMarks: Number(editingExam.totalMarks) || 100,
         passMarks: Number(editingExam.passMarks) || 33
       };
+      const res = await api.createExamSecure(payload);
+      if (!res.ok && !res.networkError) {
+        setActionError(res.message || 'Failed to save exam to MongoDB.');
+        return;
+      }
+      const created = res.ok && res.data ? res.data : payload;
       const updated = [created, ...exams];
       setExams(updated);
       if (typeof window !== 'undefined') {
         localStorage.setItem('bornomala_exams', JSON.stringify(updated));
       }
-      api.createExam(created);
     } else {
-      const updated = exams.map(ex =>
-        ex.id === editingExam.id
-          ? {
-              ...editingExam,
-              totalMarks: Number(editingExam.totalMarks) || 100,
-              passMarks: Number(editingExam.passMarks) || 33
-            }
-          : ex
-      );
+      const payload = {
+        ...editingExam,
+        totalMarks: Number(editingExam.totalMarks) || 100,
+        passMarks: Number(editingExam.passMarks) || 33
+      };
+      const res = await api.updateExamSecure(editingExam.id, payload);
+      if (!res.ok && !res.networkError) {
+        setActionError(res.message || 'Failed to update exam in MongoDB.');
+        return;
+      }
+      const saved = res.ok && res.data ? res.data : payload;
+      const updated = exams.map(ex => (ex.id === editingExam.id ? saved : ex));
       setExams(updated);
       if (typeof window !== 'undefined') {
         localStorage.setItem('bornomala_exams', JSON.stringify(updated));
       }
-      api.updateExam(editingExam.id, editingExam);
     }
 
     setEditingExam(null);
   };
 
-  const handleDeleteExam = (id: string) => {
+  const handleDeleteExam = async (id: string) => {
+    setActionError(null);
+    const res = await api.deleteExamSecure(id);
+    if (!res.ok && !res.networkError) {
+      setActionError(res.message || 'Failed to delete exam from MongoDB.');
+      setConfirmDeleteId(null);
+      return;
+    }
     const updated = exams.filter(ex => ex.id !== id);
     setExams(updated);
     if (typeof window !== 'undefined') {
       localStorage.setItem('bornomala_exams', JSON.stringify(updated));
     }
-    api.deleteExam(id);
     setConfirmDeleteId(null);
   };
 
@@ -135,6 +150,12 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
 
   return (
     <div className="space-y-5">
+      {actionError && (
+        <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs font-bold flex items-center justify-between">
+          <span>{actionError}</span>
+          <button onClick={() => setActionError(null)} className="text-red-500 hover:text-red-700"><X size={14} /></button>
+        </div>
+      )}
       {/* Top Controls */}
       <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
         <div className="flex flex-wrap items-center gap-2">

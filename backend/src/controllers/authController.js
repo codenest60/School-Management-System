@@ -14,19 +14,16 @@ exports.login = async (req, res) => {
 
     let user = null;
     if (runtimeStore.isDbConnected()) {
-      try {
-        user = await User.findOne({
-          $or: [
-            { email: loginKey.toLowerCase() },
-            { userId: loginKey }
-          ]
-        });
-      } catch (e) {
-        // Fallback to runtime store
+      user = await User.findOne({
+        $or: [
+          { email: loginKey.toLowerCase() },
+          { userId: loginKey },
+          { id: loginKey }
+        ]
+      });
+      if (!user) {
+        return res.status(401).json({ success: false, message: 'User not found or invalid credentials' });
       }
-    }
-
-    if (user) {
       if (user.status === 'Suspended') {
         return res.status(403).json({ success: false, message: 'Account has been suspended by Administrator' });
       }

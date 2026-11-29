@@ -9,6 +9,14 @@ const ALLOWED_ORIGINS = (process.env.CORS_ORIGIN || 'http://localhost:3000,http:
   .map(o => o.trim())
   .filter(Boolean);
 
+function isOriginAllowed(origin) {
+  if (!origin) return true;
+  if (ALLOWED_ORIGINS.includes('*') || ALLOWED_ORIGINS.includes(origin)) return true;
+  if (/^https:\/\/[a-z0-9-]+\.netlify\.app$/i.test(origin)) return true;
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+  return false;
+}
+
 /**
  * Apply hardened HTTP response headers without exposing server fingerprinting.
  */
@@ -30,7 +38,7 @@ exports.securityHeaders = (req, res, next) => {
 exports.corsOptions = {
   origin: (origin, callback) => {
     // Allow non-browser / same-origin requests without Origin header, and trusted origins
-    if (!origin || ALLOWED_ORIGINS.includes(origin)) {
+    if (isOriginAllowed(origin)) {
       return callback(null, true);
     }
     return callback(new Error(`Origin ${origin} not allowed by CORS policy`), false);

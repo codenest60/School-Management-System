@@ -32,13 +32,14 @@ export default function LoginPage() {
     else if (targetRole === 'Student') router.push('/student');
   };
 
-  const saveSessionAndNavigate = (targetRole: UserRole, identifier: string, name?: string) => {
+  const saveSessionAndNavigate = (targetRole: UserRole, identifier: string, name?: string, studentId?: string) => {
     if (typeof window !== 'undefined') {
       localStorage.setItem('bornomala_auth_session', JSON.stringify({
         isLoggedIn: true,
         role: targetRole,
         email: identifier,
         name: name || targetRole,
+        studentId,
         loginTime: Date.now()
       }));
     }
@@ -62,17 +63,22 @@ export default function LoginPage() {
       }
       const resolvedRole: UserRole =
         backendRes.data.user.role === 'Staff' ? 'Admin' : (backendRes.data.user.role as UserRole) || selectedRole;
-      saveSessionAndNavigate(resolvedRole, backendRes.data.user.email || identifier, backendRes.data.user.name);
+      saveSessionAndNavigate(
+        resolvedRole,
+        backendRes.data.user.email || identifier,
+        backendRes.data.user.name,
+        backendRes.data.user.studentId
+      );
       return;
     }
 
-    // If backend explicitly rejected (401/403/429), verify against localStorage Admin-created users only if networkError or un-synced user
-    if (!backendRes.networkError && backendRes.status === 403) {
-      setLoginError(backendRes.message || 'Account is suspended.');
+    // If backend is reachable and rejected the login (401/403/429), never fall back to stale localStorage
+    if (!backendRes.networkError) {
+      setLoginError(backendRes.message || 'Invalid credentials');
       return;
     }
 
-    // 2. Fallback check against Admin-managed localStorage users (in case user was created while offline)
+    // 2. Offline-only fallback check against localStorage users (only when backend is unreachable)
     if (typeof window !== 'undefined') {
       try {
         const storedUsersRaw = localStorage.getItem('bornomala_users');
@@ -95,18 +101,13 @@ export default function LoginPage() {
             }
             const resolvedRole: UserRole =
               found.role === 'Staff' ? 'Admin' : (found.role as UserRole) || selectedRole;
-            saveSessionAndNavigate(resolvedRole, found.email || identifier, found.name);
+            saveSessionAndNavigate(resolvedRole, found.email || identifier, found.name, found.studentId);
             return;
           }
         }
       } catch {
         // Ignore parse error
       }
-    }
-
-    if (!backendRes.ok && !backendRes.networkError) {
-      setLoginError(backendRes.message || 'Invalid credentials');
-      return;
     }
 
     saveSessionAndNavigate(selectedRole, identifier);

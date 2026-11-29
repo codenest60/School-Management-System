@@ -11,9 +11,6 @@ const PORT = process.env.PORT || 5000;
 
 app.disable('x-powered-by');
 
-// Connect to MongoDB
-connectDB();
-
 // Security & Core Middleware
 app.use(securityHeaders);
 app.use(cors(corsOptions));
@@ -33,10 +30,12 @@ app.use('/api/v1', apiRoutes);
 
 // Root Endpoint
 app.get('/', (req, res) => {
+  const mongoose = require('mongoose');
   res.json({
     school: 'Bornomala Ideal School (বর্ণমালা আইডিয়াল স্কুল)',
     version: '2.0.0 Enterprise ERP',
     apiDocs: '/api/v1/health',
+    database: mongoose.connection.readyState === 1 ? 'connected' : 'fallback',
     status: 'Running'
   });
 });
@@ -55,9 +54,14 @@ app.use((err, req, res, next) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`======================================================`);
-  console.log(`🚀 Bornomala School Backend running on http://localhost:${PORT}`);
-  console.log(`📊 API Health Endpoint: http://localhost:${PORT}/api/v1/health`);
-  console.log(`======================================================`);
-});
+async function startServer() {
+  await connectDB();
+  app.listen(PORT, () => {
+    console.log(`======================================================`);
+    console.log(`🚀 Bornomala School Backend running on http://localhost:${PORT}`);
+    console.log(`📊 API Health Endpoint: http://localhost:${PORT}/api/v1/health`);
+    console.log(`======================================================`);
+  });
+}
+
+startServer();

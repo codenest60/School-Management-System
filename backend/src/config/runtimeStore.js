@@ -141,12 +141,49 @@ const seedExpenses = [
   }
 ];
 
+const seedTeachers = [
+  { id: 'T-01', name: 'Farhan Hossain', designation: 'Senior Teacher (Mathematics & Physics)', classTeacher: 'Class 10 - Section A', email: 'farhan.hossain@bornomala.edu.bd', phone: '+880 1711-001122', experience: '12 Years', qualification: 'M.Sc in Applied Mathematics, DU', status: 'Active', avatarBg: '#4f46e5', salary: 52000 },
+  { id: 'T-02', name: 'Nazneen Akter', designation: 'Assistant Headmistress (English)', classTeacher: 'Class 10 - Section B', email: 'nazneen.akter@bornomala.edu.bd', phone: '+880 1811-002233', experience: '15 Years', qualification: 'M.A in English Literature, JU', status: 'Active', avatarBg: '#ec4899', salary: 58000 }
+];
+
+const seedStaff = [
+  { id: 'S-01', name: 'Mr. Akram Khan', type: 'Staff', designation: 'Chief Accountant', department: 'Finance & Accounts', email: 'accounts@bornomala.edu.bd', phone: '+880 1711-889900', experience: '9 Years', qualification: 'M.Com in Accounting, DU', status: 'Active', avatarBg: '#0d9488', salary: 45000 },
+  { id: 'S-02', name: 'Md. Rafiqul Islam', type: 'Staff', designation: 'Senior Office Administrator', department: 'Administration', email: 'office@bornomala.edu.bd', phone: '+880 1811-776655', experience: '11 Years', qualification: 'MBA in Management, JU', status: 'Active', avatarBg: '#6366f1', salary: 40000 }
+];
+
+const seedFeeStructures = [
+  { key: 'primary', classGroup: 'Primary (Class 1-5)', tuition: 1500, exam: 500, transport: 800, computer: 300, lab: 0, other: 0, total: 3100, order: 1 },
+  { key: 'junior', classGroup: 'Junior Secondary (Class 6-8)', tuition: 2000, exam: 600, transport: 900, computer: 400, lab: 0, other: 0, total: 3900, order: 2 },
+  { key: 'secondary', classGroup: 'Secondary (Class 9-10)', tuition: 2500, exam: 800, transport: 1000, computer: 0, lab: 500, other: 0, total: 4800, order: 3 }
+];
+
+const seedSettings = {
+  key: 'default',
+  schoolName: 'Bornomala Ideal School',
+  bengaliName: 'বর্ণমালা আইডিয়াল স্কুল',
+  eiin: '134215',
+  academicYear: '2026',
+  address: 'House 14, Road 5, Dhanmondi, Dhaka - 1205',
+  phone: '+880 2-9876543',
+  email: 'info@bornomala.edu.bd'
+};
+
 module.exports = {
   users: seedUsers,
   students: seedStudents,
+  teachers: seedTeachers,
+  staff: seedStaff,
+  classes: [],
+  exams: [],
+  routines: {},
+  notices: [],
+  admissions: [],
+  feeStructures: seedFeeStructures,
+  settings: seedSettings,
   invoices: seedInvoices,
   payments: seedPayments,
   expenses: seedExpenses,
+  results: [],
   auditLogs: [],
   computeIntegrityHash,
   isDbConnected

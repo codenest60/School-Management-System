@@ -1,4 +1,5 @@
 const FeeInvoice = require('../models/FeeInvoice');
+const FeeStructure = require('../models/FeeStructure');
 const Payment = require('../models/Payment');
 const Expense = require('../models/Expense');
 const Student = require('../models/Student');
@@ -34,32 +35,172 @@ async function recordFinanceAudit(req, action, resource, resourceId, details) {
   if (runtimeStore.isDbConnected()) {
     try {
       await AuditLog.create(entry);
-    } catch (_) {
-      /* silent fallback */
-    }
+    } catch (_) {}
   }
 }
 
 exports.getInvoices = async (req, res) => {
   try {
     const { status, class: classFilter } = req.query;
-    const query = {};
-    if (status && status !== 'all') query.status = status;
-    if (classFilter && classFilter !== 'all') query.class = classFilter;
-
-    let invoices = runtimeStore.isDbConnected()
-      ? await FeeInvoice.find(query).sort({ roll: 1 }).lean().catch(() => [])
-      : [];
-    if (!invoices || invoices.length === 0) {
-      invoices = runtimeStore.invoices.filter(inv => {
-        const matchStatus = !status || status === 'all' || inv.status === status;
-        const matchCls = !classFilter || classFilter === 'all' || inv.class === classFilter;
-        return matchStatus && matchCls;
-      });
+    if (runtimeStore.isDbConnected()) {
+      const query = {};
+      if (status && status !== 'all') query.status = status;
+      if (classFilter && classFilter !== 'all') query.class = classFilter;
+      const invoices = await FeeInvoice.find(query).sort({ createdAt: -1, roll: 1 }).lean();
+      return res.json({ success: true, data: invoices });
     }
+
+    const invoices = runtimeStore.invoices.filter(inv => {
+      const matchStatus = !status || status === 'all' || inv.status === status;
+      const matchCls = !classFilter || classFilter === 'all' || inv.class === classFilter;
+      return matchStatus && matchCls;
+    });
     res.json({ success: true, data: invoices });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+exports.createInvoice = async (req, res) => {
+  try {
+    const {
+      invoiceId,
+      studentId,
+      studentName,
+      class: cls,
+      section = 'A',
+      roll = '01',
+      month = 'October 2026',
+      items = [],
+      totalAmount,
+      dueDate
+    } = req.body;
+
+    if (!studentId || !studentName || !cls) {
+      return res.status(400).json({ success: false, message: 'studentId, studentName and class are required' });
+    }
+
+    const computedTotal =
+      Number(totalAmount) ||
+      (Array.isArray(items) ? items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0) : 0);
+
+    if (!Number.isFinite(computedTotal) || computedTotal <= 0) {
+      return res.status(400).json({ success: false, message: 'Invoice totalAmount must be greater than zero' });
+    }
+
+    const payload = {
+      invoiceId: invoiceId || `INV-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`,
+      studentId,
+      studentName,
+      class: cls,
+      section,
+      roll,
+      month,
+      items: Array.isArray(items) && items.length > 0 ? items : [{ name: 'Tuition Fee', amount: computedTotal }],
+      totalAmount: computedTotal,
+      paidAmount: 0,
+      dueAmount: computedTotal,
+      status: 'pending',
+      dueDate: dueDate || new Date().toISOString().split('T')[0]
+    };
+
+    if (runtimeStore.isDbConnected()) {
+      const doc = await FeeInvoice.create(payload);
+      runtimeStore.invoices.unshift(doc.toObject());
+      await recordFinanceAudit(req, 'INVOICE_CREATED', 'FeeInvoice', doc.invoiceId, `Created invoice ${doc.invoiceId} for ${studentName}`);
+      return res.status(201).json({ success: true, data: doc });
+    }
+
+    runtimeStore.invoices.unshift(payload);
+    res.status(201).json({ success: true, data: payload });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+exports.deleteInvoice = async (req, res) => {
+  try {
+    const invoiceId = req.params.id;
+    if (runtimeStore.isDbConnected()) {
+      let deleted = await FeeInvoice.findOneAndDelete({ invoiceId });
+      if (!deleted && /^[a-f0-9]{24}$/i.test(invoiceId)) {
+        deleted = await FeeInvoice.findByIdAndDelete(invoiceId);
+      }
+      runtimeStore.invoices = runtimeStore.invoices.filter(i => i.invoiceId !== invoiceId);
+      if (!deleted) return res.status(404).json({ success: false, message: 'Invoice not found' });
+      await recordFinanceAudit(req, 'INVOICE_DELETED', 'FeeInvoice', invoiceId, `Deleted invoice ${invoiceId}`);
+      return res.json({ success: true, message: 'Invoice deleted from MongoDB successfully' });
+    }
+
+    const prev = runtimeStore.invoices.length;
+    runtimeStore.invoices = runtimeStore.invoices.filter(i => i.invoiceId !== invoiceId);
+    if (runtimeStore.invoices.length === prev) {
+      return res.status(404).json({ success: false, message: 'Invoice not found' });
+    }
+    res.json({ success: true, message: 'Invoice deleted successfully' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+exports.getFeeStructures = async (req, res) => {
+  try {
+    if (runtimeStore.isDbConnected()) {
+      const rows = await FeeStructure.find().sort({ order: 1, createdAt: 1 }).lean();
+      return res.json({ success: true, data: rows });
+    }
+    res.json({ success: true, data: runtimeStore.feeStructures });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+exports.updateFeeStructures = async (req, res) => {
+  try {
+    const { structures } = req.body;
+    if (!Array.isArray(structures)) {
+      return res.status(400).json({ success: false, message: 'structures array is required' });
+    }
+
+    const normalized = structures.map((s, idx) => {
+      const tuition = Number(s.tuition) || 0;
+      const exam = Number(s.exam) || 0;
+      const transport = Number(s.transport) || 0;
+      const computer = Number(s.computer) || 0;
+      const lab = Number(s.lab) || 0;
+      const other = Number(s.other) || 0;
+      return {
+        key: s.key || `group-${idx + 1}`,
+        classGroup: String(s.classGroup || `Group ${idx + 1}`).trim(),
+        tuition,
+        exam,
+        transport,
+        computer,
+        lab,
+        other,
+        total: tuition + exam + transport + computer + lab + other,
+        order: idx + 1
+      };
+    });
+
+    if (runtimeStore.isDbConnected()) {
+      for (const item of normalized) {
+        await FeeStructure.findOneAndUpdate(
+          { key: item.key },
+          { $set: item },
+          { upsert: true, new: true }
+        );
+      }
+      const saved = await FeeStructure.find().sort({ order: 1 }).lean();
+      runtimeStore.feeStructures = saved;
+      await recordFinanceAudit(req, 'FEE_STRUCTURE_UPDATED', 'FeeStructure', 'all', `Updated ${saved.length} fee structure rows`);
+      return res.json({ success: true, data: saved });
+    }
+
+    runtimeStore.feeStructures = normalized;
+    res.json({ success: true, data: normalized });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
   }
 };
 
@@ -112,7 +253,6 @@ exports.createPayment = async (req, res) => {
       });
     }
 
-    // Recompute authoritative net amount on server
     const serverNetAmount = parsedBase + parsedFine - parsedDiscount;
     if (serverNetAmount <= 0) {
       return res.status(400).json({
@@ -131,13 +271,11 @@ exports.createPayment = async (req, res) => {
 
     const dbOk = runtimeStore.isDbConnected();
 
-    // Check duplicate Transaction ID for non-cash digital payments
     if (trimmedTrxId) {
-      const existingDbTrx = dbOk ? await Payment.findOne({ trxId: trimmedTrxId }).lean().catch(() => null) : null;
-      const existingRuntimeTrx = runtimeStore.payments.find(
-        p => p.trxId && p.trxId.toLowerCase() === trimmedTrxId.toLowerCase()
-      );
-      if (existingDbTrx || existingRuntimeTrx) {
+      const existingTrx = dbOk
+        ? await Payment.findOne({ trxId: trimmedTrxId }).lean()
+        : runtimeStore.payments.find(p => p.trxId && p.trxId.toLowerCase() === trimmedTrxId.toLowerCase());
+      if (existingTrx) {
         return res.status(409).json({
           success: false,
           message: `Duplicate Transaction ID "${trimmedTrxId}" detected. This payment has already been recorded.`
@@ -145,15 +283,19 @@ exports.createPayment = async (req, res) => {
       }
     }
 
-    // Lookup invoice in DB or runtimeStore and guard against overpayment
     let dbInv = null;
-    if (dbOk && invoiceId) {
-      dbInv = await FeeInvoice.findOne({ invoiceId }).catch(() => null);
+    if (dbOk) {
+      if (invoiceId) {
+        dbInv = await FeeInvoice.findOne({ invoiceId });
+      }
+      if (!dbInv) {
+        dbInv = await FeeInvoice.findOne({ studentId });
+      }
     }
     const runtimeInv = runtimeStore.invoices.find(
       i => (invoiceId && i.invoiceId === invoiceId) || i.studentId === studentId
     );
-    const targetInv = dbInv || runtimeInv;
+    const targetInv = dbOk ? dbInv : runtimeInv;
 
     if (targetInv) {
       if ((targetInv.dueAmount || 0) <= 0) {
@@ -196,13 +338,12 @@ exports.createPayment = async (req, res) => {
       createdByUserId
     });
 
-    const newDue = targetInv
-      ? Math.max(0, (targetInv.dueAmount || 0) - parsedBase)
-      : 0;
+    const newDue = targetInv ? Math.max(0, (targetInv.dueAmount || 0) - parsedBase) : 0;
+    const resolvedInvoiceId = invoiceId || targetInv?.invoiceId || `INV-2026-${studentId.slice(-3)}`;
 
     const paymentPayload = {
       receiptNo,
-      invoiceId: invoiceId || targetInv?.invoiceId || `INV-2026-${studentId.slice(-3)}`,
+      invoiceId: resolvedInvoiceId,
       studentId,
       studentName,
       class: cls || targetInv?.class || 'Class 10',
@@ -223,33 +364,54 @@ exports.createPayment = async (req, res) => {
       dueRemaining: newDue
     };
 
-    if (dbOk) {
-      const payment = new Payment(paymentPayload);
-      await payment.save().catch(() => {});
-    }
-    runtimeStore.payments.unshift(paymentPayload);
-
-    // Update invoice in DB and runtimeStore
     const todayIso = new Date().toISOString().split('T')[0];
-    if (dbOk && dbInv) {
-      dbInv.paidAmount += parsedBase;
-      dbInv.dueAmount = Math.max(0, dbInv.totalAmount - dbInv.paidAmount);
-      dbInv.status = dbInv.dueAmount === 0 ? 'paid' : 'partial';
-      dbInv.lastPaymentDate = todayIso;
-      await dbInv.save().catch(() => {});
+
+    if (dbOk) {
+      await Payment.create(paymentPayload);
+
+      if (dbInv) {
+        dbInv.paidAmount += parsedBase;
+        dbInv.dueAmount = Math.max(0, dbInv.totalAmount - dbInv.paidAmount);
+        dbInv.status = dbInv.dueAmount === 0 ? 'paid' : 'partial';
+        dbInv.lastPaymentDate = todayIso;
+        await dbInv.save();
+      } else {
+        const invTotal = Array.isArray(items) && items.length > 0
+          ? items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0)
+          : parsedBase;
+        const safeTotal = Math.max(invTotal, parsedBase);
+        const dueAmt = Math.max(0, safeTotal - parsedBase);
+        await FeeInvoice.create({
+          invoiceId: resolvedInvoiceId,
+          studentId,
+          studentName,
+          class: cls || 'Class 10',
+          section: 'A',
+          roll: roll || '01',
+          month: new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' }),
+          items: items || [{ name: 'Tuition Fee', amount: safeTotal }],
+          totalAmount: safeTotal,
+          paidAmount: parsedBase,
+          dueAmount: dueAmt,
+          status: dueAmt === 0 ? 'paid' : 'partial',
+          dueDate: todayIso,
+          lastPaymentDate: todayIso
+        }).catch(() => {});
+      }
+
+      if (newDue === 0) {
+        await Student.findOneAndUpdate({ id: studentId }, { $set: { feeStatus: 'paid' } });
+      }
     }
+
+    runtimeStore.payments.unshift(paymentPayload);
     if (runtimeInv) {
       runtimeInv.paidAmount = (runtimeInv.paidAmount || 0) + parsedBase;
       runtimeInv.dueAmount = Math.max(0, (runtimeInv.totalAmount || 0) - runtimeInv.paidAmount);
       runtimeInv.status = runtimeInv.dueAmount === 0 ? 'paid' : 'partial';
       runtimeInv.lastPaymentDate = todayIso;
     }
-
-    // Update student feeStatus if invoice cleared
     if (newDue === 0) {
-      if (dbOk) {
-        await Student.findOneAndUpdate({ id: studentId }, { $set: { feeStatus: 'paid' } }).catch(() => {});
-      }
       const st = runtimeStore.students.find(s => s.id === studentId);
       if (st) st.feeStatus = 'paid';
     }
@@ -270,13 +432,11 @@ exports.createPayment = async (req, res) => {
 
 exports.getPayments = async (req, res) => {
   try {
-    let payments = runtimeStore.isDbConnected()
-      ? await Payment.find().sort({ createdAt: -1 }).lean().catch(() => [])
-      : [];
-    if (!payments || payments.length === 0) {
-      payments = runtimeStore.payments;
+    if (runtimeStore.isDbConnected()) {
+      const payments = await Payment.find().sort({ createdAt: -1 }).lean();
+      return res.json({ success: true, data: payments });
     }
-    res.json({ success: true, data: payments });
+    res.json({ success: true, data: runtimeStore.payments });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -285,13 +445,15 @@ exports.getPayments = async (req, res) => {
 exports.getExpenses = async (req, res) => {
   try {
     const { category, method } = req.query;
-    let expenses = runtimeStore.isDbConnected()
-      ? await Expense.find().sort({ createdAt: -1 }).lean().catch(() => [])
-      : [];
-    if (!expenses || expenses.length === 0) {
-      expenses = runtimeStore.expenses;
+    if (runtimeStore.isDbConnected()) {
+      const query = {};
+      if (category && category !== 'all') query.category = category;
+      if (method && method !== 'all') query.paymentMethod = method;
+      const expenses = await Expense.find(query).sort({ createdAt: -1 }).lean();
+      return res.json({ success: true, data: expenses });
     }
-    const filtered = expenses.filter(ex => {
+
+    const filtered = runtimeStore.expenses.filter(ex => {
       const matchCat = !category || category === 'all' || ex.category === category;
       const matchMethod = !method || method === 'all' || ex.paymentMethod === method;
       return matchCat && matchMethod;
@@ -375,11 +537,19 @@ exports.createExpense = async (req, res) => {
     };
 
     if (runtimeStore.isDbConnected()) {
-      const doc = new Expense(expensePayload);
-      await doc.save().catch(() => {});
+      const doc = await Expense.create(expensePayload);
+      runtimeStore.expenses.unshift(doc.toObject());
+      await recordFinanceAudit(
+        req,
+        'EXPENSE_RECORDED',
+        'Expense',
+        voucherNo,
+        `Recorded expense "${title.trim()}" (${category}) of ৳${parsedAmount} via ${paymentMethod}`
+      );
+      return res.status(201).json({ success: true, data: doc });
     }
-    runtimeStore.expenses.unshift(expensePayload);
 
+    runtimeStore.expenses.unshift(expensePayload);
     await recordFinanceAudit(
       req,
       'EXPENSE_RECORDED',
@@ -387,7 +557,6 @@ exports.createExpense = async (req, res) => {
       voucherNo,
       `Recorded expense "${title.trim()}" (${category}) of ৳${parsedAmount} via ${paymentMethod}`
     );
-
     res.status(201).json({ success: true, data: expensePayload });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
@@ -398,8 +567,18 @@ exports.deleteExpense = async (req, res) => {
   try {
     const voucherNo = req.params.id;
     if (runtimeStore.isDbConnected()) {
-      await Expense.findOneAndDelete({ voucherNo }).catch(() => null);
+      let deleted = await Expense.findOneAndDelete({ voucherNo });
+      if (!deleted && /^[a-f0-9]{24}$/i.test(voucherNo)) {
+        deleted = await Expense.findByIdAndDelete(voucherNo);
+      }
+      runtimeStore.expenses = runtimeStore.expenses.filter(e => e.voucherNo !== voucherNo);
+      if (!deleted) {
+        return res.status(404).json({ success: false, message: 'Expense voucher not found in database' });
+      }
+      await recordFinanceAudit(req, 'EXPENSE_DELETED', 'Expense', voucherNo, `Deleted expense voucher ${voucherNo}`);
+      return res.json({ success: true, message: 'Expense removed from MongoDB successfully' });
     }
+
     const exists = runtimeStore.expenses.some(e => e.voucherNo === voucherNo);
     runtimeStore.expenses = runtimeStore.expenses.filter(e => e.voucherNo !== voucherNo);
 
@@ -407,14 +586,7 @@ exports.deleteExpense = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Expense voucher not found' });
     }
 
-    await recordFinanceAudit(
-      req,
-      'EXPENSE_DELETED',
-      'Expense',
-      voucherNo,
-      `Deleted expense voucher ${voucherNo}`
-    );
-
+    await recordFinanceAudit(req, 'EXPENSE_DELETED', 'Expense', voucherNo, `Deleted expense voucher ${voucherNo}`);
     res.json({ success: true, message: 'Expense removed successfully' });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -423,15 +595,14 @@ exports.deleteExpense = async (req, res) => {
 
 exports.getFinanceAuditLogs = async (req, res) => {
   try {
-    let dbLogs = runtimeStore.isDbConnected()
-      ? await AuditLog.find({ resource: { $in: ['Payment', 'Expense', 'Student'] } })
-          .sort({ timestamp: -1 })
-          .limit(50)
-          .lean()
-          .catch(() => [])
-      : [];
-    const logs = dbLogs && dbLogs.length > 0 ? dbLogs : runtimeStore.auditLogs;
-    res.json({ success: true, data: logs });
+    if (runtimeStore.isDbConnected()) {
+      const dbLogs = await AuditLog.find({ resource: { $in: ['Payment', 'Expense', 'Student', 'FeeInvoice', 'FeeStructure'] } })
+        .sort({ timestamp: -1 })
+        .limit(50)
+        .lean();
+      return res.json({ success: true, data: dbLogs });
+    }
+    res.json({ success: true, data: runtimeStore.auditLogs });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -439,31 +610,34 @@ exports.getFinanceAuditLogs = async (req, res) => {
 
 exports.getFinanceStats = async (req, res) => {
   try {
-    const payments = runtimeStore.payments;
-    const invoices = runtimeStore.invoices;
-    const expenses = runtimeStore.expenses;
+    if (runtimeStore.isDbConnected()) {
+      const [totalPaymentsDb, totalExpensesDb, totalDueDb, paidStudentsCount] = await Promise.all([
+        Payment.aggregate([{ $group: { _id: null, total: { $sum: '$amount' } } }]),
+        Expense.aggregate([{ $group: { _id: null, total: { $sum: '$amount' } } }]),
+        FeeInvoice.aggregate([{ $group: { _id: null, total: { $sum: '$dueAmount' } } }]),
+        Student.countDocuments({ feeStatus: 'paid' })
+      ]);
 
-    const dbOk = runtimeStore.isDbConnected();
-    const totalPaymentsDb = dbOk
-      ? await Payment.aggregate([{ $group: { _id: null, total: { $sum: '$amount' } } }]).catch(() => [])
-      : [];
+      const monthlyCollection = totalPaymentsDb[0]?.total ?? 0;
+      const totalExpenses = totalExpensesDb[0]?.total ?? 0;
+      const totalOutstandingDues = totalDueDb[0]?.total ?? 0;
 
-    const totalExpensesDb = dbOk
-      ? await Expense.aggregate([{ $group: { _id: null, total: { $sum: '$amount' } } }]).catch(() => [])
-      : [];
+      return res.json({
+        success: true,
+        data: {
+          todayCollection: monthlyCollection,
+          monthlyCollection,
+          totalExpenses,
+          netBalance: monthlyCollection - totalExpenses,
+          totalOutstandingDues,
+          paidStudentsCount
+        }
+      });
+    }
 
-    const totalDueDb = dbOk
-      ? await FeeInvoice.aggregate([{ $group: { _id: null, total: { $sum: '$dueAmount' } } }]).catch(() => [])
-      : [];
-
-    const monthlyCollection =
-      totalPaymentsDb[0]?.total ||
-      payments.reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
-    const totalExpenses =
-      totalExpensesDb[0]?.total ||
-      expenses.reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
-    const totalOutstandingDues =
-      totalDueDb[0]?.total ?? invoices.reduce((acc, i) => acc + (Number(i.dueAmount) || 0), 0);
+    const monthlyCollection = runtimeStore.payments.reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+    const totalExpenses = runtimeStore.expenses.reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+    const totalOutstandingDues = runtimeStore.invoices.reduce((acc, i) => acc + (Number(i.dueAmount) || 0), 0);
 
     res.json({
       success: true,
