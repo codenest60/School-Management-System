@@ -1488,7 +1488,7 @@ export default function PublicHomePage() {
 
       {/* 2-Minute Auto-Logout Floating Security Badge */}
       {autoLogoutSeconds !== null && activeSession && (
-        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-50 bg-[#0f2e5a]/95 text-white border-2 border-amber-400/80 shadow-2xl rounded-2xl p-4 backdrop-blur-md sm:max-w-sm animate-in fade-in slide-in-from-bottom-4 duration-300 safe-pb">
+        <div className="fixed bottom-20 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-auto z-50 bg-[#0f2e5a]/95 text-white border-2 border-amber-400/80 shadow-2xl rounded-2xl p-4 backdrop-blur-md sm:max-w-sm animate-in fade-in slide-in-from-bottom-4 duration-300 safe-pb">
           <div className="flex items-start gap-3">
             <div className="w-9 h-9 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
               <ShieldAlert className="w-5 h-5 animate-pulse" />
@@ -1506,14 +1506,14 @@ export default function PublicHomePage() {
               <div className="flex flex-wrap items-center gap-2 mt-2.5">
                 <button
                   onClick={handleImmediateLogout}
-                  className="text-[11px] font-bold bg-rose-600 hover:bg-rose-500 text-white px-2.5 py-1.5 rounded-lg transition font-bengali flex items-center gap-1 shadow"
+                  className="text-[11px] font-bold bg-rose-600 hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg transition font-bengali flex items-center gap-1.5 shadow cursor-pointer active:scale-95"
                 >
-                  <LogOut className="w-3 h-3" />
+                  <LogOut className="w-3.5 h-3.5" />
                   <span>এখনই লগআউট</span>
                 </button>
                 <Link
                   href={activeSession.role === 'Accountant' ? '/accountant' : activeSession.role === 'Teacher' ? '/teacher' : '/admin'}
-                  className="text-[11px] font-bold bg-blue-600 hover:bg-blue-500 text-white px-2.5 py-1.5 rounded-lg transition font-bengali shadow"
+                  className="text-[11px] font-bold bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg transition font-bengali shadow cursor-pointer active:scale-95"
                 >
                   পোর্টালে ফিরে যান
                 </Link>
@@ -1525,7 +1525,7 @@ export default function PublicHomePage() {
 
       {/* Auto-Logout Completed Notification Toast */}
       {logoutAlert && (
-        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-50 bg-slate-900 text-white border-2 border-red-500 shadow-2xl rounded-2xl p-4 sm:max-w-sm animate-in fade-in slide-in-from-bottom-3 duration-200 safe-pb">
+        <div className="fixed bottom-20 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-auto z-50 bg-slate-900 text-white border-2 border-red-500 shadow-2xl rounded-2xl p-4 sm:max-w-sm animate-in fade-in slide-in-from-bottom-3 duration-200 safe-pb">
           <div className="flex items-start gap-3">
             <div className="w-8 h-8 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center shrink-0">
               <ShieldAlert className="w-4 h-4" />
@@ -1538,13 +1538,13 @@ export default function PublicHomePage() {
               <div className="flex justify-end gap-2 mt-2.5">
                 <button
                   onClick={() => setLogoutAlert(null)}
-                  className="text-[10px] font-bold text-slate-400 hover:text-white px-2 py-0.5 rounded transition font-bengali"
+                  className="text-[10px] font-bold text-slate-400 hover:text-white px-2 py-0.5 rounded transition font-bengali cursor-pointer"
                 >
                   ঠিক আছে
                 </button>
                 <Link
                   href="/login"
-                  className="text-[10px] font-bold bg-amber-500 hover:bg-amber-400 text-slate-900 px-2.5 py-1 rounded-lg transition font-bengali"
+                  className="text-[10px] font-bold bg-amber-500 hover:bg-amber-400 text-slate-900 px-2.5 py-1 rounded-lg transition font-bengali cursor-pointer active:scale-95"
                 >
                   পুনরায় লগইন করুন
                 </Link>
