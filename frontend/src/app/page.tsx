@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { 
   Clock, Phone, Mail, Calendar, MapPin, ChevronRight, ChevronLeft,
   Bell, Menu, X, Download, ExternalLink, GraduationCap, FileText, CreditCard,
-  Shield, ShieldAlert, LogOut, Users, User
+  Shield, ShieldAlert, LogOut, User
 } from 'lucide-react';
 import { api, INITIAL_NOTICES, INITIAL_CLASSES } from '@/lib/api';
 import StudentForm, { StudentFormData } from '@/components/shared/StudentForm';
@@ -359,9 +359,9 @@ export default function PublicHomePage() {
           <Link href="/" className="flex items-center gap-3 group text-left">
             <div className="relative">
               <img 
-                src="/logo.png" 
+                src="/school_logo.jpeg" 
                 alt="Bornomala Ideal School Logo" 
-                className="w-12 h-12 sm:w-14 sm:h-14 object-contain drop-shadow-md group-hover:scale-105 transition transform duration-300"
+                className="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-contain bg-white p-0.5 border border-slate-200 dark:border-slate-700 shadow-sm group-hover:scale-105 transition transform duration-300"
               />
             </div>
             <div>
@@ -729,16 +729,89 @@ export default function PublicHomePage() {
         </div>
       </section>
 
-      {/* 7. MANAGING COMMITTEE (LEFT) + PRESIDENT, HEADMASTER & CALENDAR (RIGHT) */}
+      {/* 7. LEADERSHIP MESSAGES (TOP ON MOBILE/TABLET, TOP-RIGHT ON DESKTOP) + MANAGING COMMITTEE (LEFT ON DESKTOP) + CALENDAR (BOTTOM) */}
       <section className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-12 sm:py-14">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-6 lg:gap-7 items-stretch">
 
-          {/* LEFT COLUMN (7 Cols): Bornomala Bohumukhi Shomobay Shomity — Full Height */}
-          <div id="committee" className="scroll-mt-16 lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-xl flex flex-col">
+          {/* 1. Leadership Messages Stack (Top on Mobile/Tablet, Top-Right on Desktop) */}
+          <div id="messages" className="scroll-mt-16 lg:col-start-8 lg:col-span-5 lg:row-start-1 flex flex-col gap-5">
+            {/* President Desk */}
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col justify-between relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-28 h-28 bg-amber-500/10 rounded-bl-full pointer-events-none" />
+              <div>
+                <div className="flex items-center gap-3.5 mb-3.5">
+                  <div className="w-16 h-16 rounded-2xl overflow-hidden bg-white shadow-md border-2 border-amber-400 shrink-0">
+                    <img
+                      src="/committee/president.jpeg"
+                      alt="Mohammad Shaifullah"
+                      className="w-full h-full object-cover object-top"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600 bg-amber-50 dark:bg-amber-950/60 px-2.5 py-0.5 rounded-full">
+                      সভাপতির বাণী
+                    </span>
+                    <h4 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 mt-1 truncate">
+                      Mohammad Shaifullah
+                    </h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 font-bengali">
+                      সভাপতি, পরিচালনা পর্ষদ &bull; বর্ণমালা আইডিয়াল স্কুল
+                    </p>
+                  </div>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-bengali italic border-l-4 border-amber-500 pl-3.5 py-0.5">
+                  "শিক্ষাই একটি জাতির আত্মমর্যাদা ও সমৃদ্ধির প্রধান চালিকাশক্তি। বর্ণমালা আইডিয়াল স্কুল কেবল প্রাতিষ্ঠানিক সনদ প্রদানের লক্ষ্যে পরিচালিত হয় না; বরং শিক্ষার্থীদের মেধা, সৃজনশীলতা, দেশপ্রেম ও নৈতিক মূল্যবোধের সমন্বয়ে একবিংশ শতাব্দীর আলোকিত মানুষ হিসেবে গড়ে তুলতে আমরা প্রতিজ্ঞাবদ্ধ।"
+                </p>
+              </div>
+              <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center text-[11px]">
+                <span className="text-slate-400 font-semibold font-outfit">President &bull; Khagrachari Sadar, Khagrachari</span>
+              </div>
+            </div>
+
+            {/* Headmaster Desk */}
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col justify-between relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-28 h-28 bg-blue-500/10 rounded-bl-full pointer-events-none" />
+              <div>
+                <div className="flex items-center gap-3.5 mb-3.5">
+                  <div className="w-16 h-16 rounded-2xl overflow-hidden bg-white shadow-md border-2 border-blue-400 shrink-0">
+                    <img
+                      src="/committee/headmaster.jpeg"
+                      alt="Shagatom Dewan"
+                      className="w-full h-full object-cover object-top"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 rounded-full">
+                      প্রধান শিক্ষকের বাণী
+                    </span>
+                    <h4 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 mt-1 truncate">
+                      Shagatom Dewan
+                    </h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 font-bengali">
+                      প্রতিষ্ঠান প্রধান
+                    </p>
+                  </div>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-bengali italic border-l-4 border-blue-600 pl-3.5 py-0.5">
+                  "সম্মানিত অভিভাবক ও প্রিয় শিক্ষার্থীবৃন্দ, বর্ণমালা আইডিয়াল স্কুলে আপনাদের সকলকে আন্তরিক শুভেচ্ছা। ২০১৬ সালে প্রতিষ্ঠিত এ বিদ্যাপীঠ খাগড়াছড়ির অন্যতম শ্রেষ্ঠ শিক্ষাপ্রতিষ্ঠান। আমরা প্রতিটি শিক্ষার্থীর অন্তর্নিহিত সুপ্ত প্রতিভা বিকশিত করতে নিরলস কাজ করে যাচ্ছি।"
+                </p>
+              </div>
+              <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center text-[11px]">
+                <span className="text-slate-400 font-semibold font-outfit">Headmaster&apos;s Secretariat &bull; Bornomala Ideal School</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Bornomala Bohumukhi Shomobay Shomity (Middle on Mobile/Tablet, Full-Height Left Column on Desktop) */}
+          <div id="committee" className="scroll-mt-16 lg:col-start-1 lg:col-span-7 lg:row-start-1 lg:row-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-xl flex flex-col">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#0f2e5a] to-blue-600 text-white flex items-center justify-center shadow shrink-0">
-                  <Users className="w-5 h-5" />
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden bg-white border border-slate-200 shadow-sm p-0.5 shrink-0 flex items-center justify-center">
+                  <img
+                    src="/committee_logo.jpeg"
+                    alt="Bornomala Bohumukhi Shomobay Shomity Logo"
+                    className="w-full h-full object-contain rounded-full"
+                  />
                 </div>
                 <div>
                   <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 rounded-full font-bengali">
@@ -818,208 +891,134 @@ export default function PublicHomePage() {
             </div>
           </div>
 
-          {/* RIGHT COLUMN (5 Cols): President (Top) -> Headmaster (Middle) -> Academic Calendar (Bottom) */}
-          <div className="lg:col-span-5 flex flex-col gap-6">
-            
-            {/* Leadership Messages Stack */}
-            <div id="messages" className="scroll-mt-16 flex flex-col gap-5">
-              {/* 1. President Desk */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col justify-between relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-28 h-28 bg-amber-500/10 rounded-bl-full pointer-events-none" />
-                <div>
-                  <div className="flex items-center gap-3.5 mb-3.5">
-                    <div className="w-16 h-16 rounded-2xl overflow-hidden bg-white shadow-md border-2 border-amber-400 shrink-0">
-                      <img
-                        src="/committee/president.jpeg"
-                        alt="Mohammad Shaifullah"
-                        className="w-full h-full object-cover object-top"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600 bg-amber-50 dark:bg-amber-950/60 px-2.5 py-0.5 rounded-full">
-                        সভাপতির বাণী
-                      </span>
-                      <h4 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 mt-1 truncate">
-                        Mohammad Shaifullah
-                      </h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 font-bengali">
-                        সভাপতি, পরিচালনা পর্ষদ &bull; বর্ণমালা আইডিয়াল স্কুল
-                      </p>
-                    </div>
+          {/* 3. Academic Calendar & Events (Bottom on Mobile/Tablet, Bottom-Right on Desktop) */}
+          <div id="calendar" className="scroll-mt-16 lg:col-start-8 lg:col-span-5 lg:row-start-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col justify-between">
+            <div>
+              <div className="flex flex-wrap justify-between items-center gap-3 mb-5 pb-3.5 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-600 flex items-center justify-center shrink-0">
+                    <Calendar className="w-4 h-4" />
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-bengali italic border-l-4 border-amber-500 pl-3.5 py-0.5">
-                    "শিক্ষাই একটি জাতির আত্মমর্যাদা ও সমৃদ্ধির প্রধান চালিকাশক্তি। বর্ণমালা আইডিয়াল স্কুল কেবল প্রাতিষ্ঠানিক সনদ প্রদানের লক্ষ্যে পরিচালিত হয় না; বরং শিক্ষার্থীদের মেধা, সৃজনশীলতা, দেশপ্রেম ও নৈতিক মূল্যবোধের সমন্বয়ে একবিংশ শতাব্দীর আলোকিত মানুষ হিসেবে গড়ে তুলতে আমরা প্রতিজ্ঞাবদ্ধ।"
-                  </p>
-                </div>
-                <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center text-[11px]">
-                  <span className="text-slate-400 font-semibold font-outfit">President &bull; Khagrachari Sadar, Khagrachari</span>
-                </div>
-              </div>
-
-              {/* 2. Headmaster Desk */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col justify-between relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-28 h-28 bg-blue-500/10 rounded-bl-full pointer-events-none" />
-                <div>
-                  <div className="flex items-center gap-3.5 mb-3.5">
-                    <div className="w-16 h-16 rounded-2xl overflow-hidden bg-white shadow-md border-2 border-blue-400 shrink-0">
-                      <img
-                        src="/committee/headmaster.jpeg"
-                        alt="Shagatom Dewan"
-                        className="w-full h-full object-cover object-top"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 rounded-full">
-                        প্রধান শিক্ষকের বাণী
-                      </span>
-                      <h4 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 mt-1 truncate">
-                        Shagatom Dewan
-                      </h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 font-bengali">
-                        প্রতিষ্ঠান প্রধান
-                      </p>
-                    </div>
-                  </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-bengali italic border-l-4 border-blue-600 pl-3.5 py-0.5">
-                    "সম্মানিত অভিভাবক ও প্রিয় শিক্ষার্থীবৃন্দ, বর্ণমালা আইডিয়াল স্কুলে আপনাদের সকলকে আন্তরিক শুভেচ্ছা। ২০১৬ সালে প্রতিষ্ঠিত এ বিদ্যাপীঠ খাগড়াছড়ির অন্যতম শ্রেষ্ঠ শিক্ষাপ্রতিষ্ঠান। আমরা প্রতিটি শিক্ষার্থীর অন্তর্নিহিত সুপ্ত প্রতিভা বিকশিত করতে নিরলস কাজ করে যাচ্ছি।"
-                  </p>
-                </div>
-                <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center text-[11px]">
-                  <span className="text-slate-400 font-semibold font-outfit">Headmaster&apos;s Secretariat &bull; Bornomala Ideal School</span>
-                </div>
-              </div>
-            </div>
-
-            {/* 3. Academic Calendar & Events */}
-            <div id="calendar" className="scroll-mt-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl flex-1 flex flex-col justify-between">
-              <div>
-                <div className="flex flex-wrap justify-between items-center gap-3 mb-5 pb-3.5 border-b border-slate-100 dark:border-slate-800">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-600 flex items-center justify-center shrink-0">
-                      <Calendar className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h4 className="text-base sm:text-lg font-extrabold text-[#0f2e5a] dark:text-blue-400 font-bengali">
-                        একাডেমিক ক্যালেন্ডার
-                      </h4>
-                      <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                        লাইভ রিয়েলটাইম
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1 flex-wrap">
-                    <button 
-                      onClick={handlePrevCalMonth} 
-                      className="p-2 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-700 dark:text-slate-300"
-                      title="পূর্ববর্তী মাস"
-                      aria-label="Previous month"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                    <span className="text-xs font-bold px-2 text-[#0f2e5a] dark:text-blue-300 font-bengali min-w-[96px] sm:min-w-[110px] text-center">
-                      {bnMonths[calMonth]} {toBnDigits(calYear)}
+                  <div>
+                    <h4 className="text-base sm:text-lg font-extrabold text-[#0f2e5a] dark:text-blue-400 font-bengali">
+                      একাডেমিক ক্যালেন্ডার
+                    </h4>
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                      লাইভ রিয়েলটাইম
                     </span>
-                    <button 
-                      onClick={handleNextCalMonth} 
-                      className="p-2 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-700 dark:text-slate-300"
-                      title="পরবর্তী মাস"
-                      aria-label="Next month"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 flex-wrap">
+                  <button 
+                    onClick={handlePrevCalMonth} 
+                    className="p-2 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-700 dark:text-slate-300"
+                    title="পূর্ববর্তী মাস"
+                    aria-label="Previous month"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <span className="text-xs font-bold px-2 text-[#0f2e5a] dark:text-blue-300 font-bengali min-w-[96px] sm:min-w-[110px] text-center">
+                    {bnMonths[calMonth]} {toBnDigits(calYear)}
+                  </span>
+                  <button 
+                    onClick={handleNextCalMonth} 
+                    className="p-2 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-700 dark:text-slate-300"
+                    title="পরবর্তী মাস"
+                    aria-label="Next month"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={handleJumpToToday}
+                    className="ml-1 text-[11px] font-bold bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 text-blue-700 dark:text-blue-300 px-2.5 py-1.5 rounded-lg border border-blue-200 dark:border-blue-800 transition font-bengali"
+                    title="আজকের দিনে ফিরে যান"
+                  >
+                    আজ
+                  </button>
+                </div>
+              </div>
+
+              {/* Calendar Grid */}
+              <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center mb-4">
+                {bnDays.map((d, idx) => (
+                  <div key={d} className={`text-[11px] font-bold py-1 font-bengali ${idx === 5 ? 'text-red-500' : 'text-slate-400'}`}>
+                    {d}
+                  </div>
+                ))}
+                
+                {/* Empty padding slots before day 1 */}
+                {Array.from({ length: firstDayIndex }).map((_, i) => (
+                  <div key={`empty-${i}`} className="h-9"></div>
+                ))}
+
+                {/* Days of Current Month */}
+                {Array.from({ length: totalDaysInMonth }, (_, i) => i + 1).map(day => {
+                  const isToday = isCurrentMonth && day === realTodayDate;
+                  const isSelected = day === selectedDay;
+                  const dayOfWeek = new Date(calYear, calMonth, day).getDay();
+                  const isFriday = dayOfWeek === 5;
+                  const isExam = day === 15 || day === 22;
+                  const isMeeting = day === 28;
+
+                  return (
                     <button
-                      onClick={handleJumpToToday}
-                      className="ml-1 text-[11px] font-bold bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 text-blue-700 dark:text-blue-300 px-2.5 py-1.5 rounded-lg border border-blue-200 dark:border-blue-800 transition font-bengali"
-                      title="আজকের দিনে ফিরে যান"
+                      key={day}
+                      onClick={() => handleSelectDay(day)}
+                      className={`h-9 rounded-xl text-xs font-bold flex flex-col items-center justify-center transition relative ${
+                        isToday 
+                          ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30 font-black ring-2 ring-blue-400' 
+                          : isSelected
+                          ? 'bg-amber-500 text-[#0f2e5a] shadow font-black ring-2 ring-amber-400'
+                          : isExam
+                          ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+                          : isFriday
+                          ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-300'
+                          : isMeeting
+                          ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                          : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
+                      }`}
                     >
-                      আজ
+                      <span>{day}</span>
+                      {isToday && (
+                        <span className="w-1 h-1 rounded-full bg-white absolute bottom-1"></span>
+                      )}
                     </button>
-                  </div>
-                </div>
-
-                {/* Calendar Grid */}
-                <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center mb-4">
-                  {bnDays.map((d, idx) => (
-                    <div key={d} className={`text-[11px] font-bold py-1 font-bengali ${idx === 5 ? 'text-red-500' : 'text-slate-400'}`}>
-                      {d}
-                    </div>
-                  ))}
-                  
-                  {/* Empty padding slots before day 1 */}
-                  {Array.from({ length: firstDayIndex }).map((_, i) => (
-                    <div key={`empty-${i}`} className="h-9"></div>
-                  ))}
-
-                  {/* Days of Current Month */}
-                  {Array.from({ length: totalDaysInMonth }, (_, i) => i + 1).map(day => {
-                    const isToday = isCurrentMonth && day === realTodayDate;
-                    const isSelected = day === selectedDay;
-                    const dayOfWeek = new Date(calYear, calMonth, day).getDay();
-                    const isFriday = dayOfWeek === 5;
-                    const isExam = day === 15 || day === 22;
-                    const isMeeting = day === 28;
-
-                    return (
-                      <button
-                        key={day}
-                        onClick={() => handleSelectDay(day)}
-                        className={`h-9 rounded-xl text-xs font-bold flex flex-col items-center justify-center transition relative ${
-                          isToday 
-                            ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30 font-black ring-2 ring-blue-400' 
-                            : isSelected
-                            ? 'bg-amber-500 text-[#0f2e5a] shadow font-black ring-2 ring-amber-400'
-                            : isExam
-                            ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-                            : isFriday
-                            ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-300'
-                            : isMeeting
-                            ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                            : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
-                        }`}
-                      >
-                        <span>{day}</span>
-                        {isToday && (
-                          <span className="w-1 h-1 rounded-full bg-white absolute bottom-1"></span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Event Details Card */}
-                <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-2xl p-3.5 mt-3">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${
-                      selectedEvent.type === 'exam' ? 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300' :
-                      selectedEvent.type === 'holiday' ? 'bg-rose-100 text-rose-700 dark:bg-rose-900 dark:text-rose-300' :
-                      selectedEvent.type === 'meeting' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300' :
-                      'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300'
-                    }`}>
-                      {selectedEvent.type === 'exam' ? 'পরীক্ষা' : selectedEvent.type === 'holiday' ? 'ছুটি' : selectedEvent.type === 'meeting' ? 'সভা / ক্লাব' : 'একাডেমিক'}
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-bengali">ইভেন্ট বিবরণী</span>
-                  </div>
-                  <h5 className="font-bold text-sm text-slate-800 dark:text-slate-100 font-bengali">
-                    {selectedEvent.title}
-                  </h5>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-bengali">
-                    {selectedEvent.meta}
-                  </p>
-                </div>
+                  );
+                })}
               </div>
 
-              <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-center">
-                <button 
-                  onClick={() => alert("বার্ষিক ক্যালেন্ডার ২০২৬ (PDF) ডাউনলোড হচ্ছে...")}
-                  className="w-full py-2 bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>সম্পূর্ণ একাডেমিক ক্যালেন্ডার (PDF) ডাউনলোড</span>
-                </button>
+              {/* Event Details Card */}
+              <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-2xl p-3.5 mt-3">
+                <div className="flex items-center justify-between mb-1">
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase ${
+                    selectedEvent.type === 'exam' ? 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300' :
+                    selectedEvent.type === 'holiday' ? 'bg-rose-100 text-rose-700 dark:bg-rose-900 dark:text-rose-300' :
+                    selectedEvent.type === 'meeting' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300' :
+                    'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300'
+                  }`}>
+                    {selectedEvent.type === 'exam' ? 'পরীক্ষা' : selectedEvent.type === 'holiday' ? 'ছুটি' : selectedEvent.type === 'meeting' ? 'সভা / ক্লাব' : 'একাডেমিক'}
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-bengali">ইভেন্ট বিবরণী</span>
+                </div>
+                <h5 className="font-bold text-sm text-slate-800 dark:text-slate-100 font-bengali">
+                  {selectedEvent.title}
+                </h5>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-bengali">
+                  {selectedEvent.meta}
+                </p>
               </div>
             </div>
 
+            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-center">
+              <button 
+                onClick={() => alert("বার্ষিক ক্যালেন্ডার ২০২৬ (PDF) ডাউনলোড হচ্ছে...")}
+                className="w-full py-2 bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>সম্পূর্ণ একাডেমিক ক্যালেন্ডার (PDF) ডাউনলোড</span>
+              </button>
+            </div>
           </div>
 
         </div>
@@ -1274,9 +1273,9 @@ export default function PublicHomePage() {
             {/* Col 2: School Logo & Name */}
             <div className="flex flex-col items-center text-center">
               <img 
-                src="/logo.png" 
+                src="/school_logo.jpeg" 
                 alt="Bornomala Ideal School Logo" 
-                className="w-20 h-20 object-contain drop-shadow-md mb-2.5"
+                className="w-20 h-20 rounded-full object-contain bg-white p-1 drop-shadow-md mb-2.5"
               />
               <h5 className="text-lg sm:text-xl font-extrabold text-white font-bengali leading-tight">
                 বর্ণমালা আইডিয়াল স্কুল

@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: "Bornomala Ideal School - Smart School Management System (SMS & ERP)",
   description: "Comprehensive School Management ERP platform for Bornomala Ideal School, Mahadibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400. Featuring student tracking, fee collection, attendance, and role portals.",
   icons: {
-    icon: "/logo.png",
+    icon: "/school_logo.jpeg",
   },
 };
 

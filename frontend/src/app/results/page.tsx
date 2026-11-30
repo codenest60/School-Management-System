@@ -261,7 +261,7 @@ export default function PublicResultsPage() {
       <header className="bg-gradient-to-r from-emerald-950 via-emerald-800 to-teal-700 text-white py-3.5 px-4 sm:px-6 shadow-md print:hidden">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-3">
-            <img src="/logo.png" alt="Logo" className="w-10 h-10 object-contain bg-white rounded-xl p-1 shadow" />
+            <img src="/school_logo.jpeg" alt="Logo" className="w-10 h-10 object-contain bg-white rounded-full p-0.5 shadow" />
             <div>
               <h1 className="text-base sm:text-lg font-extrabold font-bengali leading-tight">
                 বর্ণমালা আইডিয়াল স্কুল &bull; পরীক্ষার ফলাফল
@@ -466,7 +466,7 @@ export default function PublicResultsPage() {
               {/* School Header */}
               <div className="text-center border-b-2 border-emerald-700 dark:border-slate-700 pb-5 space-y-1.5">
                 <div className="flex items-center justify-center gap-3">
-                  <img src="/logo.png" alt="Logo" className="w-12 h-12 object-contain" />
+                  <img src="/school_logo.jpeg" alt="Logo" className="w-12 h-12 rounded-full object-contain bg-white p-0.5" />
                   <div className="text-left">
                     <h3 className="text-xl sm:text-2xl font-black text-emerald-900 dark:text-white font-bengali print:text-emerald-900">
                       বর্ণমালা আইডিয়াল স্কুল (Bornomala Ideal School)

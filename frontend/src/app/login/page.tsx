@@ -138,7 +138,7 @@ export default function LoginPage() {
           </Link>
 
           <div className="flex items-center gap-3 mb-3 md:mb-6">
-            <img src="/logo.png" alt="Logo" className="w-11 h-11 md:w-12 md:h-12 object-contain shrink-0" />
+            <img src="/school_logo.jpeg" alt="Logo" className="w-11 h-11 md:w-12 md:h-12 rounded-full object-contain bg-white p-0.5 shrink-0" />
             <div className="min-w-0">
               <h2 className="text-lg sm:text-xl font-extrabold tracking-tight">Bornomala Ideal School</h2>
               <p className="text-xs text-blue-200 font-bengali">বর্ণমালা আইডিয়াল স্কুল • ESTD 2016</p>
