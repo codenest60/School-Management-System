@@ -472,7 +472,7 @@ export default function PublicResultsPage() {
                       বর্ণমালা আইডিয়াল স্কুল (Bornomala Ideal School)
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Mahadibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400 &bull; EIIN: 134215
+                      Mehedibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400 &bull; EIIN: 0 &bull; Code: 0
                     </p>
                   </div>
                 </div>

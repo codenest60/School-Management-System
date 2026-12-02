@@ -1,5 +1,7 @@
+const crypto = require('crypto');
 const FeeInvoice = require('../models/FeeInvoice');
 const FeeStructure = require('../models/FeeStructure');
+const ExamFee = require('../models/ExamFee');
 const Payment = require('../models/Payment');
 const Expense = require('../models/Expense');
 const Student = require('../models/Student');
@@ -27,7 +29,7 @@ async function recordFinanceAudit(req, action, resource, resourceId, details) {
     resource,
     resourceId: resourceId ? String(resourceId) : null,
     details: details || null,
-    ip: req.ip || req.headers['x-forwarded-for'] || null,
+    ip: req.ip || req.headers?.['x-forwarded-for'] || null,
     timestamp: new Date().toISOString()
   };
   runtimeStore.auditLogs.unshift(entry);
@@ -163,27 +165,46 @@ exports.updateFeeStructures = async (req, res) => {
     }
 
     const normalized = structures.map((s, idx) => {
-      const tuition = Number(s.tuition) || 0;
-      const exam = Number(s.exam) || 0;
-      const transport = Number(s.transport) || 0;
-      const computer = Number(s.computer) || 0;
-      const lab = Number(s.lab) || 0;
-      const other = Number(s.other) || 0;
+      const tuition = Math.max(0, Number(s.tuition) || 0);
+      const hasCustomList = Array.isArray(s.customFees);
+      const customFees = hasCustomList
+        ? s.customFees
+            .filter(cf => String(cf?.name || '').trim().length > 0)
+            .map((cf, cIdx) => ({
+              id: String(cf.id || `cf-${idx + 1}-${cIdx + 1}-${Date.now().toString().slice(-4)}`),
+              name: String(cf.name).trim(),
+              amount: Math.max(0, Number(cf.amount) || 0)
+            }))
+        : [];
+      const customTotal = customFees.reduce((sum, cf) => sum + cf.amount, 0);
+      const exam = Math.max(0, Number(s.exam) || 0);
+      const transport = hasCustomList ? 0 : Math.max(0, Number(s.transport) || 0);
+      const computer = hasCustomList ? 0 : Math.max(0, Number(s.computer) || 0);
+      const lab = hasCustomList ? 0 : Math.max(0, Number(s.lab) || 0);
+      const other = hasCustomList ? 0 : Math.max(0, Number(s.other) || 0);
+      const total = hasCustomList
+        ? tuition + customTotal
+        : tuition + exam + transport + computer + lab + other;
+
       return {
-        key: s.key || `group-${idx + 1}`,
-        classGroup: String(s.classGroup || `Group ${idx + 1}`).trim(),
+        key: s.key || (s.classId ? `class-${s.classId}` : `group-${idx + 1}`),
+        classId: s.classId ? String(s.classId) : undefined,
+        classGroup: String(s.classGroup || (s.classId ? `Class ${s.classId}` : `Group ${idx + 1}`)).trim(),
         tuition,
+        customFees,
         exam,
         transport,
         computer,
         lab,
         other,
-        total: tuition + exam + transport + computer + lab + other,
-        order: idx + 1
+        total,
+        order: Number(s.order) || idx + 1
       };
     });
 
     if (runtimeStore.isDbConnected()) {
+      const activeKeys = normalized.map(item => item.key);
+      await FeeStructure.deleteMany({ key: { $nin: activeKeys } });
       for (const item of normalized) {
         await FeeStructure.findOneAndUpdate(
           { key: item.key },
@@ -198,6 +219,73 @@ exports.updateFeeStructures = async (req, res) => {
     }
 
     runtimeStore.feeStructures = normalized;
+    res.json({ success: true, data: normalized });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+exports.getExamFees = async (req, res) => {
+  try {
+    if (runtimeStore.isDbConnected()) {
+      const rows = await ExamFee.find().sort({ order: 1, createdAt: 1 }).lean();
+      return res.json({ success: true, data: rows });
+    }
+    res.json({ success: true, data: runtimeStore.examFees || [] });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+exports.updateExamFees = async (req, res) => {
+  try {
+    const { examFees } = req.body;
+    if (!Array.isArray(examFees)) {
+      return res.status(400).json({ success: false, message: 'examFees array is required' });
+    }
+
+    const normalized = examFees
+      .filter(ex => String(ex?.examType || ex?.examName || '').trim().length > 0)
+      .map((ex, idx) => {
+        const examType = ex.examType === 'Annual' || String(ex.examName || '').toLowerCase().includes('annual')
+          ? 'Annual'
+          : 'Half Yearly';
+        const classId = ex.classId ? String(ex.classId).trim() : 'all';
+        const className = ex.className
+          ? String(ex.className).trim()
+          : classId === 'all'
+          ? 'All Classes'
+          : `Class ${classId}`;
+        return {
+          id: String(ex.id || `EXMF-${classId}-${examType === 'Annual' ? 'AN' : 'HY'}-${idx + 1}`),
+          classId,
+          className,
+          examType,
+          examName: String(ex.examName || examType).trim(),
+          amount: Math.max(0, Number(ex.amount) || 0),
+          order: idx + 1,
+          academicYear: String(ex.academicYear || '2026'),
+          isActive: ex.isActive !== false
+        };
+      });
+
+    if (runtimeStore.isDbConnected()) {
+      const activeIds = normalized.map(item => item.id);
+      await ExamFee.deleteMany({ id: { $nin: activeIds } });
+      for (const item of normalized) {
+        await ExamFee.findOneAndUpdate(
+          { id: item.id },
+          { $set: item },
+          { upsert: true, new: true }
+        );
+      }
+      const saved = await ExamFee.find().sort({ order: 1 }).lean();
+      runtimeStore.examFees = saved;
+      await recordFinanceAudit(req, 'EXAM_FEES_UPDATED', 'ExamFee', 'all', `Updated ${saved.length} exam fee definitions`);
+      return res.json({ success: true, data: saved });
+    }
+
+    runtimeStore.examFees = normalized;
     res.json({ success: true, data: normalized });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
@@ -219,7 +307,13 @@ exports.createPayment = async (req, res) => {
       method = 'Cash',
       trxId,
       remarks,
-      items
+      items,
+      paidMonths = [],
+      paidExams = [],
+      anyAmount = 0,
+      anyNote = '',
+      academicYear = '2026',
+      paymentDateIso
     } = req.body;
 
     if (!studentId || !studentName) {
@@ -239,6 +333,7 @@ exports.createPayment = async (req, res) => {
     const parsedBase = Number(baseAmount !== undefined ? baseAmount : amount);
     const parsedFine = Number(lateFine) || 0;
     const parsedDiscount = Number(discount) || 0;
+    const parsedAnyAmount = Math.max(0, Number(anyAmount) || 0);
 
     if (!Number.isFinite(parsedBase) || parsedBase <= 0 || parsedBase > 5000000) {
       return res.status(400).json({
@@ -262,10 +357,15 @@ exports.createPayment = async (req, res) => {
     }
 
     const trimmedTrxId = typeof trxId === 'string' ? trxId.trim() : '';
-    if (method !== 'Cash' && trimmedTrxId.length < 4) {
+    const isBoxPayment =
+      (Array.isArray(paidMonths) && paidMonths.length > 0) ||
+      (Array.isArray(paidExams) && paidExams.length > 0) ||
+      parsedAnyAmount > 0;
+
+    if (!isBoxPayment && method !== 'Cash' && trimmedTrxId.length > 0 && trimmedTrxId.length < 4) {
       return res.status(400).json({
         success: false,
-        message: `Transaction ID (minimum 4 characters) is required for ${method} payments`
+        message: `Transaction ID must be at least 4 characters for ${method} payments`
       });
     }
 
@@ -284,7 +384,7 @@ exports.createPayment = async (req, res) => {
     }
 
     let dbInv = null;
-    if (dbOk) {
+    if (dbOk && !isBoxPayment) {
       if (invoiceId) {
         dbInv = await FeeInvoice.findOne({ invoiceId });
       }
@@ -292,12 +392,14 @@ exports.createPayment = async (req, res) => {
         dbInv = await FeeInvoice.findOne({ studentId });
       }
     }
-    const runtimeInv = runtimeStore.invoices.find(
-      i => (invoiceId && i.invoiceId === invoiceId) || i.studentId === studentId
-    );
+    const runtimeInv = !isBoxPayment
+      ? runtimeStore.invoices.find(
+          i => (invoiceId && i.invoiceId === invoiceId) || i.studentId === studentId
+        )
+      : null;
     const targetInv = dbOk ? dbInv : runtimeInv;
 
-    if (targetInv) {
+    if (targetInv && !isBoxPayment) {
       if ((targetInv.dueAmount || 0) <= 0) {
         return res.status(400).json({
           success: false,
@@ -313,9 +415,10 @@ exports.createPayment = async (req, res) => {
     }
 
     const receiptNo = `REC-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}`;
+    const securityCode = String(crypto.randomInt(10000000, 100000000));
     const receivedBy = req.user?.name
       ? `${req.user.name} (${req.user.role})`
-      : 'Authorized Accountant';
+      : (req.body.receivedBy || 'Authorized Accountant');
     const createdByUserId = req.user?.userId || req.user?.id || 'system';
     const dateStr = new Date().toLocaleString('en-US', {
       timeZone: 'Asia/Dhaka',
@@ -325,11 +428,13 @@ exports.createPayment = async (req, res) => {
       hour: '2-digit',
       minute: '2-digit'
     });
+    const todayIso = paymentDateIso || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
     const finalTrxId =
-      trimmedTrxId || `${method.toUpperCase()}-CTR-${Date.now().toString().slice(-6)}`;
+      trimmedTrxId || `${method.toUpperCase()}-${securityCode}`;
 
     const integrityHash = runtimeStore.computeIntegrityHash({
       receiptNo,
+      securityCode,
       invoiceId: invoiceId || targetInv?.invoiceId || 'DIRECT',
       studentId,
       baseAmount: parsedBase,
@@ -339,10 +444,11 @@ exports.createPayment = async (req, res) => {
     });
 
     const newDue = targetInv ? Math.max(0, (targetInv.dueAmount || 0) - parsedBase) : 0;
-    const resolvedInvoiceId = invoiceId || targetInv?.invoiceId || `INV-2026-${studentId.slice(-3)}`;
+    const resolvedInvoiceId = invoiceId || targetInv?.invoiceId || `INV-${academicYear}-${studentId.slice(-3)}`;
 
     const paymentPayload = {
       receiptNo,
+      securityCode,
       invoiceId: resolvedInvoiceId,
       studentId,
       studentName,
@@ -355,16 +461,22 @@ exports.createPayment = async (req, res) => {
       method,
       trxId: finalTrxId,
       date: dateStr,
+      paymentDateIso: todayIso,
+      academicYear: String(academicYear || '2026'),
+      paidMonths: Array.isArray(paidMonths) ? paidMonths.map(String) : [],
+      paidExams: Array.isArray(paidExams) ? paidExams.map(String) : [],
+      anyAmount: parsedAnyAmount,
+      anyNote: typeof anyNote === 'string' ? anyNote.trim().slice(0, 200) : '',
       remarks: typeof remarks === 'string' ? remarks.slice(0, 300) : '',
       receivedBy,
       createdByUserId,
       integrityHash,
       status: 'Confirmed',
-      items: items || targetInv?.items || [{ name: 'Tuition Fee', amount: parsedBase }],
+      items: Array.isArray(items) && items.length > 0
+        ? items
+        : targetInv?.items || [{ name: 'Tuition Fee', amount: parsedBase }],
       dueRemaining: newDue
     };
-
-    const todayIso = new Date().toISOString().split('T')[0];
 
     if (dbOk) {
       await Payment.create(paymentPayload);
@@ -468,7 +580,7 @@ exports.createExpense = async (req, res) => {
   try {
     const {
       title,
-      category = 'Supplies & Other',
+      category,
       amount,
       paymentMethod = 'Cash',
       expenseDate,
@@ -476,19 +588,30 @@ exports.createExpense = async (req, res) => {
       notes
     } = req.body;
 
-    if (!title || typeof title !== 'string' || title.trim().length < 3) {
+    const rawNote = typeof notes === 'string' ? notes.trim() : '';
+    const resolvedTitle = (typeof title === 'string' && title.trim()) || rawNote;
+    if (!resolvedTitle) {
       return res.status(400).json({
         success: false,
-        message: 'Expense title must be at least 3 characters'
+        message: 'Expense note or title is required'
       });
     }
 
-    if (!VALID_EXPENSE_CATEGORIES.includes(category)) {
-      return res.status(400).json({
-        success: false,
-        message: `Invalid category. Allowed: ${VALID_EXPENSE_CATEGORIES.join(', ')}`
-      });
-    }
+    const catLookup = {
+      teacher: 'Teacher Salaries',
+      'teacher salaries': 'Teacher Salaries',
+      'staff salaries': 'Staff Salaries',
+      staff: 'Staff Salaries',
+      utilities: 'Utilities',
+      events: 'Events & Exam',
+      'events & exam': 'Events & Exam',
+      maintenance: 'Maintenance',
+      infrastructure: 'Infrastructure',
+      'supplies & other': 'Supplies & Other'
+    };
+    const resolvedCategory = VALID_EXPENSE_CATEGORIES.includes(category)
+      ? category
+      : catLookup[String(category || resolvedTitle).trim().toLowerCase()] || 'Supplies & Other';
 
     const parsedAmount = Number(amount);
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > 50000000) {
@@ -505,30 +628,42 @@ exports.createExpense = async (req, res) => {
       });
     }
 
-    const dateVal = expenseDate || new Date().toISOString().split('T')[0];
+    const dateVal = expenseDate || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
     const voucherNo = `EXP-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}`;
     const recordedBy = req.user?.name || 'Authorized Officer';
     const recordedByRole = req.user?.role || 'Accountant';
     const recordedByUserId = req.user?.userId || req.user?.id || 'system';
 
+    let nextSerial = 1;
+    if (runtimeStore.isDbConnected()) {
+      const latest = await Expense.findOne().sort({ serialNo: -1, createdAt: -1 }).select('serialNo').lean();
+      const count = await Expense.countDocuments();
+      nextSerial = Math.max((latest?.serialNo || 0) + 1, count + 1);
+    } else {
+      const maxExisting = runtimeStore.expenses.reduce((m, e) => Math.max(m, Number(e.serialNo) || 0), 0);
+      nextSerial = Math.max(maxExisting + 1, runtimeStore.expenses.length + 1);
+    }
+
     const integrityHash = runtimeStore.computeIntegrityHash({
+      serialNo: nextSerial,
       voucherNo,
-      title: title.trim(),
-      category,
+      title: resolvedTitle,
+      category: resolvedCategory,
       amount: parsedAmount,
       expenseDate: dateVal,
       recordedByUserId
     });
 
     const expensePayload = {
+      serialNo: nextSerial,
       voucherNo,
-      title: title.trim(),
-      category,
+      title: resolvedTitle,
+      category: resolvedCategory,
       amount: parsedAmount,
       paymentMethod,
       expenseDate: dateVal,
       vendor: typeof vendor === 'string' ? vendor.trim() : '',
-      notes: typeof notes === 'string' ? notes.trim().slice(0, 300) : '',
+      notes: (rawNote || resolvedTitle).slice(0, 300),
       recordedBy,
       recordedByRole,
       recordedByUserId,
@@ -544,7 +679,7 @@ exports.createExpense = async (req, res) => {
         'EXPENSE_RECORDED',
         'Expense',
         voucherNo,
-        `Recorded expense "${title.trim()}" (${category}) of ৳${parsedAmount} via ${paymentMethod}`
+        `Recorded expense #${nextSerial} "${resolvedTitle}" (${resolvedCategory}) of ৳${parsedAmount} via ${paymentMethod}`
       );
       return res.status(201).json({ success: true, data: doc });
     }
@@ -555,7 +690,7 @@ exports.createExpense = async (req, res) => {
       'EXPENSE_RECORDED',
       'Expense',
       voucherNo,
-      `Recorded expense "${title.trim()}" (${category}) of ৳${parsedAmount} via ${paymentMethod}`
+      `Recorded expense #${nextSerial} "${resolvedTitle}" (${resolvedCategory}) of ৳${parsedAmount} via ${paymentMethod}`
     );
     res.status(201).json({ success: true, data: expensePayload });
   } catch (error) {

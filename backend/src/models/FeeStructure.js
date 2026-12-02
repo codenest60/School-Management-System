@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const feeStructureSchema = new mongoose.Schema({
   key: { type: String, required: true, unique: true },
+  classId: { type: String },
   classGroup: { type: String, required: true },
   tuition: { type: Number, default: 0 },
   exam: { type: Number, default: 0 },
@@ -9,6 +10,11 @@ const feeStructureSchema = new mongoose.Schema({
   computer: { type: Number, default: 0 },
   lab: { type: Number, default: 0 },
   other: { type: Number, default: 0 },
+  customFees: [{
+    id: { type: String },
+    name: { type: String, trim: true },
+    amount: { type: Number, default: 0 }
+  }],
   total: { type: Number, default: 0 },
   order: { type: Number, default: 0 }
 }, { timestamps: true });

@@ -5,6 +5,7 @@ const cors = require('cors');
 
 const connectDB = require('./config/db');
 const apiRoutes = require('./routes/apiRoutes');
+const { ensureSuperAdminBootstrap } = require('./controllers/authController');
 const { securityHeaders, corsOptions, sanitizeInput, createRateLimiter } = require('./middleware/securityMiddleware');
 
 const app = express();
@@ -57,6 +58,7 @@ app.use((err, req, res, next) => {
 
 async function startServer() {
   await connectDB();
+  await ensureSuperAdminBootstrap();
   app.listen(PORT, () => {
     console.log(`======================================================`);
     console.log(`🚀 Bornomala School Backend running on http://localhost:${PORT}`);

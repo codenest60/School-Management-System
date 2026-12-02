@@ -22,6 +22,12 @@ const Exam = require('../models/Exam');
 const ClassRoutine = require('../models/ClassRoutine');
 const SchoolSettings = require('../models/SchoolSettings');
 const runtimeStore = require('../config/runtimeStore');
+const {
+  encryptPassword,
+  hashPassword,
+  serializeUserForSuperAdmin
+} = require('../utils/credentialCrypto');
+const { issueAuthToken } = require('./authController');
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -67,7 +73,16 @@ function marksToGrade(pct) {
 }
 
 function today() {
-  return new Date().toISOString().slice(0, 10);
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+}
+
+function summarizeAttendanceRecords(records) {
+  const total = records.length;
+  const present = records.filter(r => r.status === 'Present').length;
+  const absent = records.filter(r => r.status === 'Absent').length;
+  const late = records.filter(r => r.status === 'Late').length;
+  const excused = records.filter(r => r.status === 'Excused').length;
+  return { total, present, absent, late, excused };
 }
 
 function normalizeAttendanceStatus(status) {
@@ -79,7 +94,7 @@ function normalizeAttendanceStatus(status) {
 
 function buildUserLookupFilter(paramId) {
   const raw = String(paramId || '').trim();
-  const conds = [{ id: raw }, { userId: raw }, { email: raw.toLowerCase() }];
+  const conds = [{ id: raw }, { userId: raw }, { phone: raw }, { email: raw.toLowerCase() }];
   if (/^[a-f0-9]{24}$/i.test(raw)) {
     conds.unshift({ _id: raw });
   }
@@ -158,32 +173,40 @@ exports.deleteSubject = async (req, res) => {
 
 exports.getAttendance = async (req, res) => {
   try {
+    const targetDate = req.query.date || (!req.query.class ? today() : null);
+
     if (!runtimeStore.isDbConnected()) {
+      const records = (runtimeStore.attendance || [])
+        .filter(r => {
+          if (targetDate && r.date !== targetDate) return false;
+          if (req.query.class && String(r.class) !== String(req.query.class)) return false;
+          if (req.query.section && String(r.section).toUpperCase() !== String(req.query.section).toUpperCase()) return false;
+          if (req.query.status && r.status !== req.query.status) return false;
+          return true;
+        })
+        .sort((a, b) => String(a.studentName || '').localeCompare(String(b.studentName || '')));
+
       return res.json({
         success: true,
-        count: 0,
-        summary: { total: 0, present: 0, absent: 0, late: 0, excused: 0 },
-        data: []
+        count: records.length,
+        summary: summarizeAttendanceRecords(records),
+        data: records
       });
     }
+
     const filter = {};
-    if (req.query.date) filter.date = req.query.date;
+    if (targetDate) filter.date = targetDate;
     if (req.query.class) filter.class = req.query.class;
     if (req.query.section) filter.section = req.query.section;
     if (req.query.status) filter.status = req.query.status;
-    if (!req.query.date && !req.query.class) {
-      filter.date = today();
-    }
 
     const records = await Attendance.find(filter).sort({ studentName: 1 }).lean();
-    const summary = {
-      total: records.length,
-      present: records.filter(r => r.status === 'Present').length,
-      absent: records.filter(r => r.status === 'Absent').length,
-      late: records.filter(r => r.status === 'Late').length,
-      excused: records.filter(r => r.status === 'Excused').length
-    };
-    res.json({ success: true, count: records.length, summary, data: records });
+    res.json({
+      success: true,
+      count: records.length,
+      summary: summarizeAttendanceRecords(records),
+      data: records
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -197,51 +220,77 @@ exports.createAttendance = async (req, res) => {
     }
 
     const resolvedDate = date || records[0]?.date || today();
-    if (!runtimeStore.isDbConnected()) {
-      return res.status(201).json({
-        success: true,
-        message: `Attendance recorded offline for ${records.length} students`,
-        upserted: records.length,
-        modified: 0
-      });
-    }
+    const resolvedTakenBy =
+      takenBy ||
+      req.user?.name ||
+      req.user?.userId ||
+      'Class Teacher';
 
-    // Look up student names in MongoDB when not provided by client
-    const studentIds = records.map(r => r.studentId).filter(Boolean);
-    const dbStudents = await Student.find({ id: { $in: studentIds } }).select('id name class section').lean();
-    const stuMap = new Map(dbStudents.map(s => [s.id, s]));
+    const dbConnected = runtimeStore.isDbConnected();
+    const stuLookupList = dbConnected
+      ? await Student.find({ id: { $in: records.map(r => r.studentId).filter(Boolean) } })
+          .select('id name class section')
+          .lean()
+      : runtimeStore.students;
+    const stuMap = new Map(stuLookupList.map(s => [s.id, s]));
 
-    const ops = records.map(r => {
+    const normalizedEntries = records.map(r => {
       const stu = stuMap.get(r.studentId);
       const recordDate = r.date || resolvedDate;
       return {
-        updateOne: {
-          filter: { studentId: r.studentId, date: recordDate },
-          update: {
-            $set: {
-              studentId: r.studentId,
-              studentName: r.studentName || stu?.name || r.studentId,
-              class: String(r.class || req.body.class || stu?.class || '10'),
-              section: r.section || req.body.section || stu?.section || 'A',
-              date: recordDate,
-              status: normalizeAttendanceStatus(r.status),
-              takenBy: takenBy || req.user?.userId || req.user?.id || 'admin',
-              subject: r.subject || null
-            }
-          },
-          upsert: true
-        }
+        studentId: r.studentId,
+        studentName: r.studentName || stu?.name || r.studentId,
+        class: String(r.class || req.body.class || stu?.class || '10'),
+        section: String(r.section || req.body.section || stu?.section || 'A').toUpperCase(),
+        date: recordDate,
+        status: normalizeAttendanceStatus(r.status),
+        takenBy: resolvedTakenBy,
+        subject: r.subject || null
       };
     });
 
+    // Always mirror into runtimeStore.attendance for fallback & instant read consistency
+    if (!Array.isArray(runtimeStore.attendance)) runtimeStore.attendance = [];
+    for (const entry of normalizedEntries) {
+      const idx = runtimeStore.attendance.findIndex(
+        a => a.studentId === entry.studentId && a.date === entry.date
+      );
+      if (idx >= 0) {
+        runtimeStore.attendance[idx] = { ...runtimeStore.attendance[idx], ...entry };
+      } else {
+        runtimeStore.attendance.push(entry);
+      }
+    }
+
+    if (!dbConnected) {
+      await audit(req, 'BULK_CREATE', 'Attendance', null,
+        `Marked attendance (in-memory) for ${normalizedEntries.length} students on ${resolvedDate}`);
+      return res.status(201).json({
+        success: true,
+        message: `Attendance recorded for ${normalizedEntries.length} students`,
+        upserted: normalizedEntries.length,
+        modified: 0,
+        data: normalizedEntries
+      });
+    }
+
+    const ops = normalizedEntries.map(entry => ({
+      updateOne: {
+        filter: { studentId: entry.studentId, date: entry.date },
+        update: { $set: entry },
+        upsert: true
+      }
+    }));
+
     const result = await Attendance.bulkWrite(ops);
     await audit(req, 'BULK_CREATE', 'Attendance', null,
-      `Marked attendance for ${records.length} students on ${resolvedDate}`);
+      `Marked attendance for ${normalizedEntries.length} students on ${resolvedDate}`);
     res.status(201).json({
       success: true,
-      message: `Attendance recorded for ${records.length} students`,
+      message: `Attendance recorded for ${normalizedEntries.length} students`,
       upserted: result.upsertedCount,
-      modified: result.modifiedCount
+      modified: result.modifiedCount,
+      data: normalizedEntries
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -250,37 +299,41 @@ exports.createAttendance = async (req, res) => {
 
 exports.getStudentAttendance = async (req, res) => {
   try {
+    const { studentId } = req.params;
     if (!runtimeStore.isDbConnected()) {
+      const records = (runtimeStore.attendance || [])
+        .filter(r => {
+          if (r.studentId !== studentId) return false;
+          if (req.query.month && !String(r.date || '').startsWith(req.query.month)) return false;
+          return true;
+        })
+        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      const counts = summarizeAttendanceRecords(records);
       return res.json({
         success: true,
-        studentId: req.params.studentId,
-        summary: { total: 0, present: 0, absent: 0, late: 0, excused: 0, attendanceRate: '0.00' },
-        data: []
+        studentId,
+        summary: {
+          ...counts,
+          attendanceRate: counts.total ? (((counts.present + counts.late) / counts.total) * 100).toFixed(2) : '0.00'
+        },
+        data: records
       });
     }
-    const { studentId } = req.params;
+
     const filter = { studentId };
     if (req.query.month) {
       filter.date = { $regex: `^${req.query.month}` };
     }
 
     const records = await Attendance.find(filter).sort({ date: -1 }).lean();
-    const total = records.length;
-    const present = records.filter(r => r.status === 'Present').length;
-    const absent = records.filter(r => r.status === 'Absent').length;
-    const late = records.filter(r => r.status === 'Late').length;
-    const excused = records.filter(r => r.status === 'Excused').length;
+    const counts = summarizeAttendanceRecords(records);
 
     res.json({
       success: true,
       studentId,
       summary: {
-        total,
-        present,
-        absent,
-        late,
-        excused,
-        attendanceRate: total ? (((present + late) / total) * 100).toFixed(2) : '0.00'
+        ...counts,
+        attendanceRate: counts.total ? (((counts.present + counts.late) / counts.total) * 100).toFixed(2) : '0.00'
       },
       data: records
     });
@@ -477,20 +530,33 @@ exports.lookupPublicResult = async (req, res) => {
 
 exports.createResult = async (req, res) => {
   try {
-    // Format A: Bulk subject scores from Teacher Portal: { class, section, subject, examType, maxMarks, scores }
+    // Format A: Bulk subject scores from Teacher Portal: { class, section, subject, examType, maxMarks, scores, remarks? }
     if (req.body.scores && typeof req.body.scores === 'object' && req.body.subject) {
-      const { class: cls, section = 'A', subject, examType, maxMarks = 100, scores, academicYear } = req.body;
+      const { class: cls, section = 'A', subject, examType, maxMarks = 100, scores, remarks = {}, academicYear } = req.body;
       const year = String(academicYear || new Date().getFullYear());
       const studentIds = Object.keys(scores);
+
+      if (!runtimeStore.isDbConnected()) {
+        return res.status(201).json({
+          success: true,
+          count: studentIds.length,
+          message: `Saved ${subject} (${examType}) marks offline for ${studentIds.length} students`,
+          data: []
+        });
+      }
+
       const dbStudents = await Student.find({ id: { $in: studentIds } }).lean();
       const stuMap = new Map(dbStudents.map(s => [s.id, s]));
 
       const savedDocs = [];
       for (const sid of studentIds) {
-        const obtained = Number(scores[sid]) || 0;
-        const total = Number(maxMarks) || 100;
+        const rawScore = Number(scores[sid]);
+        const obtained = Number.isFinite(rawScore) ? Math.round(rawScore * 100) / 100 : 0;
+        const totalNum = Number(maxMarks);
+        const total = Number.isFinite(totalNum) && totalNum > 0 ? totalNum : 100;
         const pct = total > 0 ? parseFloat(((obtained / total) * 100).toFixed(2)) : 0;
         const grade = marksToGrade(pct);
+        const remarkText = typeof remarks?.[sid] === 'string' ? remarks[sid].trim() : '';
         const stu = stuMap.get(sid);
 
         let doc = await ExamResult.findOne({ studentId: sid, examType, academicYear: year });
@@ -503,7 +569,7 @@ exports.createResult = async (req, res) => {
             roll: stu?.roll || '01',
             examType,
             academicYear: year,
-            subjects: [{ name: subject, marks: obtained, total, percentage: pct, grade }],
+            subjects: [{ name: subject, marks: obtained, total, percentage: pct, grade, remarks: remarkText }],
             totalMarks: total,
             totalObtained: obtained,
             percentage: pct,
@@ -516,8 +582,9 @@ exports.createResult = async (req, res) => {
             existingSub.total = total;
             existingSub.percentage = pct;
             existingSub.grade = grade;
+            if (remarkText) existingSub.remarks = remarkText;
           } else {
-            doc.subjects.push({ name: subject, marks: obtained, total, percentage: pct, grade });
+            doc.subjects.push({ name: subject, marks: obtained, total, percentage: pct, grade, remarks: remarkText });
           }
           doc.totalMarks = doc.subjects.reduce((acc, s) => acc + s.total, 0);
           doc.totalObtained = doc.subjects.reduce((acc, s) => acc + s.marks, 0);
@@ -530,7 +597,7 @@ exports.createResult = async (req, res) => {
         // Sync marks array on Student document too so Student Portal & Admin Drawer reflect updates
         if (stu) {
           const updatedMarks = [...(stu.marks || []).filter(m => !(m.subject === subject && m.examType === examType))];
-          updatedMarks.push({ subject, examType, marks: obtained, total, percentage: pct, grade });
+          updatedMarks.push({ subject, examType, marks: obtained, total, percentage: pct, grade, remarks: remarkText });
           await Student.updateOne({ id: sid }, { $set: { marks: updatedMarks } });
         }
       }
@@ -615,14 +682,16 @@ exports.publishResults = async (req, res) => {
 exports.getDashboardStats = async (req, res) => {
   try {
     if (!runtimeStore.isDbConnected()) {
+      const todayStr = today();
+      const todayAtt = (runtimeStore.attendance || []).filter(a => a.date === todayStr);
       return res.json({
         success: true,
         data: {
           totalStudents: runtimeStore.students.length,
           totalTeachers: runtimeStore.teachers.length,
           totalStaff: runtimeStore.staff.length,
-          todayPresent: 0,
-          todayAbsent: 0,
+          todayPresent: todayAtt.filter(a => a.status === 'Present' || a.status === 'Late').length,
+          todayAbsent: todayAtt.filter(a => a.status === 'Absent').length,
           monthlyRevenue: runtimeStore.payments.reduce((s, p) => s + (Number(p.amount) || 0), 0),
           monthlyExpenses: runtimeStore.expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0),
           outstandingFees: runtimeStore.invoices.reduce((s, i) => s + (Number(i.dueAmount) || 0), 0),
@@ -799,8 +868,63 @@ exports.getAnalytics = async (req, res) => {
 };
 
 /* ══════════════════════════════════════════════════════════════════
-   USERS  (Admin-only user management)
+   USERS  (SuperAdmin-only credential & user management)
 ══════════════════════════════════════════════════════════════════ */
+
+function findRuntimeUserIndex(paramId) {
+  const raw = String(paramId || '').trim();
+  const lower = raw.toLowerCase();
+  return runtimeStore.users.findIndex(
+    u =>
+      String(u._id || '') === raw ||
+      u.id === raw ||
+      (u.userId && u.userId.toLowerCase() === lower) ||
+      (u.email && u.email.toLowerCase() === lower) ||
+      (u.phone && u.phone.toLowerCase() === lower)
+  );
+}
+
+function isEmailFormat(val) {
+  return typeof val === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim());
+}
+
+function isSelfUser(actor, target) {
+  if (!actor || !target) return false;
+  const pairs = [
+    [actor._id, target._id],
+    [actor.id, target.id],
+    [actor.userId, target.userId]
+  ];
+  return pairs.some(([a, b]) => a && b && String(a) === String(b));
+}
+
+async function hasIdentifierConflict({ dbOk, excludeMongoId, excludeRuntimeIdx, userId, email, phone }) {
+  const checks = [];
+  const normId = userId ? String(userId).trim() : '';
+  const normEmail = email ? String(email).trim().toLowerCase() : '';
+  const normPhone = phone ? String(phone).trim() : '';
+
+  if (dbOk) {
+    const orConds = [];
+    if (normId) orConds.push({ userId: normId }, { email: normId.toLowerCase() }, { phone: normId });
+    if (normEmail) orConds.push({ email: normEmail }, { userId: normEmail });
+    if (normPhone) orConds.push({ phone: normPhone }, { userId: normPhone });
+    if (orConds.length === 0) return false;
+    const query = { $or: orConds };
+    if (excludeMongoId) query._id = { $ne: excludeMongoId };
+    const hit = await User.findOne(query).lean();
+    return Boolean(hit);
+  }
+
+  const values = [normId, normEmail, normPhone].filter(Boolean).map(v => v.toLowerCase());
+  return runtimeStore.users.some((u, idx) => {
+    if (idx === excludeRuntimeIdx) return false;
+    const existing = [u.userId, u.email, u.phone].filter(Boolean).map(v => String(v).trim().toLowerCase());
+    return values.some(v => existing.includes(v));
+  });
+}
+
+const PORTAL_USER_ROLES = ['SuperAdmin', 'Admin', 'Accountant', 'Teacher'];
 
 exports.getUsers = async (req, res) => {
   try {
@@ -808,36 +932,43 @@ exports.getUsers = async (req, res) => {
     if (req.query.role) {
       filter.role = req.query.role;
     } else {
-      filter.role = { $nin: ['Student', 'Parent'] };
+      filter.role = { $nin: ['Student', 'Parent', 'Staff'] };
     }
     if (req.query.status) filter.status = req.query.status;
     if (req.query.search) {
       filter.$or = [
         { name: { $regex: req.query.search, $options: 'i' } },
         { email: { $regex: req.query.search, $options: 'i' } },
-        { userId: { $regex: req.query.search, $options: 'i' } }
+        { userId: { $regex: req.query.search, $options: 'i' } },
+        { phone: { $regex: req.query.search, $options: 'i' } }
       ];
     }
 
     if (runtimeStore.isDbConnected()) {
       const users = await User.find(filter)
-        .select('-password')
+        .select('+encryptedPassword -password')
         .sort({ createdAt: -1 })
         .lean();
-      return res.json({ success: true, count: users.length, data: users });
+      const safeUsers = users.map(serializeUserForSuperAdmin);
+      return res.json({ success: true, count: safeUsers.length, data: safeUsers });
     }
 
     const q = (req.query.search || '').toLowerCase();
-    const users = runtimeStore.users.filter(u => {
-      const matchRole = req.query.role ? u.role === req.query.role : (u.role !== 'Student' && u.role !== 'Parent');
-      const matchStatus = !req.query.status || u.status === req.query.status;
-      const matchSearch =
-        !q ||
-        u.name?.toLowerCase().includes(q) ||
-        u.email?.toLowerCase().includes(q) ||
-        u.userId?.toLowerCase().includes(q);
-      return matchRole && matchStatus && matchSearch;
-    });
+    const users = runtimeStore.users
+      .filter(u => {
+        const matchRole = req.query.role
+          ? u.role === req.query.role
+          : (u.role !== 'Student' && u.role !== 'Parent' && u.role !== 'Staff');
+        const matchStatus = !req.query.status || u.status === req.query.status;
+        const matchSearch =
+          !q ||
+          u.name?.toLowerCase().includes(q) ||
+          u.email?.toLowerCase().includes(q) ||
+          u.userId?.toLowerCase().includes(q) ||
+          u.phone?.toLowerCase().includes(q);
+        return matchRole && matchStatus && matchSearch;
+      })
+      .map(serializeUserForSuperAdmin);
 
     res.json({ success: true, count: users.length, data: users });
   } catch (err) {
@@ -847,84 +978,281 @@ exports.getUsers = async (req, res) => {
 
 exports.createUser = async (req, res) => {
   try {
-    const { id, userId, name, email, password, role, phone, avatar, department, studentId, status } = req.body;
-    if (!name || !email || !password || !role) {
+    const {
+      id,
+      userId,
+      teacherId,
+      name,
+      email,
+      password,
+      role,
+      phone,
+      avatar,
+      department,
+      studentId,
+      status
+    } = req.body;
+
+    const cleanLoginId = String(userId || email || phone || '').trim();
+    const cleanEmail = email ? String(email).trim().toLowerCase() : (isEmailFormat(cleanLoginId) ? cleanLoginId.toLowerCase() : undefined);
+    const cleanPhone = phone ? String(phone).trim() : undefined;
+
+    if (!name || !cleanLoginId || !password || !role) {
       return res.status(400).json({
         success: false,
-        message: 'name, email, password and role are required'
+        message: 'Name, login ID (email/phone/ID), password, and role are required'
       });
     }
-    if (role === 'Student' || role === 'Parent') {
+    if (String(password).length < 4) {
       return res.status(400).json({
         success: false,
-        message: 'Student portal user accounts are disabled'
+        message: 'Password must be at least 4 characters long'
       });
     }
 
-    const finalUserId = userId || `U-${Date.now().toString().slice(-5)}`;
+    if (!PORTAL_USER_ROLES.includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: `Role must be one of: ${PORTAL_USER_ROLES.join(', ')}`
+      });
+    }
+
     const finalId = id || `U-${Date.now().toString().slice(-5)}`;
     const dbOk = runtimeStore.isDbConnected();
 
-    if (dbOk) {
-      const existingDb = await User.findOne({
-        $or: [
-          { email: email.toLowerCase() },
-          ...(finalUserId ? [{ userId: finalUserId }] : [])
-        ]
+    if (await hasIdentifierConflict({ dbOk, userId: cleanLoginId, email: cleanEmail, phone: cleanPhone })) {
+      return res.status(409).json({
+        success: false,
+        message: 'This ID, Email, or Phone is already assigned to another user'
       });
-      if (existingDb) {
-        return res.status(409).json({ success: false, message: 'Email or User ID already registered' });
-      }
+    }
 
+    if (teacherId) {
+      const existingTeacherUser = dbOk
+        ? await User.findOne({ teacherId, role: 'Teacher' }).lean()
+        : runtimeStore.users.find(u => u.teacherId === teacherId && u.role === 'Teacher');
+      if (existingTeacherUser) {
+        return res.status(409).json({
+          success: false,
+          message: 'This teacher already has login credentials assigned'
+        });
+      }
+    }
+
+    if (dbOk) {
       const userDoc = await User.create({
         id: finalId,
-        userId: finalUserId,
+        userId: cleanLoginId,
+        teacherId: teacherId || undefined,
         name: name.trim(),
-        email: email.toLowerCase().trim(),
-        password,
-        visiblePassword: password,
+        email: cleanEmail,
+        phone: cleanPhone,
+        password: String(password),
         role,
-        phone,
-        avatar: avatar || name.slice(0, 2).toUpperCase(),
+        avatar: avatar || name.trim().slice(0, 2).toUpperCase(),
         department,
         studentId,
         status: status || 'Active'
       });
 
-      const responseUser = userDoc.toObject();
-      delete responseUser.password;
-      runtimeStore.users.unshift({ ...responseUser, password });
+      const reloaded = await User.findById(userDoc._id).select('+encryptedPassword -password').lean();
+      const safeUser = serializeUserForSuperAdmin(reloaded);
+      runtimeStore.users.unshift({
+        ...reloaded,
+        password: userDoc.password
+      });
 
-      await audit(req, 'CREATE_USER', 'User', responseUser._id?.toString() || finalUserId,
-        `Created user ${name} (${finalUserId}) with role ${role}`);
-      return res.status(201).json({ success: true, data: responseUser });
+      await audit(req, 'CREATE_USER', 'User', safeUser._id?.toString() || finalId,
+        `Created ${role} credentials for ${name} (ID: ${cleanLoginId})`);
+      return res.status(201).json({ success: true, data: safeUser });
     }
 
-    const existingRuntime = runtimeStore.users.find(
-      u => u.email?.toLowerCase() === email.toLowerCase() || (finalUserId && u.userId === finalUserId)
-    );
-    if (existingRuntime) {
-      return res.status(409).json({ success: false, message: 'Email or User ID already registered' });
-    }
-
-    const userPayload = {
+    const passwordHash = await hashPassword(String(password));
+    const encrypted = encryptPassword(String(password));
+    const runtimePayload = {
       id: finalId,
-      userId: finalUserId,
+      userId: cleanLoginId,
+      teacherId: teacherId || undefined,
       name: name.trim(),
-      email: email.toLowerCase().trim(),
-      password,
-      visiblePassword: password,
+      email: cleanEmail,
+      phone: cleanPhone,
+      password: passwordHash,
+      encryptedPassword: encrypted,
       role,
-      phone,
-      avatar: avatar || name.slice(0, 2).toUpperCase(),
+      avatar: avatar || name.trim().slice(0, 2).toUpperCase(),
       department,
       studentId,
       status: status || 'Active'
     };
-    runtimeStore.users.unshift(userPayload);
-    const responseUser = { ...userPayload };
-    delete responseUser.password;
-    res.status(201).json({ success: true, data: responseUser });
+    runtimeStore.users.unshift(runtimePayload);
+    await audit(req, 'CREATE_USER', 'User', finalId,
+      `Created ${role} credentials for ${name} (ID: ${cleanLoginId})`);
+    res.status(201).json({ success: true, data: serializeUserForSuperAdmin(runtimePayload) });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.updateUserCredentials = async (req, res) => {
+  try {
+    const { userId, email, phone, password, name, department, role } = req.body;
+    const hasNewId = userId !== undefined && String(userId).trim() !== '';
+    const hasNewPassword = password !== undefined && String(password) !== '';
+
+    if (hasNewPassword && String(password).length < 4) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 4 characters long'
+      });
+    }
+
+    const dbOk = runtimeStore.isDbConnected();
+
+    if (dbOk) {
+      const targetDoc = await User.findOne(buildUserLookupFilter(req.params.id)).select('+encryptedPassword');
+      if (!targetDoc) {
+        return res.status(404).json({ success: false, message: 'User not found in database' });
+      }
+
+      const nextUserId = hasNewId ? String(userId).trim() : targetDoc.userId;
+      const idChanged = hasNewId && nextUserId !== targetDoc.userId;
+
+      let nextEmail = targetDoc.email;
+      if (email !== undefined) {
+        nextEmail = email ? String(email).trim().toLowerCase() : undefined;
+      } else if (idChanged) {
+        nextEmail = isEmailFormat(nextUserId) ? nextUserId.toLowerCase() : undefined;
+      }
+
+      let nextPhone = targetDoc.phone;
+      if (phone !== undefined) {
+        nextPhone = phone ? String(phone).trim() : undefined;
+      } else if (idChanged && targetDoc.phone === targetDoc.userId) {
+        nextPhone = undefined;
+      }
+
+      if (await hasIdentifierConflict({
+        dbOk: true,
+        excludeMongoId: targetDoc._id,
+        userId: nextUserId,
+        email: nextEmail,
+        phone: nextPhone
+      })) {
+        return res.status(409).json({
+          success: false,
+          message: 'Another user already uses that ID, email, or phone'
+        });
+      }
+
+      if (name !== undefined && name.trim()) targetDoc.name = name.trim();
+      if (department !== undefined) targetDoc.department = department;
+      if (role !== undefined && PORTAL_USER_ROLES.includes(role)) {
+        if (targetDoc.role === 'SuperAdmin' && role !== 'SuperAdmin') {
+          const saCount = await User.countDocuments({ role: 'SuperAdmin' });
+          if (saCount <= 1) {
+            return res.status(400).json({ success: false, message: 'Cannot downgrade the sole Super Admin account' });
+          }
+        }
+        targetDoc.role = role;
+      }
+
+      targetDoc.userId = nextUserId;
+      targetDoc.email = nextEmail;
+      targetDoc.phone = nextPhone;
+
+      if (hasNewPassword) {
+        targetDoc.password = String(password);
+        targetDoc.tokenVersion = (targetDoc.tokenVersion || 0) + 1;
+        targetDoc.passwordChangedAt = new Date();
+      } else if (idChanged) {
+        targetDoc.tokenVersion = (targetDoc.tokenVersion || 0) + 1;
+      }
+
+      await targetDoc.save();
+
+      const reloaded = await User.findById(targetDoc._id).select('+encryptedPassword -password').lean();
+      const safeUser = serializeUserForSuperAdmin(reloaded);
+
+      const rIdx = findRuntimeUserIndex(req.params.id);
+      if (rIdx !== -1) {
+        runtimeStore.users[rIdx] = { ...reloaded, password: targetDoc.password };
+      }
+
+      const refreshedToken = isSelfUser(req.user, targetDoc) ? issueAuthToken(targetDoc) : undefined;
+
+      await audit(req, 'UPDATE_CREDENTIALS', 'User', targetDoc._id.toString(),
+        `Updated credentials for ${targetDoc.name} (${targetDoc.role}, ID: ${nextUserId})${hasNewPassword ? ' [password rotated]' : ''}`);
+
+      return res.json({ success: true, data: safeUser, refreshedToken });
+    }
+
+    const rIdx = findRuntimeUserIndex(req.params.id);
+    if (rIdx === -1) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    const target = runtimeStore.users[rIdx];
+    const nextUserId = hasNewId ? String(userId).trim() : target.userId;
+    const idChanged = hasNewId && nextUserId !== target.userId;
+
+    let nextEmail = target.email;
+    if (email !== undefined) {
+      nextEmail = email ? String(email).trim().toLowerCase() : undefined;
+    } else if (idChanged) {
+      nextEmail = isEmailFormat(nextUserId) ? nextUserId.toLowerCase() : undefined;
+    }
+
+    let nextPhone = target.phone;
+    if (phone !== undefined) {
+      nextPhone = phone ? String(phone).trim() : undefined;
+    } else if (idChanged && target.phone === target.userId) {
+      nextPhone = undefined;
+    }
+
+    if (await hasIdentifierConflict({
+      dbOk: false,
+      excludeRuntimeIdx: rIdx,
+      userId: nextUserId,
+      email: nextEmail,
+      phone: nextPhone
+    })) {
+      return res.status(409).json({
+        success: false,
+        message: 'Another user already uses that ID, email, or phone'
+      });
+    }
+
+    if (role !== undefined && PORTAL_USER_ROLES.includes(role)) {
+      if (target.role === 'SuperAdmin' && role !== 'SuperAdmin') {
+        const saCount = runtimeStore.users.filter(u => u.role === 'SuperAdmin').length;
+        if (saCount <= 1) {
+          return res.status(400).json({ success: false, message: 'Cannot downgrade the sole Super Admin account' });
+        }
+      }
+      target.role = role;
+    }
+
+    if (name !== undefined && name.trim()) target.name = name.trim();
+    if (department !== undefined) target.department = department;
+    target.userId = nextUserId;
+    target.email = nextEmail;
+    target.phone = nextPhone;
+
+    if (hasNewPassword) {
+      target.password = await hashPassword(String(password));
+      target.encryptedPassword = encryptPassword(String(password));
+      target.tokenVersion = (target.tokenVersion || 0) + 1;
+      target.passwordChangedAt = new Date().toISOString();
+    } else if (idChanged) {
+      target.tokenVersion = (target.tokenVersion || 0) + 1;
+    }
+
+    const refreshedToken = isSelfUser(req.user, target) ? issueAuthToken(target) : undefined;
+
+    await audit(req, 'UPDATE_CREDENTIALS', 'User', target.id || target.userId,
+      `Updated credentials for ${target.name} (${target.role}, ID: ${nextUserId})${hasNewPassword ? ' [password rotated]' : ''}`);
+
+    res.json({ success: true, data: serializeUserForSuperAdmin(target), refreshedToken });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -942,30 +1270,45 @@ exports.updateUserStatus = async (req, res) => {
     }
 
     if (runtimeStore.isDbConnected()) {
-      const user = await User.findOneAndUpdate(
-        buildUserLookupFilter(req.params.id),
+      const existing = await User.findOne(buildUserLookupFilter(req.params.id));
+      if (!existing) return res.status(404).json({ success: false, message: 'User not found in database' });
+
+      if (existing.role === 'SuperAdmin' && status === 'Suspended') {
+        const activeSuperAdmins = await User.countDocuments({ role: 'SuperAdmin', status: 'Active' });
+        if (activeSuperAdmins <= 1) {
+          return res.status(400).json({ success: false, message: 'Cannot suspend the sole active Super Admin account' });
+        }
+      }
+
+      const user = await User.findByIdAndUpdate(
+        existing._id,
         { $set: { status } },
         { new: true }
-      ).select('-password');
+      ).select('+encryptedPassword -password').lean();
 
-      if (!user) return res.status(404).json({ success: false, message: 'User not found in database' });
-
-      const rUser = runtimeStore.users.find(
-        u => u.id === req.params.id || u.userId === req.params.id || u.email === user.email
-      );
-      if (rUser) rUser.status = status;
+      const rIdx = findRuntimeUserIndex(req.params.id);
+      if (rIdx !== -1) runtimeStore.users[rIdx].status = status;
 
       await audit(req, 'UPDATE_STATUS', 'User', user._id?.toString() || user.userId,
         `Status of ${user.name} changed to ${status}`);
-      return res.json({ success: true, data: user });
+      return res.json({ success: true, data: serializeUserForSuperAdmin(user) });
     }
 
-    const rUser = runtimeStore.users.find(
-      u => u.id === req.params.id || u.userId === req.params.id || u.email === req.params.id
-    );
-    if (!rUser) return res.status(404).json({ success: false, message: 'User not found' });
+    const rIdx = findRuntimeUserIndex(req.params.id);
+    if (rIdx === -1) return res.status(404).json({ success: false, message: 'User not found' });
+    const rUser = runtimeStore.users[rIdx];
+
+    if (rUser.role === 'SuperAdmin' && status === 'Suspended') {
+      const activeSuperAdmins = runtimeStore.users.filter(u => u.role === 'SuperAdmin' && u.status === 'Active').length;
+      if (activeSuperAdmins <= 1) {
+        return res.status(400).json({ success: false, message: 'Cannot suspend the sole active Super Admin account' });
+      }
+    }
+
     rUser.status = status;
-    res.json({ success: true, data: rUser });
+    await audit(req, 'UPDATE_STATUS', 'User', rUser.id || rUser.userId,
+      `Status of ${rUser.name} changed to ${status}`);
+    res.json({ success: true, data: serializeUserForSuperAdmin(rUser) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -974,27 +1317,59 @@ exports.updateUserStatus = async (req, res) => {
 exports.deleteUser = async (req, res) => {
   try {
     if (runtimeStore.isDbConnected()) {
-      const deleted = await User.findOneAndDelete(buildUserLookupFilter(req.params.id));
-      runtimeStore.users = runtimeStore.users.filter(
-        u =>
-          String(u._id || '') !== req.params.id &&
-          u.id !== req.params.id &&
-          u.userId !== req.params.id &&
-          u.email !== req.params.id.toLowerCase()
-      );
-      if (!deleted) return res.status(404).json({ success: false, message: 'User not found in database' });
-      await audit(req, 'DELETE_USER', 'User', req.params.id, `Deleted user ${deleted.email}`);
-      return res.json({ success: true, message: 'User deleted from MongoDB successfully' });
+      const target = await User.findOne(buildUserLookupFilter(req.params.id));
+      if (!target) return res.status(404).json({ success: false, message: 'User not found in database' });
+
+      if (target.role === 'SuperAdmin') {
+        const saCount = await User.countDocuments({ role: 'SuperAdmin' });
+        if (saCount <= 1) {
+          return res.status(400).json({ success: false, message: 'Cannot delete the sole Super Admin account' });
+        }
+      }
+
+      // Deletes ONLY the login User document; Teacher/Staff profile records remain intact.
+      await User.findByIdAndDelete(target._id);
+      const rIdx = findRuntimeUserIndex(req.params.id);
+      if (rIdx !== -1) runtimeStore.users.splice(rIdx, 1);
+
+      await audit(req, 'DELETE_USER', 'User', target._id.toString(),
+        `Deleted login credentials for ${target.name} (${target.role}, ID: ${target.userId || target.email})`);
+      return res.json({ success: true, message: 'Login credentials removed successfully' });
     }
 
-    const prev = runtimeStore.users.length;
-    runtimeStore.users = runtimeStore.users.filter(
-      u => u.id !== req.params.id && u.userId !== req.params.id && u.email !== req.params.id
-    );
-    if (runtimeStore.users.length === prev) {
+    const rIdx = findRuntimeUserIndex(req.params.id);
+    if (rIdx === -1) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
-    res.json({ success: true, message: 'User deleted successfully' });
+
+    const target = runtimeStore.users[rIdx];
+    if (target.role === 'SuperAdmin') {
+      const saCount = runtimeStore.users.filter(u => u.role === 'SuperAdmin').length;
+      if (saCount <= 1) {
+        return res.status(400).json({ success: false, message: 'Cannot delete the sole Super Admin account' });
+      }
+    }
+
+    runtimeStore.users.splice(rIdx, 1);
+    await audit(req, 'DELETE_USER', 'User', target.id || target.userId,
+      `Deleted login credentials for ${target.name} (${target.role}, ID: ${target.userId || target.email})`);
+    res.json({ success: true, message: 'Login credentials removed successfully' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.getUserAuditLogs = async (req, res) => {
+  try {
+    if (runtimeStore.isDbConnected()) {
+      const logs = await AuditLog.find({ resource: 'User' })
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .lean();
+      return res.json({ success: true, data: logs });
+    }
+    const logs = runtimeStore.auditLogs.filter(l => l.resource === 'User').slice(0, 100);
+    res.json({ success: true, data: logs });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

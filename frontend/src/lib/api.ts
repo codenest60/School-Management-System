@@ -222,31 +222,38 @@ export const INITIAL_INVOICES = [
 
 export const INITIAL_PAYMENTS = [
   {
-    receiptNo: "REC-2026-9810", invoiceId: "INV-2026-1001", studentId: "BIS-2026-001",
+    receiptNo: "REC-2026-9810", securityCode: "48291037", invoiceId: "INV-2026-1001", studentId: "BIS-2026-001",
     studentName: "Rahim Ahmed", class: "Class 10", roll: "01", amount: 4800,
-    method: "bKash", trxId: "BK9X841A7M", date: "2026-10-15 11:24 AM",
+    method: "bKash", trxId: "BK9X841A7M", date: "Oct 15, 2026, 11:24 AM", paymentDateIso: "2026-10-15", academicYear: "2026",
+    paidMonths: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October"],
+    paidExams: ["First Term Exam", "Half-Yearly Exam"],
     receivedBy: "Mr. Akram Khan (Chief Accountant)", status: "Confirmed"
   },
   {
-    receiptNo: "REC-2026-9809", invoiceId: "INV-2026-1004", studentId: "BIS-2026-024",
+    receiptNo: "REC-2026-9809", securityCode: "73910482", invoiceId: "INV-2026-1004", studentId: "BIS-2026-024",
     studentName: "Tasnim Zerin", class: "Class 4", roll: "07", amount: 2600,
-    method: "Nagad", trxId: "NG88721BC4", date: "2026-10-12 02:40 PM",
+    method: "Nagad", trxId: "NG88721BC4", date: "Nov 12, 2026, 02:40 PM", paymentDateIso: "2026-11-12", academicYear: "2026",
+    paidMonths: ["January", "February"],
+    paidExams: ["First Term Exam"],
     receivedBy: "Mr. Akram Khan (Chief Accountant)", status: "Confirmed"
   },
   {
-    receiptNo: "REC-2026-9808", invoiceId: "INV-2026-1003", studentId: "BIS-2026-006",
-    studentName: "Kazi Nabil", class: "Class 9", roll: "06", amount: 1500,
-    method: "Cash", trxId: "CASH-281009", date: "2026-10-08 10:15 AM",
+    receiptNo: "REC-2026-9808", securityCode: "19482753", invoiceId: "INV-2026-1003", studentId: "BIS-2026-006",
+    studentName: "Kazi Nabil", class: "Class 9", roll: "06", amount: 2300,
+    method: "Cash", trxId: "CASH-281009", date: "Dec 01, 2026, 10:15 AM", paymentDateIso: "2026-12-01", academicYear: "2026",
+    paidMonths: ["January"],
+    paidExams: [],
     receivedBy: "Mr. Akram Khan (Chief Accountant)", status: "Confirmed"
   }
 ];
 
 export const INITIAL_NOTICES = [
-  { id: 1, title: "Annual Science, ICT & Robotics Fair 2026", date: "Oct 14, 2026", category: "Academic", priority: "High", author: "Principal Rahman", content: "All students from Class 6 to Class 10 are invited to submit science and robotics project proposals by October 28, 2026." },
-  { id: 2, title: "Half-Yearly Examination Routine & Guidelines Published", date: "Oct 12, 2026", category: "Examination", priority: "High", author: "Exam Controller", content: "The schedule for Half-Yearly Examinations 2026 has been published. Admit cards are available in the school portal for students with cleared tuition dues." },
-  { id: 3, title: "Parent-Teacher Conference for Classes 8, 9 & 10", date: "Oct 10, 2026", category: "General", priority: "Medium", author: "Academic Coordinator", content: "A special progress review meeting will be held on Saturday, Oct 27 at 3:30 PM in the School Auditorium." },
-  { id: 4, title: "Inter-School Football & Cricket Tournament Trials", date: "Oct 05, 2026", category: "Sports", priority: "Medium", author: "Physical Education Dept", content: "Selection trials for the school cricket and football teams will commence from Monday at 4:00 PM." },
-  { id: 5, title: "Winter Uniform Enforcement Notice", date: "Sep 28, 2026", category: "Notice", priority: "Low", author: "Administration", content: "From November 01, 2026, students must wear the designated navy blue blazer with school crest." }
+  { id: 1, title: "Annual Science, ICT & Robotics Fair 2026", date: "Oct 14, 2026", category: "Academic", priority: "High", author: "Principal Rahman", targetAudience: "All", content: "All students from Class 6 to Class 10 are invited to submit science and robotics project proposals by October 28, 2026." },
+  { id: 2, title: "Half-Yearly Examination Routine & Guidelines Published", date: "Oct 12, 2026", category: "Examination", priority: "High", author: "Exam Controller", targetAudience: "All", content: "The schedule for Half-Yearly Examinations 2026 has been published. Admit cards are available in the school portal for students with cleared tuition dues." },
+  { id: 3, title: "Faculty Marks Submission & Moderation Meeting", date: "Oct 11, 2026", category: "Academic", priority: "High", author: "Principal Rahman", targetAudience: "Teachers", content: "All subject teachers and class teachers are requested to finalize Half-Yearly & CT marks entry before October 29 and attend the moderation review in the Faculty Room at 2:00 PM." },
+  { id: 4, title: "Parent-Teacher Conference for Classes 8, 9 & 10", date: "Oct 10, 2026", category: "General", priority: "Medium", author: "Academic Coordinator", targetAudience: "All", content: "A special progress review meeting will be held on Saturday, Oct 27 at 3:30 PM in the School Auditorium." },
+  { id: 5, title: "Inter-School Football & Cricket Tournament Trials", date: "Oct 05, 2026", category: "Sports", priority: "Medium", author: "Physical Education Dept", targetAudience: "Public", content: "Selection trials for the school cricket and football teams will commence from Monday at 4:00 PM." },
+  { id: 6, title: "Winter Uniform Enforcement Notice", date: "Sep 28, 2026", category: "Notice", priority: "Low", author: "Administration", targetAudience: "All", content: "From November 01, 2026, students must wear the designated navy blue blazer with school crest." }
 ];
 
 export const INITIAL_ADMISSIONS = [
@@ -262,9 +269,52 @@ export const INITIAL_HOMEWORK = [
 ];
 
 export const INITIAL_FEE_STRUCTURES = [
-  { classGroup: "Primary (Class 1-5)", tuition: 1500, exam: 500, transport: 800, computer: 300, other: 0, total: 3100 },
-  { classGroup: "Junior Secondary (Class 6-8)", tuition: 2000, exam: 600, transport: 900, computer: 400, other: 0, total: 3900 },
-  { classGroup: "Secondary (Class 9-10)", tuition: 2500, exam: 800, transport: 1000, lab: 500, other: 0, total: 4800 }
+  { key: "class-1", classId: "1", classGroup: "Class 1", tuition: 1200, customFees: [{ id: "cf-comp-1", name: "Computer Fee", amount: 200 }], exam: 400, transport: 0, computer: 200, lab: 0, other: 0, total: 1400, order: 1 },
+  { key: "class-2", classId: "2", classGroup: "Class 2", tuition: 1300, customFees: [{ id: "cf-comp-2", name: "Computer Fee", amount: 200 }], exam: 400, transport: 0, computer: 200, lab: 0, other: 0, total: 1500, order: 2 },
+  { key: "class-3", classId: "3", classGroup: "Class 3", tuition: 1400, customFees: [{ id: "cf-comp-3", name: "Computer Fee", amount: 250 }], exam: 450, transport: 0, computer: 250, lab: 0, other: 0, total: 1650, order: 3 },
+  { key: "class-4", classId: "4", classGroup: "Class 4", tuition: 1500, customFees: [{ id: "cf-comp-4", name: "Computer Fee", amount: 300 }], exam: 500, transport: 0, computer: 300, lab: 0, other: 0, total: 1800, order: 4 },
+  { key: "class-5", classId: "5", classGroup: "Class 5", tuition: 1600, customFees: [{ id: "cf-comp-5", name: "Computer Fee", amount: 300 }], exam: 500, transport: 0, computer: 300, lab: 0, other: 0, total: 1900, order: 5 },
+  { key: "class-6", classId: "6", classGroup: "Class 6", tuition: 1800, customFees: [{ id: "cf-comp-6", name: "Computer Fee", amount: 400 }], exam: 600, transport: 0, computer: 400, lab: 0, other: 0, total: 2200, order: 6 },
+  { key: "class-7", classId: "7", classGroup: "Class 7", tuition: 1900, customFees: [{ id: "cf-comp-7", name: "Computer Fee", amount: 400 }], exam: 600, transport: 0, computer: 400, lab: 0, other: 0, total: 2300, order: 7 },
+  { key: "class-8", classId: "8", classGroup: "Class 8", tuition: 2000, customFees: [{ id: "cf-comp-8", name: "Computer Fee", amount: 400 }], exam: 650, transport: 0, computer: 400, lab: 0, other: 0, total: 2400, order: 8 },
+  { key: "class-9", classId: "9", classGroup: "Class 9", tuition: 2300, customFees: [{ id: "cf-lab-9", name: "Lab Fee", amount: 500 }], exam: 800, transport: 0, computer: 0, lab: 500, other: 0, total: 2800, order: 9 },
+  { key: "class-10", classId: "10", classGroup: "Class 10", tuition: 2500, customFees: [{ id: "cf-lab-10", name: "Lab Fee", amount: 500 }], exam: 800, transport: 0, computer: 0, lab: 500, other: 0, total: 3000, order: 10 }
+];
+
+export const INITIAL_EXAM_FEES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].flatMap((clsNum, idx) => {
+  const halfAmt = clsNum <= 2 ? 400 : clsNum <= 5 ? 500 : clsNum <= 8 ? 650 : 800;
+  const annAmt = halfAmt + 100;
+  return [
+    {
+      id: `EXMF-${clsNum}-HY`,
+      classId: String(clsNum),
+      className: `Class ${clsNum}`,
+      examType: "Half Yearly",
+      examName: "Half Yearly",
+      amount: halfAmt,
+      order: idx * 2 + 1,
+      academicYear: "2026",
+      isActive: true
+    },
+    {
+      id: `EXMF-${clsNum}-AN`,
+      classId: String(clsNum),
+      className: `Class ${clsNum}`,
+      examType: "Annual",
+      examName: "Annual",
+      amount: annAmt,
+      order: idx * 2 + 2,
+      academicYear: "2026",
+      isActive: true
+    }
+  ];
+});
+
+export const INITIAL_URGENT_NOTICES = [
+  { id: "URG-1", text: "শিক্ষাবর্ষ ২০২৬-২০২৭-এর ১ম থেকে ১০ম শ্রেণিতে অনলাইন ভর্তি কার্যক্রম পুরোদমে চলমান রয়েছে।", isActive: true, createdBy: "Administration" },
+  { id: "URG-2", text: "অর্ধ-বার্ষিক পরীক্ষা ২০২৬ এর সংশোধিত সময়সূচি ও প্রবেশপত্র ডাউনলোডের বিজ্ঞপ্তি প্রকাশ।", isActive: true, createdBy: "Administration" },
+  { id: "URG-3", text: "শিক্ষার্থীদের মেধা বিকাশ ও রোবোটিক্স ক্লাবের নতুন সেশনের রেজিস্ট্রেশন শুরু আগামী রবিবার থেকে।", isActive: true, createdBy: "Administration" },
+  { id: "URG-4", text: "শিক্ষার্থীদের বকেয়া বেতন ও সেশন ফি অনলাইনে বা হিসাব বিভাগে পরিশোধের আহ্বান জানানো হলো।", isActive: true, createdBy: "Administration" }
 ];
 
 export interface RoutineSlot {
@@ -388,38 +438,39 @@ export const INITIAL_ROUTINE: Record<string, RoutinePeriod[]> = Object.fromEntri
 
 export const INITIAL_EXPENSES = [
   {
-    voucherNo: "EXP-2026-101", title: "Faculty Monthly Payroll (October)", category: "Teacher Salaries",
+    serialNo: 1, voucherNo: "EXP-2026-101", title: "Faculty Monthly Payroll (October)", category: "Teacher Salaries",
     amount: 520000, paymentMethod: "Bank", expenseDate: "2026-10-05", vendor: "Teaching Staff Payroll",
-    notes: "Automated bank disbursement for 84 teachers", recordedBy: "Mr. Akram Khan", recordedByRole: "Accountant", status: "Verified"
+    notes: "Teacher Salaries — October Payroll", recordedBy: "Mr. Akram Khan", recordedByRole: "Accountant", status: "Verified"
   },
   {
-    voucherNo: "EXP-2026-102", title: "Support & Admin Staff Payroll", category: "Staff Salaries",
+    serialNo: 2, voucherNo: "EXP-2026-102", title: "Support & Admin Staff Payroll", category: "Staff Salaries",
     amount: 120000, paymentMethod: "Bank", expenseDate: "2026-10-05", vendor: "Support Staff Payroll",
-    notes: "Office, library, and lab staff salaries", recordedBy: "Mr. Akram Khan", recordedByRole: "Accountant", status: "Verified"
+    notes: "Staff Salaries — Office & Lab Staff", recordedBy: "Mr. Akram Khan", recordedByRole: "Accountant", status: "Verified"
   },
   {
-    voucherNo: "EXP-2026-103", title: "DESCO Electricity, WASA & Internet", category: "Utilities",
+    serialNo: 3, voucherNo: "EXP-2026-103", title: "DESCO Electricity, WASA & Internet", category: "Utilities",
     amount: 65000, paymentMethod: "bKash", expenseDate: "2026-10-10", vendor: "Utility Providers",
-    notes: "Monthly campus utilities settlement", recordedBy: "Mr. Akram Khan", recordedByRole: "Accountant", status: "Verified"
+    notes: "Utilities — Campus Electricity & Internet", recordedBy: "Mr. Akram Khan", recordedByRole: "Accountant", status: "Verified"
   },
   {
-    voucherNo: "EXP-2026-104", title: "Smart Classroom & Lab Equipment Servicing", category: "Maintenance",
-    amount: 55000, paymentMethod: "Cash", expenseDate: "2026-10-12", vendor: "Dhaka Tech Care",
+    serialNo: 4, voucherNo: "EXP-2026-104", title: "Smart Classroom & Lab Equipment Servicing", category: "Maintenance",
+    amount: 55000, paymentMethod: "Cash", expenseDate: "2026-11-12", vendor: "Dhaka Tech Care",
     notes: "Annual servicing & AC maintenance", recordedBy: "Mr. Akram Khan", recordedByRole: "Accountant", status: "Verified"
   },
   {
-    voucherNo: "EXP-2026-105", title: "Stationery, Exam Scripts & Lab Consumables", category: "Supplies & Other",
-    amount: 60000, paymentMethod: "Cash", expenseDate: "2026-10-14", vendor: "Banglabazar Paper House",
-    notes: "Half-yearly exam stationary purchase", recordedBy: "Mr. Akram Khan", recordedByRole: "Accountant", status: "Verified"
+    serialNo: 5, voucherNo: "EXP-2026-105", title: "Science Fair & Annual Exam Events", category: "Events & Exam",
+    amount: 60000, paymentMethod: "Cash", expenseDate: "2026-12-01", vendor: "Banglabazar Paper House",
+    notes: "Events — Exam scripts & fair setup", recordedBy: "Mr. Akram Khan", recordedByRole: "Accountant", status: "Verified"
   }
 ];
 
 export const INITIAL_SCHOOL_SETTINGS = {
   schoolName: "Bornomala Ideal School",
   bengaliName: "বর্ণমালা আইডিয়াল স্কুল",
-  eiin: "134215",
+  eiin: "0",
+  schoolCode: "0",
   academicYear: "2026",
-  address: "Mahadibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400",
+  address: "Mehedibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400",
   phone: "+880 2-9876543",
   email: "info@bornomala.edu.bd"
 };
@@ -449,7 +500,7 @@ async function apiFetch<T>(endpoint: string, fallbackData: T, options?: RequestI
 export async function apiSecureRequest<T = any>(
   endpoint: string,
   options?: RequestInit
-): Promise<{ ok: boolean; status?: number; data?: T; message?: string; networkError?: boolean }> {
+): Promise<{ ok: boolean; status?: number; data?: T; refreshedToken?: string; message?: string; networkError?: boolean }> {
   try {
     const token = typeof window !== 'undefined' ? localStorage.getItem('bornomala_token') : null;
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -471,6 +522,7 @@ export async function apiSecureRequest<T = any>(
       ok: true,
       status: res.status,
       data: json.data !== undefined ? json.data : json,
+      refreshedToken: json.refreshedToken,
       message: json.message
     };
   } catch {
@@ -493,6 +545,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ identifier, email: identifier, password })
     }),
+  getMeSecure: () => apiSecureRequest<any>('/auth/me'),
 
   // Students
   getStudents: (params?: string) => apiFetch(`/students${params ? '?' + params : ''}`, INITIAL_STUDENTS),
@@ -569,6 +622,9 @@ export const api = {
   getFeeStructuresSecure: () => apiSecureRequest<any[]>('/finance/fee-structures'),
   updateFeeStructuresSecure: (structures: any[]) =>
     apiSecureRequest<any[]>('/finance/fee-structures', { method: 'PUT', body: JSON.stringify({ structures }) }),
+  getExamFeesSecure: () => apiSecureRequest<any[]>('/finance/exam-fees'),
+  updateExamFeesSecure: (examFees: any[]) =>
+    apiSecureRequest<any[]>('/finance/exam-fees', { method: 'PUT', body: JSON.stringify({ examFees }) }),
   createPayment: (payment: any) => apiFetch('/finance/payments', payment, { method: 'POST', body: JSON.stringify(payment) }),
   createPaymentSecure: (payment: any) =>
     apiSecureRequest('/finance/payments', { method: 'POST', body: JSON.stringify(payment) }),
@@ -595,6 +651,11 @@ export const api = {
   createNoticeSecure: (notice: any) => apiSecureRequest<any>('/notices', { method: 'POST', body: JSON.stringify(notice) }),
   deleteNotice: (id: number) => apiFetch(`/notices/${id}`, { success: true }, { method: 'DELETE' }),
   deleteNoticeSecure: (id: number | string) => apiSecureRequest<any>(`/notices/${id}`, { method: 'DELETE' }),
+  getUrgentNoticesSecure: () => apiSecureRequest<any[]>('/notices/urgent'),
+  createUrgentNoticeSecure: (payload: { text: string }) =>
+    apiSecureRequest<any>('/notices/urgent', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteUrgentNoticeSecure: (id: string) =>
+    apiSecureRequest<any>(`/notices/urgent/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   // Admissions
   getAdmissions: () => apiFetch('/admissions', INITIAL_ADMISSIONS),
@@ -670,20 +731,13 @@ export const api = {
   getSettingsSecure: () => apiSecureRequest<any>('/settings'),
   updateSettingsSecure: (settings: any) => apiSecureRequest<any>('/settings', { method: 'PUT', body: JSON.stringify(settings) }),
 
-  // Users
-  getUsers: () => apiFetch('/users', [
-    { id: "U-01", userId: "ADM-001", name: "Principal Md. Mizanur Rahman", email: "admin@bornomala.edu.bd", password: "admin123", role: "Admin", status: "Active", avatar: "PR", department: "Administration" },
-    { id: "U-02", userId: "ACC-001", name: "Mr. Akram Khan", email: "accounts@bornomala.edu.bd", password: "accounts123", role: "Accountant", status: "Active", avatar: "AK", department: "Finance & Accounts" },
-    { id: "U-03", userId: "STF-001", name: "Md. Rafiqul Islam", email: "office@bornomala.edu.bd", password: "staff123", role: "Staff", status: "Active", avatar: "RI", department: "Office Admin" },
-    { id: "U-04", userId: "TCH-001", name: "Mr. Farhan Hossain", email: "farhan.hossain@bornomala.edu.bd", password: "teacher123", role: "Teacher", status: "Active", avatar: "FH", department: "Mathematics & Physics" },
-    { id: "U-05", userId: "TCH-002", name: "Ms. Nazneen Akter", email: "nazneen.akter@bornomala.edu.bd", password: "teacher123", role: "Teacher", status: "Active", avatar: "NA", department: "English" }
-  ]),
-  getUsersSecure: () => apiSecureRequest<any[]>('/users'),
-  createUser: (user: any) => apiFetch('/users', user, { method: 'POST', body: JSON.stringify(user) }),
+  // Users (SuperAdmin-only backend enforcement, zero offline fallback)
+  getUsersSecure: (params?: string) => apiSecureRequest<any[]>(`/users${params ? '?' + params : ''}`),
   createUserSecure: (user: any) => apiSecureRequest<any>('/users', { method: 'POST', body: JSON.stringify(user) }),
-  updateUserStatus: (id: string, status: string) => apiFetch(`/users/${id}/status`, { success: true }, { method: 'PUT', body: JSON.stringify({ status }) }),
+  updateUserCredentialsSecure: (id: string, payload: any) =>
+    apiSecureRequest<any>(`/users/${encodeURIComponent(id)}/credentials`, { method: 'PUT', body: JSON.stringify(payload) }),
   updateUserStatusSecure: (id: string, status: string) =>
-    apiSecureRequest<any>(`/users/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
-  deleteUser: (id: string) => apiFetch(`/users/${id}`, { success: true }, { method: 'DELETE' }),
-  deleteUserSecure: (id: string) => apiSecureRequest<any>(`/users/${id}`, { method: 'DELETE' }),
+    apiSecureRequest<any>(`/users/${encodeURIComponent(id)}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
+  deleteUserSecure: (id: string) => apiSecureRequest<any>(`/users/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  getUserAuditLogsSecure: () => apiSecureRequest<any[]>('/users/audit-logs'),
 };

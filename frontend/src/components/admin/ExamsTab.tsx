@@ -6,6 +6,7 @@ import {
   MapPin, UserCheck, BookOpen, X, Check, Save, School
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import AppDialog from '@/components/shared/AppDialog';
 
 interface ExamsTabProps {
   exams: any[];
@@ -520,40 +521,37 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
         </div>
       )}
 
-      {/* Add / Edit Exam Details Modal */}
-      {editingExam && (
-        <div
-          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-          onClick={() => setEditingExam(null)}
-        >
-          <div
-            className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl border border-gray-100 dark:border-slate-800 p-5 sm:p-6"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-4 border-b border-gray-100 dark:border-slate-800 pb-3">
-              <h2 className="text-base sm:text-lg font-bold text-gray-800 dark:text-slate-100">
-                {isAddMode ? 'Add New Exam Details' : 'Edit Exam Information'}
-              </h2>
-              <button
-                onClick={() => setEditingExam(null)}
-                className="p-1 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg text-gray-400"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveExam} className="space-y-4 text-xs sm:text-sm">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs text-gray-500 block mb-1">Exam Name / Term *</label>
-                  <input
-                    required
-                    value={editingExam.examName}
-                    onChange={e => setEditingExam({ ...editingExam, examName: e.target.value })}
-                    placeholder="e.g. Half-Yearly Examination"
-                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
-                  />
-                </div>
+      {/* Add / Edit Exam Details Modal (Protected from outside-click close) */}
+      <AppDialog
+        open={Boolean(editingExam)}
+        onClose={() => setEditingExam(null)}
+        titleId="add-edit-exam-title"
+        title={isAddMode ? 'Add New Exam Details' : 'Edit Exam Information'}
+        subtitle="Exam Term is restricted to Half Yearly or Annual"
+        maxWidthClass="max-w-xl"
+        allowBackdropClose={false}
+        headerClassName="bg-indigo-700 text-white"
+      >
+        {editingExam && (
+          <form onSubmit={handleSaveExam} className="space-y-4 text-xs sm:text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs text-gray-500 block mb-1">Exam Term *</label>
+                <select
+                  required
+                  value={
+                    editingExam.examName === 'Annual Examination' ||
+                    String(editingExam.examName || '').toLowerCase().includes('annual')
+                      ? 'Annual Examination'
+                      : 'Half-Yearly Examination'
+                  }
+                  onChange={e => setEditingExam({ ...editingExam, examName: e.target.value })}
+                  className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none font-bold"
+                >
+                  <option value="Half-Yearly Examination">Half Yearly</option>
+                  <option value="Annual Examination">Annual</option>
+                </select>
+              </div>
                 <div>
                   <label className="text-xs text-gray-500 block mb-1">Subject *</label>
                   <input
@@ -707,9 +705,8 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        )}
+      </AppDialog>
     </div>
   );
 }

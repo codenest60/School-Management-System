@@ -7,6 +7,7 @@ const noticeSchema = new mongoose.Schema({
   category: { type: String, default: 'Academic' },
   priority: { type: String, enum: ['High', 'Medium', 'Low'], default: 'Medium' },
   author: { type: String, default: 'Administration' },
+  targetAudience: { type: String, enum: ['All', 'Teachers', 'Public'], default: 'All' },
   content: { type: String, required: true },
   isPublished: { type: Boolean, default: true }
 }, { timestamps: true });

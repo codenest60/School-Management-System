@@ -3,10 +3,11 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, ArrowLeft, CheckCircle2, Lock, Mail, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { ArrowRight, ArrowLeft, CheckCircle2, Lock, Mail, Eye, EyeOff, AlertCircle, ShieldAlert } from 'lucide-react';
 import { api } from '@/lib/api';
+import AutoLogoutBanner, { getPortalPathForRole } from '@/components/shared/AutoLogoutBanner';
 
-type UserRole = 'Admin' | 'Accountant' | 'Teacher';
+type UserRole = 'Admin' | 'Accountant' | 'Teacher' | 'SuperAdmin';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -15,6 +16,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('admin123');
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleRoleSelect = (r: UserRole) => {
     setRole(r);
@@ -22,28 +24,35 @@ export default function LoginPage() {
     if (r === 'Admin') { setEmail('admin@bornomala.edu.bd'); setPassword('admin123'); }
     else if (r === 'Accountant') { setEmail('accounts@bornomala.edu.bd'); setPassword('accounts123'); }
     else if (r === 'Teacher') { setEmail('farhan.hossain@bornomala.edu.bd'); setPassword('teacher123'); }
+    else if (r === 'SuperAdmin') { setEmail(''); setPassword(''); }
   };
 
   const navigateToRole = (targetRole: UserRole) => {
-    if (targetRole === 'Admin') router.push('/admin');
-    else if (targetRole === 'Accountant') router.push('/accountant');
-    else if (targetRole === 'Teacher') router.push('/teacher');
+    router.push(getPortalPathForRole(targetRole));
   };
 
   const resolveAllowedRole = (rawRole?: string): UserRole | null => {
-    if (rawRole === 'Staff' || rawRole === 'Admin') return 'Admin';
+    if (rawRole === 'SuperAdmin') return 'SuperAdmin';
+    if (rawRole === 'Admin') return 'Admin';
     if (rawRole === 'Accountant') return 'Accountant';
     if (rawRole === 'Teacher') return 'Teacher';
     return null;
   };
 
-  const saveSessionAndNavigate = (targetRole: UserRole, identifier: string, name?: string) => {
+  const saveSessionAndNavigate = (
+    targetRole: UserRole,
+    identifier: string,
+    userObj?: { name?: string; userId?: string; teacherId?: string; phone?: string; email?: string }
+  ) => {
     if (typeof window !== 'undefined') {
       localStorage.setItem('bornomala_auth_session', JSON.stringify({
         isLoggedIn: true,
         role: targetRole,
-        email: identifier,
-        name: name || targetRole,
+        email: userObj?.email || identifier,
+        userId: userObj?.userId || identifier,
+        teacherId: userObj?.teacherId,
+        phone: userObj?.phone,
+        name: userObj?.name || targetRole,
         loginTime: Date.now()
       }));
     }
@@ -52,78 +61,100 @@ export default function LoginPage() {
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     await performLogin(role, email.trim(), password);
   };
 
   const performLogin = async (selectedRole: UserRole, identifier: string, pass: string) => {
     setLoginError(null);
-    const idLower = identifier.toLowerCase();
+    if (!identifier || !pass) {
+      setLoginError('Please enter your User ID/Email/Phone and password.');
+      return;
+    }
 
-    // 1. Authenticate against secured backend to get a real signed JWT token
-    const backendRes: any = await api.login(identifier, pass);
-    if (backendRes.ok && backendRes.data?.token && backendRes.data?.user) {
-      const resolvedRole = resolveAllowedRole(backendRes.data.user.role);
-      if (!resolvedRole) {
-        if (typeof window !== 'undefined') {
-          localStorage.removeItem('bornomala_token');
-          localStorage.removeItem('bornomala_auth_session');
+    setIsSubmitting(true);
+    try {
+      const idLower = identifier.toLowerCase();
+
+      // 1. Authenticate against secured backend to get a real signed JWT token
+      const backendRes: any = await api.login(identifier, pass);
+      if (backendRes.ok && backendRes.data?.token && backendRes.data?.user) {
+        const resolvedRole = resolveAllowedRole(backendRes.data.user.role);
+        if (!resolvedRole) {
+          if (typeof window !== 'undefined') {
+            localStorage.removeItem('bornomala_token');
+            localStorage.removeItem('bornomala_auth_session');
+          }
+          setLoginError('Student portal has been disabled. Please visit the public website for routines and results.');
+          return;
         }
-        setLoginError('Student portal has been disabled. Please visit the public website for routines and results.');
+        if (selectedRole === 'SuperAdmin' && resolvedRole !== 'SuperAdmin') {
+          setLoginError('This account does not have Super Admin privileges.');
+          return;
+        }
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('bornomala_token', backendRes.data.token);
+        }
+        saveSessionAndNavigate(
+          resolvedRole,
+          backendRes.data.user.email || backendRes.data.user.userId || identifier,
+          backendRes.data.user
+        );
         return;
       }
+
+      // Never allow offline fallback when backend rejected or when SuperAdmin is selected
+      if (!backendRes.networkError) {
+        setLoginError(backendRes.message || 'Invalid credentials');
+        return;
+      }
+
+      if (selectedRole === 'SuperAdmin') {
+        setLoginError('Super Admin authentication requires an active backend server connection.');
+        return;
+      }
+
+      // 2. Non-SuperAdmin offline fallback check against cached local users only when backend is unreachable
       if (typeof window !== 'undefined') {
-        localStorage.setItem('bornomala_token', backendRes.data.token);
-      }
-      saveSessionAndNavigate(
-        resolvedRole,
-        backendRes.data.user.email || identifier,
-        backendRes.data.user.name
-      );
-      return;
-    }
-
-    // If backend is reachable and rejected the login (401/403/429), never fall back to stale localStorage
-    if (!backendRes.networkError) {
-      setLoginError(backendRes.message || 'Invalid credentials');
-      return;
-    }
-
-    // 2. Offline-only fallback check against localStorage users (only when backend is unreachable)
-    if (typeof window !== 'undefined') {
-      try {
-        const storedUsersRaw = localStorage.getItem('bornomala_users');
-        if (storedUsersRaw) {
-          const storedUsers: any[] = JSON.parse(storedUsersRaw);
-          const found = storedUsers.find(
-            u =>
-              u.email?.toLowerCase() === idLower ||
-              u.userId?.toLowerCase() === idLower
-          );
-          if (found) {
-            const expectedPass = found.visiblePassword || found.password;
-            if (expectedPass && expectedPass !== pass) {
-              setLoginError('Invalid password for this User ID / Email.');
+        try {
+          const storedUsersRaw = localStorage.getItem('bornomala_users');
+          if (storedUsersRaw) {
+            const storedUsers: any[] = JSON.parse(storedUsersRaw);
+            const found = storedUsers.find(
+              u =>
+                u.role !== 'SuperAdmin' &&
+                (u.email?.toLowerCase() === idLower ||
+                  u.userId?.toLowerCase() === idLower ||
+                  u.phone?.toLowerCase() === idLower)
+            );
+            if (found) {
+              const expectedPass = found.visiblePassword || found.password;
+              if (expectedPass && expectedPass !== pass) {
+                setLoginError('Invalid password for this User ID / Email.');
+                return;
+              }
+              if (found.status === 'Suspended') {
+                setLoginError('This account has been suspended by Super Admin.');
+                return;
+              }
+              const resolvedRole = resolveAllowedRole(found.role);
+              if (!resolvedRole) {
+                setLoginError('Student portal has been disabled.');
+                return;
+              }
+              saveSessionAndNavigate(resolvedRole, found.email || found.userId || identifier, found);
               return;
             }
-            if (found.status === 'Suspended') {
-              setLoginError('This account has been suspended by Admin.');
-              return;
-            }
-            const resolvedRole = resolveAllowedRole(found.role);
-            if (!resolvedRole) {
-              setLoginError('Student portal has been disabled. Please visit the public website for routines and results.');
-              return;
-            }
-            saveSessionAndNavigate(resolvedRole, found.email || identifier, found.name);
-            return;
           }
+        } catch {
+          // Ignore parse error
         }
-      } catch {
-        // Ignore parse error
       }
-    }
 
-    saveSessionAndNavigate(selectedRole, identifier);
+      setLoginError('Unable to verify credentials because the authentication server is offline.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -174,7 +205,7 @@ export default function LoginPage() {
         </div>
 
         <div className="hidden md:block text-[11px] text-slate-400 border-t border-white/10 pt-4">
-          &copy; 2026 Bornomala Ideal School. Mahadibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400 (EIIN: 134215).
+          &copy; 2026 Bornomala Ideal School. Mehedibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400 (EIIN: 0 | Code: 0).
         </div>
       </div>
 
@@ -182,41 +213,72 @@ export default function LoginPage() {
       <div className="flex-1 md:w-7/12 bg-white dark:bg-slate-900 p-5 sm:p-8 md:p-12 flex items-center justify-center">
         <div className="max-w-md w-full">
           
+          <AutoLogoutBanner
+            variant="inline"
+            onSessionCleared={() => {
+              if (role === 'SuperAdmin') {
+                setEmail('');
+                setPassword('');
+              }
+            }}
+          />
+
           <div className="mb-6">
             <h3 className="text-2xl font-extrabold text-slate-800 dark:text-slate-100">Welcome Back! 👋</h3>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">Select your role to access your personalized dashboard</p>
           </div>
 
-          {/* 3 Role Selectors */}
+          {/* 4 Role Selectors (SuperAdmin has NO auto-fill) */}
           <div className="mb-6">
             <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-2">Select Your Role:</label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[
                 { r: 'Admin', icon: '🛡️', label: 'Admin' },
                 { r: 'Accountant', icon: '💼', label: 'Accounts' },
                 { r: 'Teacher', icon: '👨‍🏫', label: 'Teacher' },
-              ].map(item => (
-                <button
-                  key={item.r}
-                  type="button"
-                  onClick={() => handleRoleSelect(item.r as UserRole)}
-                  className={`p-2.5 min-h-[60px] rounded-xl border text-center transition flex flex-col items-center justify-center gap-1 ${
-                    role === item.r 
-                      ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold shadow-sm' 
-                      : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300'
-                  }`}
-                >
-                  <span className="text-lg">{item.icon}</span>
-                  <span className="text-[11px]">{item.label}</span>
-                </button>
-              ))}
+                { r: 'SuperAdmin', icon: '🔐', label: 'Super Admin' },
+              ].map(item => {
+                const isSelected = role === item.r;
+                const activeClasses =
+                  item.r === 'SuperAdmin'
+                    ? 'border-rose-600 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 font-bold shadow-sm'
+                    : 'border-blue-600 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold shadow-sm';
+                return (
+                  <button
+                    key={item.r}
+                    type="button"
+                    onClick={() => handleRoleSelect(item.r as UserRole)}
+                    className={`p-2.5 min-h-[60px] rounded-xl border text-center transition flex flex-col items-center justify-center gap-1 ${
+                      isSelected
+                        ? activeClasses
+                        : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300'
+                    }`}
+                  >
+                    <span className="text-lg">{item.icon}</span>
+                    <span className="text-[11px]">{item.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           {/* Active Role Status Indicator */}
-          <div className="bg-blue-50/60 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-xl p-3 flex items-center gap-2 text-xs font-bold text-blue-700 dark:text-blue-300 mb-6">
-            <span className="w-2 h-2 rounded-full bg-blue-600 pulse-dot"></span>
-            <span>Signing in as {role}</span>
+          <div
+            className={`rounded-xl p-3 flex items-center justify-between gap-2 text-xs font-bold mb-6 border ${
+              role === 'SuperAdmin'
+                ? 'bg-rose-50/70 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300'
+                : 'bg-blue-50/60 dark:bg-blue-950/40 border-blue-200 dark:border-blue-900 text-blue-700 dark:text-blue-300'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              <span className={`w-2 h-2 rounded-full pulse-dot ${role === 'SuperAdmin' ? 'bg-rose-600' : 'bg-blue-600'}`}></span>
+              <span>Signing in as {role === 'SuperAdmin' ? 'Super Admin' : role}</span>
+            </div>
+            {role === 'SuperAdmin' && (
+              <span className="text-[10px] font-semibold inline-flex items-center gap-1 text-rose-600 dark:text-rose-300">
+                <ShieldAlert className="w-3.5 h-3.5" /> Manual Entry Only
+              </span>
+            )}
           </div>
 
           {loginError && (
@@ -227,17 +289,18 @@ export default function LoginPage() {
           )}
 
           {/* Login Form */}
-          <form onSubmit={handleLoginSubmit} className="space-y-4 text-xs sm:text-sm">
+          <form onSubmit={handleLoginSubmit} className="space-y-4 text-xs sm:text-sm" autoComplete={role === 'SuperAdmin' ? 'off' : 'on'}>
             <div>
-              <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">User ID or Email Address</label>
+              <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300">User ID, Email, or Phone</label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
                 <input
                   type="text"
                   required
                   value={email}
+                  autoComplete={role === 'SuperAdmin' ? 'off' : 'username'}
                   onChange={e => setEmail(e.target.value)}
-                  placeholder="User ID (e.g. TCH-001) or email"
+                  placeholder={role === 'SuperAdmin' ? 'Enter Super Admin ID or phone' : 'ID (e.g. TCH-001), email, or phone'}
                   className="w-full pl-9 pr-3 py-2.5 min-h-[44px] border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
@@ -251,7 +314,9 @@ export default function LoginPage() {
                   type={showPassword ? 'text' : 'password'}
                   required
                   value={password}
+                  autoComplete={role === 'SuperAdmin' ? 'new-password' : 'current-password'}
                   onChange={e => setPassword(e.target.value)}
+                  placeholder={role === 'SuperAdmin' ? 'Enter Super Admin password' : 'Enter password'}
                   className="w-full pl-9 pr-10 py-2.5 min-h-[44px] border border-slate-200 dark:border-slate-700 rounded-xl dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
                 <button
@@ -268,25 +333,30 @@ export default function LoginPage() {
 
             <div className="flex flex-wrap justify-between items-center gap-2 text-xs text-slate-500 pt-1">
               <label className="flex items-center gap-2 cursor-pointer min-h-[32px]">
-                <input type="checkbox" defaultChecked className="rounded text-blue-600" />
+                <input type="checkbox" defaultChecked={role !== 'SuperAdmin'} className="rounded text-blue-600" />
                 <span>Remember me</span>
               </label>
-              <button type="button" className="text-blue-600 hover:underline cursor-pointer" onClick={() => alert("Please contact IT Desk at admin@bornomala.edu.bd for password reset.")}>
+              <button type="button" className="text-blue-600 hover:underline cursor-pointer" onClick={() => alert("Please contact Super Admin for ID & password reset.")}>
                 Forgot password?
               </button>
             </div>
 
             <button
               type="submit"
-              className="w-full min-h-[46px] bg-[#16365f] hover:bg-blue-900 text-white font-bold py-3 rounded-xl transition shadow-lg shadow-blue-900/20 flex items-center justify-center gap-2 mt-4"
+              disabled={isSubmitting}
+              className={`w-full min-h-[46px] text-white font-bold py-3 rounded-xl transition shadow-lg flex items-center justify-center gap-2 mt-4 disabled:opacity-60 ${
+                role === 'SuperAdmin'
+                  ? 'bg-rose-700 hover:bg-rose-800 shadow-rose-900/20'
+                  : 'bg-[#16365f] hover:bg-blue-900 shadow-blue-900/20'
+              }`}
             >
-              <span>Sign In as {role}</span>
+              <span>{isSubmitting ? 'Verifying...' : `Sign In as ${role === 'SuperAdmin' ? 'Super Admin' : role}`}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
 
           <p className="md:hidden text-[11px] text-slate-400 text-center mt-8 pt-4 border-t border-slate-200 dark:border-slate-800">
-            &copy; 2026 Bornomala Ideal School &bull; EIIN: 134215
+            &copy; 2026 Bornomala Ideal School &bull; EIIN: 0 &bull; Code: 0
           </p>
 
         </div>

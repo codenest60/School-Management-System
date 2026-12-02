@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const expenseSchema = new mongoose.Schema({
+  serialNo: { type: Number },
   voucherNo: { type: String, required: true, unique: true },
   title: { type: String, required: true, trim: true },
   category: {

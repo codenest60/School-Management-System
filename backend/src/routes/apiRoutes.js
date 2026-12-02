@@ -33,7 +33,7 @@ router.post('/auth/login', loginLimiter, authController.login);
 router.get('/auth/me', protect, authController.getMe);
 
 // ─── Students CRUD & Class Promotion (Protected RBAC) ───────────────────────
-router.get('/students', protect, authorize('Admin', 'Teacher', 'Accountant', 'Staff'), studentController.getStudents);
+router.get('/students', protect, authorize('Admin', 'Teacher', 'Accountant'), studentController.getStudents);
 router.post('/students/promote', protect, authorize('Admin'), studentController.promoteStudents);
 router.get('/students/:id', protect, studentController.getStudentById);
 router.post('/students', protect, authorize('Admin'), studentController.createStudent);
@@ -47,7 +47,7 @@ router.put('/teachers/:id', protect, authorize('Admin'), teacherController.updat
 router.delete('/teachers/:id', protect, authorize('Admin'), teacherController.deleteTeacher);
 
 // ─── Staff CRUD (Protected RBAC) ────────────────────────────────────────────
-router.get('/staff', protect, authorize('Admin', 'Accountant', 'Staff'), teacherController.getStaff);
+router.get('/staff', protect, authorize('Admin', 'Accountant'), teacherController.getStaff);
 router.post('/staff', protect, authorize('Admin'), teacherController.createStaff);
 router.put('/staff/:id', protect, authorize('Admin'), teacherController.updateStaff);
 router.delete('/staff/:id', protect, authorize('Admin'), teacherController.deleteStaff);
@@ -58,6 +58,8 @@ router.post('/finance/invoices', protect, authorize('Admin', 'Accountant'), fina
 router.delete('/finance/invoices/:id', protect, authorize('Admin', 'Accountant'), financeController.deleteInvoice);
 router.get('/finance/fee-structures', protect, financeController.getFeeStructures);
 router.put('/finance/fee-structures', protect, authorize('Admin', 'Accountant'), financeController.updateFeeStructures);
+router.get('/finance/exam-fees', protect, financeController.getExamFees);
+router.put('/finance/exam-fees', protect, authorize('Admin'), financeController.updateExamFees);
 router.post('/finance/payments', protect, authorize('Admin', 'Accountant'), financeController.createPayment);
 router.get('/finance/payments', protect, authorize('Admin', 'Accountant'), financeController.getPayments);
 router.get('/finance/expenses', protect, authorize('Admin', 'Accountant'), financeController.getExpenses);
@@ -67,6 +69,9 @@ router.get('/finance/stats', protect, authorize('Admin', 'Accountant'), financeC
 router.get('/finance/audit-logs', protect, authorize('Admin', 'Accountant'), financeController.getFinanceAuditLogs);
 
 // ─── Notices (Public read, Admin write) ─────────────────────────────────────
+router.get('/notices/urgent', noticeController.getUrgentNotices);
+router.post('/notices/urgent', protect, authorize('Admin'), noticeController.createUrgentNotice);
+router.delete('/notices/urgent/:id', protect, authorize('Admin'), noticeController.deleteUrgentNotice);
 router.get('/notices', noticeController.getNotices);
 router.post('/notices', protect, authorize('Admin'), noticeController.createNotice);
 router.delete('/notices/:id', protect, authorize('Admin'), noticeController.deleteNotice);
@@ -87,7 +92,7 @@ router.put('/subjects/:id', protect, authorize('Admin'), academicController.upda
 router.delete('/subjects/:id', protect, authorize('Admin'), academicController.deleteSubject);
 
 router.get('/attendance', protect, academicController.getAttendance);
-router.post('/attendance', protect, authorize('Teacher', 'Admin'), academicController.createAttendance);
+router.post('/attendance', protect, authorize('Teacher'), academicController.createAttendance);
 router.get('/attendance/student/:studentId', protect, academicController.getStudentAttendance);
 
 router.get('/homework', protect, academicController.getHomework);
@@ -103,11 +108,13 @@ router.put('/results/publish', protect, authorize('Admin'), academicController.p
 router.get('/dashboard/stats', protect, academicController.getDashboardStats);
 router.get('/dashboard/analytics', protect, authorize('Admin'), academicController.getAnalytics);
 
-// ─── User Management (Admin) ─────────────────────────────────────────────────
-router.get('/users', protect, authorize('Admin'), academicController.getUsers);
-router.post('/users', protect, authorize('Admin'), academicController.createUser);
-router.put('/users/:id/status', protect, authorize('Admin'), academicController.updateUserStatus);
-router.delete('/users/:id', protect, authorize('Admin'), academicController.deleteUser);
+// ─── User Management (SuperAdmin ONLY) ────────────────────────────────────────
+router.get('/users/audit-logs', protect, authorize('SuperAdmin'), academicController.getUserAuditLogs);
+router.get('/users', protect, authorize('SuperAdmin'), academicController.getUsers);
+router.post('/users', protect, authorize('SuperAdmin'), academicController.createUser);
+router.put('/users/:id/credentials', protect, authorize('SuperAdmin'), academicController.updateUserCredentials);
+router.put('/users/:id/status', protect, authorize('SuperAdmin'), academicController.updateUserStatus);
+router.delete('/users/:id', protect, authorize('SuperAdmin'), academicController.deleteUser);
 
 // ─── Classes, Exams, Routines & Settings ─────────────────────────────────────
 router.get('/classes', academicController.getClasses);

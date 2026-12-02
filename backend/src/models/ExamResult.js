@@ -6,7 +6,8 @@ const subjectResultSchema = new mongoose.Schema(
     marks: { type: Number, required: true },
     total: { type: Number, required: true },
     percentage: { type: Number, required: true },
-    grade: { type: String, required: true }
+    grade: { type: String, required: true },
+    remarks: { type: String, default: '' }
   },
   { _id: false }
 );

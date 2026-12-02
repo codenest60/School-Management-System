@@ -8,9 +8,11 @@ const Staff = require('../models/Staff');
 const AcademicClass = require('../models/AcademicClass');
 const FeeInvoice = require('../models/FeeInvoice');
 const FeeStructure = require('../models/FeeStructure');
+const ExamFee = require('../models/ExamFee');
 const Payment = require('../models/Payment');
 const Expense = require('../models/Expense');
 const Notice = require('../models/Notice');
+const UrgentNotice = require('../models/UrgentNotice');
 const AdmissionApplication = require('../models/AdmissionApplication');
 const Exam = require('../models/Exam');
 const ClassRoutine = require('../models/ClassRoutine');
@@ -18,11 +20,11 @@ const SchoolSettings = require('../models/SchoolSettings');
 const runtimeStore = require('../config/runtimeStore');
 
 const SEED_USERS = [
-  { id: 'U-01', userId: 'ADM-001', name: 'Principal Md. Mizanur Rahman', email: 'admin@bornomala.edu.bd', password: 'admin123', visiblePassword: 'admin123', role: 'Admin', avatar: 'PR', phone: '+880 1711-234567', department: 'Administration' },
-  { id: 'U-02', userId: 'ACC-001', name: 'Mr. Akram Khan', email: 'accounts@bornomala.edu.bd', password: 'accounts123', visiblePassword: 'accounts123', role: 'Accountant', avatar: 'AK', phone: '+880 1819-876543', department: 'Finance & Accounts' },
-  { id: 'U-03', userId: 'STF-001', name: 'Md. Rafiqul Islam', email: 'office@bornomala.edu.bd', password: 'staff123', visiblePassword: 'staff123', role: 'Staff', avatar: 'RI', phone: '+880 1811-776655', department: 'Office Admin' },
-  { id: 'U-04', userId: 'TCH-001', name: 'Mr. Farhan Hossain', email: 'farhan.hossain@bornomala.edu.bd', password: 'teacher123', visiblePassword: 'teacher123', role: 'Teacher', avatar: 'FH', phone: '+880 1711-001122', department: 'Mathematics & Physics' },
-  { id: 'U-05', userId: 'TCH-002', name: 'Ms. Nazneen Akter', email: 'nazneen.akter@bornomala.edu.bd', password: 'teacher123', visiblePassword: 'teacher123', role: 'Teacher', avatar: 'NA', phone: '+880 1811-002233', department: 'English' }
+  { id: 'U-00', userId: '01518925767', phone: '01518925767', name: 'Super Admin', password: '01518925767', role: 'SuperAdmin', avatar: 'SA', department: 'System Root Control' },
+  { id: 'U-01', userId: 'ADM-001', name: 'Principal Md. Mizanur Rahman', email: 'admin@bornomala.edu.bd', password: 'admin123', role: 'Admin', avatar: 'PR', phone: '+880 1711-234567', department: 'Administration' },
+  { id: 'U-02', userId: 'ACC-001', name: 'Mr. Akram Khan', email: 'accounts@bornomala.edu.bd', password: 'accounts123', role: 'Accountant', avatar: 'AK', phone: '+880 1819-876543', department: 'Finance & Accounts' },
+  { id: 'U-04', userId: 'TCH-001', teacherId: 'T-01', name: 'Mr. Farhan Hossain', email: 'farhan.hossain@bornomala.edu.bd', password: 'teacher123', role: 'Teacher', avatar: 'FH', phone: '+880 1711-001122', department: 'Mathematics & Physics' },
+  { id: 'U-05', userId: 'TCH-002', teacherId: 'T-02', name: 'Ms. Nazneen Akter', email: 'nazneen.akter@bornomala.edu.bd', password: 'teacher123', role: 'Teacher', avatar: 'NA', phone: '+880 1811-002233', department: 'English' }
 ];
 
 const SEED_CLASSES = [
@@ -208,11 +210,12 @@ const SEED_PAYMENTS = [
 ];
 
 const SEED_NOTICES = [
-  { id: 1, title: "Annual Science, ICT & Robotics Fair 2026", date: "Oct 14, 2026", category: "Academic", priority: "High", author: "Principal Rahman", content: "All students from Class 6 to Class 10 are invited to submit science and robotics project proposals by October 28, 2026. Attractive trophies and certificates will be awarded." },
-  { id: 2, title: "Half-Yearly Examination Routine & Guidelines Published", date: "Oct 12, 2026", category: "Examination", priority: "High", author: "Exam Controller", content: "The schedule for Half-Yearly Examinations 2026 has been published. Admit cards are available in the school portal for students with cleared tuition dues." },
-  { id: 3, title: "Parent-Teacher Conference for Classes 8, 9 & 10", date: "Oct 10, 2026", category: "General", priority: "Medium", author: "Academic Coordinator", content: "A special progress review meeting will be held on Saturday, Oct 27 at 3:30 PM in the School Auditorium. Parents are requested to attend on time." },
-  { id: 4, title: "Inter-School Football & Cricket Tournament Trials", date: "Oct 05, 2026", category: "Sports", priority: "Medium", author: "Physical Education Dept", content: "Selection trials for the school cricket and football teams will commence from Monday at 4:00 PM on the school playground." },
-  { id: 5, title: "Winter Uniform Enforcement Notice", date: "Sep 28, 2026", category: "Notice", priority: "Low", author: "Administration", content: "From November 01, 2026, students must wear the designated navy blue blazer with school crest and official necktie." }
+  { id: 1, title: "Annual Science, ICT & Robotics Fair 2026", date: "Oct 14, 2026", category: "Academic", priority: "High", author: "Principal Rahman", targetAudience: "All", content: "All students from Class 6 to Class 10 are invited to submit science and robotics project proposals by October 28, 2026. Attractive trophies and certificates will be awarded." },
+  { id: 2, title: "Half-Yearly Examination Routine & Guidelines Published", date: "Oct 12, 2026", category: "Examination", priority: "High", author: "Exam Controller", targetAudience: "All", content: "The schedule for Half-Yearly Examinations 2026 has been published. Admit cards are available in the school portal for students with cleared tuition dues." },
+  { id: 3, title: "Faculty Marks Submission & Moderation Meeting", date: "Oct 11, 2026", category: "Academic", priority: "High", author: "Principal Rahman", targetAudience: "Teachers", content: "All subject teachers and class teachers are requested to finalize Half-Yearly & CT marks entry before October 29 and attend the moderation review in the Faculty Room at 2:00 PM." },
+  { id: 4, title: "Parent-Teacher Conference for Classes 8, 9 & 10", date: "Oct 10, 2026", category: "General", priority: "Medium", author: "Academic Coordinator", targetAudience: "All", content: "A special progress review meeting will be held on Saturday, Oct 27 at 3:30 PM in the School Auditorium. Parents are requested to attend on time." },
+  { id: 5, title: "Inter-School Football & Cricket Tournament Trials", date: "Oct 05, 2026", category: "Sports", priority: "Medium", author: "Physical Education Dept", targetAudience: "Public", content: "Selection trials for the school cricket and football teams will commence from Monday at 4:00 PM on the school playground." },
+  { id: 6, title: "Winter Uniform Enforcement Notice", date: "Sep 28, 2026", category: "Notice", priority: "Low", author: "Administration", targetAudience: "All", content: "From November 01, 2026, students must wear the designated navy blue blazer with school crest and official necktie." }
 ];
 
 const SEED_EXAMS = [
@@ -244,9 +247,11 @@ async function seedDatabase() {
       AcademicClass.deleteMany({}),
       FeeInvoice.deleteMany({}),
       FeeStructure.deleteMany({}),
+      ExamFee.deleteMany({}),
       Payment.deleteMany({}),
       Expense.deleteMany({}),
       Notice.deleteMany({}),
+      UrgentNotice.deleteMany({}),
       AdmissionApplication.deleteMany({}),
       Exam.deleteMany({}),
       ClassRoutine.deleteMany({}),
@@ -262,9 +267,11 @@ async function seedDatabase() {
     await Student.insertMany(SEED_STUDENTS);
     await FeeInvoice.insertMany(SEED_INVOICES);
     await FeeStructure.insertMany(runtimeStore.feeStructures);
+    await ExamFee.insertMany(runtimeStore.examFees);
     await Payment.insertMany(SEED_PAYMENTS);
     await Expense.insertMany(runtimeStore.expenses);
     await Notice.insertMany(SEED_NOTICES);
+    await UrgentNotice.insertMany(runtimeStore.urgentNotices);
     await AdmissionApplication.insertMany(SEED_ADMISSIONS);
     await Exam.insertMany(SEED_EXAMS);
     await SchoolSettings.create(runtimeStore.settings);

@@ -5,10 +5,11 @@ import Link from 'next/link';
 import { 
   Clock, Phone, Mail, Calendar, MapPin, ChevronRight, ChevronLeft,
   Bell, Menu, X, Download, ExternalLink, GraduationCap, FileText, CreditCard,
-  Shield, ShieldAlert, LogOut, User
+  Shield, User
 } from 'lucide-react';
-import { api, INITIAL_NOTICES, INITIAL_CLASSES } from '@/lib/api';
+import { api, INITIAL_NOTICES, INITIAL_URGENT_NOTICES, INITIAL_CLASSES } from '@/lib/api';
 import StudentForm, { StudentFormData } from '@/components/shared/StudentForm';
+import AutoLogoutBanner from '@/components/shared/AutoLogoutBanner';
 
 export default function PublicHomePage() {
   // 1. Live Dhaka Clock & Date State
@@ -33,14 +34,31 @@ export default function PublicHomePage() {
   const [currentSlide, setCurrentSlide] = useState<number>(0);
   const [isSliderPaused, setIsSliderPaused] = useState<boolean>(false);
 
-  // 3. Notice Category Filter State & Live Notices
-  const [noticeTab, setNoticeTab] = useState<'All' | 'Academic' | 'Exam' | 'Admission'>('All');
+  // 3. Live Notices & Joruri Scrolling Ticker
   const [liveNotices, setLiveNotices] = useState<any[]>(INITIAL_NOTICES);
+  const [urgentTickerItems, setUrgentTickerItems] = useState<any[]>(INITIAL_URGENT_NOTICES);
 
   useEffect(() => {
+    try {
+      const cachedNotices = localStorage.getItem('bornomala_notices');
+      if (cachedNotices) setLiveNotices(JSON.parse(cachedNotices));
+      const cachedUrgent = localStorage.getItem('bornomala_urgent_notices');
+      if (cachedUrgent) setUrgentTickerItems(JSON.parse(cachedUrgent));
+    } catch {
+      // Ignore invalid cached storage
+    }
+
     api.getNoticesSecure().then(res => {
       if (res.ok && Array.isArray(res.data)) {
         setLiveNotices(res.data);
+        localStorage.setItem('bornomala_notices', JSON.stringify(res.data));
+      }
+    });
+
+    api.getUrgentNoticesSecure().then(res => {
+      if (res.ok && Array.isArray(res.data)) {
+        setUrgentTickerItems(res.data);
+        localStorage.setItem('bornomala_urgent_notices', JSON.stringify(res.data));
       }
     });
   }, []);
@@ -155,60 +173,6 @@ export default function PublicHomePage() {
     { id: 12, name: 'Akra Marma', role: 'Member', photo: '' },
   ];
 
-  // 2-Minute Public Website Auto-Logout for Logged-In Users
-  const [activeSession, setActiveSession] = useState<{ role: string; email: string } | null>(null);
-  const [autoLogoutSeconds, setAutoLogoutSeconds] = useState<number | null>(null);
-  const [logoutAlert, setLogoutAlert] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      const stored = localStorage.getItem('bornomala_auth_session');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed && parsed.isLoggedIn) {
-          const allowedRoles = ['Admin', 'Accountant', 'Teacher'];
-          if (!allowedRoles.includes(parsed.role)) {
-            localStorage.removeItem('bornomala_auth_session');
-            localStorage.removeItem('bornomala_token');
-            return;
-          }
-          setActiveSession({ role: parsed.role, email: parsed.email || '' });
-          setAutoLogoutSeconds(120); // 2 minutes (120 seconds)
-        }
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (autoLogoutSeconds === null) return;
-    if (autoLogoutSeconds <= 0) {
-      // Auto logout now!
-      localStorage.removeItem('bornomala_auth_session');
-      localStorage.removeItem('bornomala_token');
-      setActiveSession(null);
-      setAutoLogoutSeconds(null);
-      setLogoutAlert('নিরাপত্তা নোটিশ: আপনি পাবলিক হোমপেজে ২ মিনিট অবস্থান করায় আপনার অ্যাকাউন্ট স্বয়ংক্রিয়ভাবে লগআউট হয়েছে।');
-      return;
-    }
-
-    const timer = setInterval(() => {
-      setAutoLogoutSeconds(prev => (prev !== null && prev > 0 ? prev - 1 : 0));
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [autoLogoutSeconds]);
-
-  const handleImmediateLogout = () => {
-    localStorage.removeItem('bornomala_auth_session');
-    localStorage.removeItem('bornomala_token');
-    setActiveSession(null);
-    setAutoLogoutSeconds(null);
-    setLogoutAlert('আপনি সফলভাবে আপনার অ্যাকাউন্ট থেকে লগআউট হয়েছেন।');
-  };
-
   // 5. Gallery Filter State
   const [galleryTab, setGalleryTab] = useState<string>('all');
 
@@ -304,14 +268,8 @@ export default function PublicHomePage() {
     setCurrentSlide((prev) => (prev - 1 + bannerSlides.length) % bannerSlides.length);
   };
 
-  // Filter notices based on active tab
-  const filteredNotices = liveNotices.filter(n => {
-    if (noticeTab === 'All') return true;
-    if (noticeTab === 'Academic') return n.category === 'Academic' || n.category === 'Curriculum';
-    if (noticeTab === 'Exam') return n.category === 'Exam' || n.title.includes('Exam') || n.title.includes('পরীক্ষা');
-    if (noticeTab === 'Admission') return n.category === 'Admission' || n.title.includes('Admission') || n.title.includes('ভর্তি');
-    return true;
-  });
+  // Exclude internal Teachers-only notices from public homepage notice board
+  const filteredNotices = liveNotices.filter(n => n.targetAudience !== 'Teachers');
 
   return (
     <div className="flex flex-col min-h-dvh bg-slate-50 lg:bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans selection:bg-blue-600 selection:text-white">
@@ -341,10 +299,10 @@ export default function PublicHomePage() {
               <span>info@bornomalaschool.edu.bd</span>
             </span>
             <span className="bg-blue-900/60 border border-blue-500/30 px-2 py-0.5 rounded text-[11px] font-semibold text-blue-200">
-              EIIN: 134215
+              EIIN: 0
             </span>
-            <span className="hidden sm:inline-block bg-slate-800/80 border border-slate-700 px-2 py-0.5 rounded text-[11px]">
-              কোড: ১৪২১
+            <span className="bg-slate-800/80 border border-slate-700 px-2 py-0.5 rounded text-[11px] font-semibold text-slate-200">
+              কোড: 0
             </span>
 
           </div>
@@ -374,7 +332,7 @@ export default function PublicHomePage() {
               <div className="flex flex-wrap items-center justify-start gap-1.5 mt-0.5 text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                 <span className="text-blue-700 dark:text-blue-400 font-semibold font-bengali">স্থাপিত: ২০১৬ খ্রিষ্টাব্দ</span>
                 <span>•</span>
-                <span className="font-bengali">মহাদিবাগ, গঞ্জপাড়া রোড, খাগড়াছড়ি সদর, খাগড়াছড়ি - ৪৪০০</span>
+                <span className="font-bengali">মেহেদীবাগ, গঞ্জপাড়া রোড, খাগড়াছড়ি সদর, খাগড়াছড়ি - ৪৪০০</span>
               </div>
             </div>
           </Link>
@@ -547,11 +505,16 @@ export default function PublicHomePage() {
             onClick={() => setIsNoticeOpen(true)}
             className="overflow-hidden relative flex-1 text-xs sm:text-sm font-medium"
           >
-            <div className="animate-marquee hover:pause cursor-pointer whitespace-nowrap">
-              ★ শিক্ষাবর্ষ ২০২৬-২০২৭-এর ১ম থেকে ১০ম শ্রেণিতে অনলাইন ভর্তি কার্যক্রম পুরোদমে চলমান রয়েছে।&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-              ★ অর্ধ-বার্ষিক পরীক্ষা ২০২৬ এর সংশোধিত সময়সূচি ও প্রবেশপত্র ডাউনলোডের বিজ্ঞপ্তি প্রকাশ।&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-              ★ শিক্ষার্থীদের মেধা বিকাশ ও রোবোটিক্স ক্লাবের নতুন সেশনের রেজিস্ট্রেশন শুরু আগামী রবিবার থেকে।&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-              ★ শিক্ষার্থীদের বকেয়া বেতন ও সেশন ফি অনলাইনে বা হিসাব বিভাগে পরিশোধের আহ্বান জানানো হলো।
+            <div className="animate-marquee hover:pause cursor-pointer whitespace-nowrap font-bengali">
+              {urgentTickerItems.length > 0 ? (
+                urgentTickerItems.map((u, idx) => (
+                  <span key={u.id || u._id || idx} className="inline-block mr-10">
+                    ★ {u.text}
+                  </span>
+                ))
+              ) : (
+                <span>★ বর্ণমালা আইডিয়াল স্কুল, মেহেদীবাগ — স্বাগতম!</span>
+              )}
             </div>
           </div>
           <button 
@@ -776,7 +739,7 @@ export default function PublicHomePage() {
                   <div className="w-16 h-16 rounded-2xl overflow-hidden bg-white shadow-md border-2 border-blue-400 shrink-0">
                     <img
                       src="/committee/headmaster.jpeg"
-                      alt="Shagatom Dewan"
+                      alt="Swagatom Dewan"
                       className="w-full h-full object-cover object-top"
                     />
                   </div>
@@ -785,7 +748,7 @@ export default function PublicHomePage() {
                       প্রধান শিক্ষকের বাণী
                     </span>
                     <h4 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 mt-1 truncate">
-                      Shagatom Dewan
+                      Swagatom Dewan
                     </h4>
                     <p className="text-xs text-slate-500 dark:text-slate-400 font-bengali">
                       প্রতিষ্ঠান প্রধান
@@ -1132,7 +1095,7 @@ export default function PublicHomePage() {
                 <MapPin className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
                 <div className="text-xs sm:text-sm font-bengali">
                   <strong className="text-slate-800 dark:text-slate-100">ক্যাম্পাস ঠিকানা:</strong><br />
-                  বর্ণমালা আইডিয়াল স্কুল, মহাদিবাগ, গঞ্জপাড়া রোড, খাগড়াছড়ি সদর, খাগড়াছড়ি - ৪৪০০, বাংলাদেশ
+                  বর্ণমালা আইডিয়াল স্কুল, মেহেদীবাগ, গঞ্জপাড়া রোড, খাগড়াছড়ি সদর, খাগড়াছড়ি - ৪৪০০, বাংলাদেশ
                 </div>
               </div>
 
@@ -1283,6 +1246,9 @@ export default function PublicHomePage() {
               <p className="text-xs sm:text-sm font-bold tracking-wider uppercase text-blue-300 mt-0.5">
                 Bornomala Ideal School
               </p>
+              <p className="text-[11px] sm:text-xs font-medium text-amber-300 font-bengali mt-1">
+                পরিচালনায়: বর্ণমালা বহুমুখী সমবায় সমিতি
+              </p>
             </div>
 
             {/* Col 3: Our Address */}
@@ -1290,7 +1256,7 @@ export default function PublicHomePage() {
               <h5 className="text-base sm:text-lg font-bold text-white mb-3 font-outfit">Our Address</h5>
               <div className="text-xs sm:text-sm space-y-1 text-slate-300">
                 <p className="font-semibold text-white">Bornomala Ideal School</p>
-                <p>Mahadibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400.</p>
+                <p>Mehedibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400.</p>
                 <p className="font-mono">+880 2-9876543, +880 1711-234567</p>
                 <p>Email: info@bornomalaschool.edu.bd</p>
               </div>
@@ -1301,8 +1267,19 @@ export default function PublicHomePage() {
 
         {/* Bottom Copyright Bar */}
         <div className="bg-[#071326] border-t border-slate-800">
-          <div className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-2.5 text-center text-xs text-slate-400 font-bengali">
-            &copy; ২০২৬ বর্ণমালা আইডিয়াল স্কুল (Bornomala Ideal School). সর্বস্বত্ব সংরক্ষিত।
+          <div className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-2.5 flex flex-col sm:flex-row items-center justify-between gap-1.5 text-center sm:text-left text-xs text-slate-400">
+            <span className="font-bengali">
+              &copy; ২০২৬ বর্ণমালা আইডিয়াল স্কুল (Bornomala Ideal School). সর্বস্বত্ব সংরক্ষিত।
+            </span>
+            <span className="text-[11px] text-slate-400/90">
+              Developed by <span className="font-semibold text-slate-200">Sourav Roy</span> &bull;{' '}
+              <a
+                href="mailto:souravroy201104@gmail.com"
+                className="text-blue-300 hover:text-amber-300 underline-offset-2 hover:underline transition"
+              >
+                souravroy201104@gmail.com
+              </a>
+            </span>
           </div>
         </div>
       </footer>
@@ -1403,24 +1380,12 @@ export default function PublicHomePage() {
               </button>
             </div>
 
-            {/* Category Tabs */}
-            <div className="px-5 sm:px-7 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
-              <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
-                {(['All', 'Academic', 'Exam', 'Admission'] as const).map(tab => (
-                  <button
-                    key={tab}
-                    onClick={() => setNoticeTab(tab)}
-                    className={`px-3 py-1.5 rounded-lg transition ${
-                      noticeTab === tab
-                        ? 'bg-blue-600 text-white shadow'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {tab === 'All' ? 'সকল' : tab === 'Academic' ? 'একাডেমিক' : tab === 'Exam' ? 'পরীক্ষা' : 'ভর্তি'}
-                  </button>
-                ))}
-              </div>
-              <span className="text-xs text-slate-400 font-bengali">
+            {/* Total Notice Summary Bar (No Category Filter / No Download Button) */}
+            <div className="px-5 sm:px-7 py-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0 bg-slate-50/70 dark:bg-slate-800/40">
+              <span className="text-xs font-bold text-slate-600 dark:text-slate-300 font-bengali">
+                সাম্প্রতিক সরকারি ও প্রাতিষ্ঠানিক বিজ্ঞপ্তি
+              </span>
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-bengali font-semibold">
                 সর্বমোট {filteredNotices.length} টি বিজ্ঞপ্তি
               </span>
             </div>
@@ -1429,36 +1394,34 @@ export default function PublicHomePage() {
             <div className="p-4 sm:p-6 overflow-y-auto space-y-3 flex-1">
               {filteredNotices.length === 0 ? (
                 <div className="text-center py-10 text-sm text-slate-500 font-bengali">
-                  এই বিভাগে কোনো নোটিশ পাওয়া যায়নি।
+                  কোনো নোটিশ পাওয়া যায়নি।
                 </div>
               ) : (
                 filteredNotices.map(n => (
                   <div
                     key={n.id}
-                    className="p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700 hover:bg-blue-50/40 dark:hover:bg-blue-950/20 transition flex items-start justify-between gap-3 group"
+                    className="p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700 hover:bg-blue-50/40 dark:hover:bg-blue-950/20 transition flex items-start gap-3 group"
                   >
-                    <div className="flex items-start gap-3 min-w-0">
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
                       {/* Date Badge */}
                       <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center flex flex-col justify-center shrink-0">
                         <span className="text-xs font-black text-blue-700 dark:text-blue-400 leading-tight">
-                          {n.date.split(' ')[1]?.replace(',', '') || '15'}
+                          {n.date?.split(' ')[1]?.replace(',', '') || '15'}
                         </span>
                         <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tighter">
-                          {n.date.split(' ')[0] || 'OCT'}
+                          {n.date?.split(' ')[0] || 'OCT'}
                         </span>
                       </div>
 
                       {/* Content */}
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2 mb-1">
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            n.priority === 'High'
-                              ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
-                              : 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
-                          }`}>
-                            {n.category}
-                          </span>
-                          <span className="text-[11px] text-slate-400 font-mono">• {n.date}</span>
+                          {n.priority === 'High' && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300">
+                              Urgent
+                            </span>
+                          )}
+                          <span className="text-[11px] text-slate-400 font-mono">{n.date}</span>
                         </div>
                         <h5 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 group-hover:text-blue-600 transition">
                           {n.title}
@@ -1468,16 +1431,6 @@ export default function PublicHomePage() {
                         </p>
                       </div>
                     </div>
-
-                    {/* Download Button */}
-                    <button
-                      onClick={() => alert(`ডাউনলোড হচ্ছে: ${n.title} (PDF Document)`)}
-                      className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white text-slate-600 dark:text-slate-300 transition shrink-0"
-                      title="Download PDF"
-                      aria-label={`Download ${n.title}`}
-                    >
-                      <Download className="w-4 h-4" />
-                    </button>
                   </div>
                 ))
               )}
@@ -1486,73 +1439,8 @@ export default function PublicHomePage() {
         </div>
       )}
 
-      {/* 2-Minute Auto-Logout Floating Security Badge */}
-      {autoLogoutSeconds !== null && activeSession && (
-        <div className="fixed bottom-20 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-auto z-50 bg-[#0f2e5a]/95 text-white border-2 border-amber-400/80 shadow-2xl rounded-2xl p-4 backdrop-blur-md sm:max-w-sm animate-in fade-in slide-in-from-bottom-4 duration-300 safe-pb">
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
-              <ShieldAlert className="w-5 h-5 animate-pulse" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-amber-300 font-bengali">অটো-লগআউট নিরাপত্তা</span>
-                <span className="text-xs font-mono font-black bg-amber-400 text-slate-900 px-2 py-0.5 rounded-full shadow-sm">
-                  {Math.floor(autoLogoutSeconds / 60)}:{(autoLogoutSeconds % 60).toString().padStart(2, '0')}
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-200 mt-1 leading-snug font-bengali">
-                আপনি {activeSession.role} হিসেবে লগইন আছেন। পাবলিক হোমপেজে অবস্থান করায় ২ মিনিটের মধ্যে আপনার সেশন স্বয়ংক্রিয়ভাবে লগআউট হবে।
-              </p>
-              <div className="flex flex-wrap items-center gap-2 mt-2.5">
-                <button
-                  onClick={handleImmediateLogout}
-                  className="text-[11px] font-bold bg-rose-600 hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg transition font-bengali flex items-center gap-1.5 shadow cursor-pointer active:scale-95"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>এখনই লগআউট</span>
-                </button>
-                <Link
-                  href={activeSession.role === 'Accountant' ? '/accountant' : activeSession.role === 'Teacher' ? '/teacher' : '/admin'}
-                  className="text-[11px] font-bold bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg transition font-bengali shadow cursor-pointer active:scale-95"
-                >
-                  পোর্টালে ফিরে যান
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Auto-Logout Completed Notification Toast */}
-      {logoutAlert && (
-        <div className="fixed bottom-20 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-auto z-50 bg-slate-900 text-white border-2 border-red-500 shadow-2xl rounded-2xl p-4 sm:max-w-sm animate-in fade-in slide-in-from-bottom-3 duration-200 safe-pb">
-          <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center shrink-0">
-              <ShieldAlert className="w-4 h-4" />
-            </div>
-            <div className="flex-1">
-              <h6 className="text-xs font-bold text-red-400 font-bengali">সেশন সমাপ্ত</h6>
-              <p className="text-[11px] text-slate-300 mt-0.5 leading-snug font-bengali">
-                {logoutAlert}
-              </p>
-              <div className="flex justify-end gap-2 mt-2.5">
-                <button
-                  onClick={() => setLogoutAlert(null)}
-                  className="text-[10px] font-bold text-slate-400 hover:text-white px-2 py-0.5 rounded transition font-bengali cursor-pointer"
-                >
-                  ঠিক আছে
-                </button>
-                <Link
-                  href="/login"
-                  className="text-[10px] font-bold bg-amber-500 hover:bg-amber-400 text-slate-900 px-2.5 py-1 rounded-lg transition font-bengali cursor-pointer active:scale-95"
-                >
-                  পুনরায় লগইন করুন
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* 2-Minute Auto-Logout Security Banner */}
+      <AutoLogoutBanner variant="floating" />
 
     </div>
   );

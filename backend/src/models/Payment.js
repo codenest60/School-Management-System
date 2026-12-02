@@ -14,9 +14,20 @@ const paymentSchema = new mongoose.Schema({
   method: { type: String, enum: ['Cash', 'bKash', 'Nagad', 'Bank', 'Card'], default: 'Cash' },
   trxId: { type: String },
   date: { type: String },
+  paymentDateIso: { type: String },
+  academicYear: { type: String, default: '2026' },
+  paidMonths: [{ type: String }],
+  paidExams: [{ type: String }],
+  anyAmount: { type: Number, default: 0, min: 0 },
+  anyNote: { type: String, default: '' },
+  items: [{
+    name: { type: String },
+    amount: { type: Number }
+  }],
   remarks: { type: String },
   receivedBy: { type: String, default: 'Mr. Akram Khan (Accountant)' },
   createdByUserId: { type: String },
+  securityCode: { type: String },
   integrityHash: { type: String },
   status: { type: String, default: 'Confirmed' }
 }, { timestamps: true });

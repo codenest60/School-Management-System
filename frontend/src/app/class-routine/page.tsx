@@ -416,7 +416,7 @@ export default function ClassRoutinePage() {
                       বর্ণমালা আইডিয়াল স্কুল (Bornomala Ideal School)
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Mahadibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400 &bull; EIIN: 134215 &bull; Academic Timetable 2026
+                      Mehedibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400 &bull; EIIN: 0 &bull; Code: 0 &bull; Academic Timetable 2026
                     </p>
                   </div>
                 </div>

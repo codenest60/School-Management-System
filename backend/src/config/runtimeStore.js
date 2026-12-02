@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
+const { encryptPassword, hashPasswordSync } = require('../utils/credentialCrypto');
 
 mongoose.set('bufferCommands', false);
 
@@ -18,12 +19,20 @@ function computeIntegrityHash(payload) {
     .toUpperCase();
 }
 
+function buildRuntimeSeedUser({ plainPassword, ...rest }) {
+  return {
+    ...rest,
+    password: hashPasswordSync(plainPassword),
+    encryptedPassword: encryptPassword(plainPassword)
+  };
+}
+
 const seedUsers = [
-  { id: 'U-01', userId: 'ADM-001', email: 'admin@bornomala.edu.bd', password: 'admin123', visiblePassword: 'admin123', name: 'Principal Md. Mizanur Rahman', role: 'Admin', status: 'Active', avatar: 'PR', department: 'Administration' },
-  { id: 'U-02', userId: 'ACC-001', email: 'accounts@bornomala.edu.bd', password: 'accounts123', visiblePassword: 'accounts123', name: 'Mr. Akram Khan', role: 'Accountant', status: 'Active', avatar: 'AK', department: 'Finance & Accounts' },
-  { id: 'U-03', userId: 'STF-001', email: 'office@bornomala.edu.bd', password: 'staff123', visiblePassword: 'staff123', name: 'Md. Rafiqul Islam', role: 'Staff', status: 'Active', avatar: 'RI', department: 'Office Admin' },
-  { id: 'U-04', userId: 'TCH-001', email: 'farhan.hossain@bornomala.edu.bd', password: 'teacher123', visiblePassword: 'teacher123', name: 'Mr. Farhan Hossain', role: 'Teacher', status: 'Active', avatar: 'FH', department: 'Mathematics & Physics' },
-  { id: 'U-05', userId: 'TCH-002', email: 'nazneen.akter@bornomala.edu.bd', password: 'teacher123', visiblePassword: 'teacher123', name: 'Ms. Nazneen Akter', role: 'Teacher', status: 'Active', avatar: 'NA', department: 'English' }
+  buildRuntimeSeedUser({ id: 'U-00', userId: '01518925767', phone: '01518925767', plainPassword: '01518925767', name: 'Super Admin', role: 'SuperAdmin', status: 'Active', avatar: 'SA', department: 'System Root Control' }),
+  buildRuntimeSeedUser({ id: 'U-01', userId: 'ADM-001', email: 'admin@bornomala.edu.bd', phone: '+880 1711-234567', plainPassword: 'admin123', name: 'Principal Md. Mizanur Rahman', role: 'Admin', status: 'Active', avatar: 'PR', department: 'Administration' }),
+  buildRuntimeSeedUser({ id: 'U-02', userId: 'ACC-001', email: 'accounts@bornomala.edu.bd', phone: '+880 1819-876543', plainPassword: 'accounts123', name: 'Mr. Akram Khan', role: 'Accountant', status: 'Active', avatar: 'AK', department: 'Finance & Accounts' }),
+  buildRuntimeSeedUser({ id: 'U-04', userId: 'TCH-001', teacherId: 'T-01', email: 'farhan.hossain@bornomala.edu.bd', phone: '+880 1711-001122', plainPassword: 'teacher123', name: 'Mr. Farhan Hossain', role: 'Teacher', status: 'Active', avatar: 'FH', department: 'Mathematics & Physics' }),
+  buildRuntimeSeedUser({ id: 'U-05', userId: 'TCH-002', teacherId: 'T-02', email: 'nazneen.akter@bornomala.edu.bd', phone: '+880 1811-002233', plainPassword: 'teacher123', name: 'Ms. Nazneen Akter', role: 'Teacher', status: 'Active', avatar: 'NA', department: 'English' })
 ];
 
 const seedStudents = [
@@ -85,64 +94,76 @@ const seedInvoices = [
 
 const seedPayments = [
   {
-    receiptNo: 'REC-2026-9810', invoiceId: 'INV-2026-1001', studentId: 'BIS-2026-001',
+    receiptNo: 'REC-2026-9810', securityCode: '48291037', invoiceId: 'INV-2026-1001', studentId: 'BIS-2026-001',
     studentName: 'Rahim Ahmed', class: 'Class 10', roll: '01', baseAmount: 4800, lateFine: 0, discount: 0, amount: 4800,
-    method: 'bKash', trxId: 'BK9X841A7M', date: '2026-10-15 11:24 AM',
+    method: 'bKash', trxId: 'BK9X841A7M', date: 'Oct 15, 2026, 11:24 AM', paymentDateIso: '2026-10-15', academicYear: '2026',
+    paidMonths: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October'],
+    paidExams: ['First Term Exam', 'Half-Yearly Exam'],
     receivedBy: 'Mr. Akram Khan (Accountant)', status: 'Confirmed',
     integrityHash: computeIntegrityHash({ receiptNo: 'REC-2026-9810', studentId: 'BIS-2026-001', amount: 4800 })
   },
   {
-    receiptNo: 'REC-2026-9809', invoiceId: 'INV-2026-1004', studentId: 'BIS-2026-024',
+    receiptNo: 'REC-2026-9809', securityCode: '73910482', invoiceId: 'INV-2026-1004', studentId: 'BIS-2026-024',
     studentName: 'Tasnim Zerin', class: 'Class 4', roll: '07', baseAmount: 2600, lateFine: 0, discount: 0, amount: 2600,
-    method: 'Nagad', trxId: 'NG88721BC4', date: '2026-10-12 02:40 PM',
+    method: 'Nagad', trxId: 'NG88721BC4', date: 'Nov 12, 2026, 02:40 PM', paymentDateIso: '2026-11-12', academicYear: '2026',
+    paidMonths: ['January', 'February'],
+    paidExams: ['First Term Exam'],
     receivedBy: 'Mr. Akram Khan (Accountant)', status: 'Confirmed',
     integrityHash: computeIntegrityHash({ receiptNo: 'REC-2026-9809', studentId: 'BIS-2026-024', amount: 2600 })
   },
   {
-    receiptNo: 'REC-2026-9808', invoiceId: 'INV-2026-1003', studentId: 'BIS-2026-006',
-    studentName: 'Kazi Nabil', class: 'Class 9', roll: '06', baseAmount: 1500, lateFine: 0, discount: 0, amount: 1500,
-    method: 'Cash', trxId: 'CASH-281009', date: '2026-10-08 10:15 AM',
+    receiptNo: 'REC-2026-9808', securityCode: '19482753', invoiceId: 'INV-2026-1003', studentId: 'BIS-2026-006',
+    studentName: 'Kazi Nabil', class: 'Class 9', roll: '06', baseAmount: 2300, lateFine: 0, discount: 0, amount: 2300,
+    method: 'Cash', trxId: 'CASH-281009', date: 'Dec 01, 2026, 10:15 AM', paymentDateIso: '2026-12-01', academicYear: '2026',
+    paidMonths: ['January'],
+    paidExams: [],
     receivedBy: 'Mr. Akram Khan (Accountant)', status: 'Confirmed',
-    integrityHash: computeIntegrityHash({ receiptNo: 'REC-2026-9808', studentId: 'BIS-2026-006', amount: 1500 })
+    integrityHash: computeIntegrityHash({ receiptNo: 'REC-2026-9808', studentId: 'BIS-2026-006', amount: 2300 })
   }
 ];
 
 const seedExpenses = [
   {
-    voucherNo: 'EXP-2026-101', title: 'Faculty Monthly Payroll (October)', category: 'Teacher Salaries',
+    serialNo: 1, voucherNo: 'EXP-2026-101', title: 'Faculty Monthly Payroll (October)', category: 'Teacher Salaries',
     amount: 520000, paymentMethod: 'Bank', expenseDate: '2026-10-05', vendor: 'Teaching Staff Payroll',
-    notes: 'Automated bank disbursement for 84 teachers', recordedBy: 'Mr. Akram Khan', recordedByRole: 'Accountant', status: 'Verified',
+    notes: 'Teacher Salaries — October Payroll', recordedBy: 'Mr. Akram Khan', recordedByRole: 'Accountant', status: 'Verified',
     integrityHash: computeIntegrityHash({ voucherNo: 'EXP-2026-101', amount: 520000 })
   },
   {
-    voucherNo: 'EXP-2026-102', title: 'Support & Admin Staff Payroll', category: 'Staff Salaries',
+    serialNo: 2, voucherNo: 'EXP-2026-102', title: 'Support & Admin Staff Payroll', category: 'Staff Salaries',
     amount: 120000, paymentMethod: 'Bank', expenseDate: '2026-10-05', vendor: 'Support Staff Payroll',
-    notes: 'Office, library, and lab staff salaries', recordedBy: 'Mr. Akram Khan', recordedByRole: 'Accountant', status: 'Verified',
+    notes: 'Staff Salaries — Office & Lab Staff', recordedBy: 'Mr. Akram Khan', recordedByRole: 'Accountant', status: 'Verified',
     integrityHash: computeIntegrityHash({ voucherNo: 'EXP-2026-102', amount: 120000 })
   },
   {
-    voucherNo: 'EXP-2026-103', title: 'DESCO Electricity, WASA & Internet', category: 'Utilities',
+    serialNo: 3, voucherNo: 'EXP-2026-103', title: 'DESCO Electricity, WASA & Internet', category: 'Utilities',
     amount: 65000, paymentMethod: 'bKash', expenseDate: '2026-10-10', vendor: 'Utility Providers',
-    notes: 'Monthly campus utilities settlement', recordedBy: 'Mr. Akram Khan', recordedByRole: 'Accountant', status: 'Verified',
+    notes: 'Utilities — Campus Electricity & Internet', recordedBy: 'Mr. Akram Khan', recordedByRole: 'Accountant', status: 'Verified',
     integrityHash: computeIntegrityHash({ voucherNo: 'EXP-2026-103', amount: 65000 })
   },
   {
-    voucherNo: 'EXP-2026-104', title: 'Smart Classroom & Lab Equipment Servicing', category: 'Maintenance',
-    amount: 55000, paymentMethod: 'Cash', expenseDate: '2026-10-12', vendor: 'Dhaka Tech Care',
+    serialNo: 4, voucherNo: 'EXP-2026-104', title: 'Smart Classroom & Lab Equipment Servicing', category: 'Maintenance',
+    amount: 55000, paymentMethod: 'Cash', expenseDate: '2026-11-12', vendor: 'Dhaka Tech Care',
     notes: 'Annual servicing & AC maintenance', recordedBy: 'Mr. Akram Khan', recordedByRole: 'Accountant', status: 'Verified',
     integrityHash: computeIntegrityHash({ voucherNo: 'EXP-2026-104', amount: 55000 })
   },
   {
-    voucherNo: 'EXP-2026-105', title: 'Stationery, Exam Scripts & Lab Consumables', category: 'Supplies & Other',
-    amount: 60000, paymentMethod: 'Cash', expenseDate: '2026-10-14', vendor: 'Banglabazar Paper House',
-    notes: 'Half-yearly exam stationary purchase', recordedBy: 'Mr. Akram Khan', recordedByRole: 'Accountant', status: 'Verified',
+    serialNo: 5, voucherNo: 'EXP-2026-105', title: 'Science Fair & Annual Exam Events', category: 'Events & Exam',
+    amount: 60000, paymentMethod: 'Cash', expenseDate: '2026-12-01', vendor: 'Banglabazar Paper House',
+    notes: 'Events — Exam scripts & fair setup', recordedBy: 'Mr. Akram Khan', recordedByRole: 'Accountant', status: 'Verified',
     integrityHash: computeIntegrityHash({ voucherNo: 'EXP-2026-105', amount: 60000 })
   }
 ];
 
 const seedTeachers = [
-  { id: 'T-01', name: 'Farhan Hossain', designation: 'Senior Teacher (Mathematics & Physics)', classTeacher: 'Class 10 - Section A', email: 'farhan.hossain@bornomala.edu.bd', phone: '+880 1711-001122', experience: '12 Years', qualification: 'M.Sc in Applied Mathematics, DU', status: 'Active', avatarBg: '#4f46e5', salary: 52000 },
-  { id: 'T-02', name: 'Nazneen Akter', designation: 'Assistant Headmistress (English)', classTeacher: 'Class 10 - Section B', email: 'nazneen.akter@bornomala.edu.bd', phone: '+880 1811-002233', experience: '15 Years', qualification: 'M.A in English Literature, JU', status: 'Active', avatarBg: '#ec4899', salary: 58000 }
+  { id: 'T-01', name: 'Farhan Hossain', designation: 'Senior Teacher (Mathematics & Physics)', classTeacher: 'Class 10 - Section A', email: 'farhan.hossain@bornomala.edu.bd', phone: '+880 1711-001122', experience: '12 Years', qualification: 'M.Sc in Applied Mathematics, DU', status: 'Active', avatarBg: '#4f46e5', salary: 52000, joiningDate: '2014-01-15', subjects: ['Mathematics', 'Higher Mathematics', 'Physics'] },
+  { id: 'T-02', name: 'Nazneen Akter', designation: 'Assistant Headmistress (English)', classTeacher: 'Class 10 - Section B', email: 'nazneen.akter@bornomala.edu.bd', phone: '+880 1811-002233', experience: '15 Years', qualification: 'M.A in English Literature, JU', status: 'Active', avatarBg: '#ec4899', salary: 58000, joiningDate: '2011-06-01', subjects: ['English'] },
+  { id: 'T-03', name: 'Shafiqul Alam', designation: 'Senior Teacher (Chemistry & Science)', classTeacher: 'Class 9 - Section A & B', email: 'shafiqul.alam@bornomala.edu.bd', phone: '+880 1911-003344', experience: '10 Years', qualification: 'M.Sc in Chemistry, RU', status: 'Active', avatarBg: '#10b981', salary: 50000, joiningDate: '2016-02-20', subjects: ['Chemistry', 'General Science'] },
+  { id: 'T-04', name: 'Rumana Parvin', designation: 'Senior Teacher (Bangla & Literature)', classTeacher: 'Class 8 - Section A', email: 'rumana.parvin@bornomala.edu.bd', phone: '+880 1722-004455', experience: '8 Years', qualification: 'M.A in Bengali Language & Lit, DU', status: 'Active', avatarBg: '#f97316', salary: 46000, joiningDate: '2018-07-01', subjects: ['Bangla'] },
+  { id: 'T-05', name: 'Jahangir Alam', designation: 'Teacher (ICT & Computer Science)', classTeacher: 'Class 7 - Section A', email: 'jahangir.alam@bornomala.edu.bd', phone: '+880 1833-005566', experience: '7 Years', qualification: 'B.Sc in CSE, BUET', status: 'Active', avatarBg: '#06b6d4', salary: 48000, joiningDate: '2019-01-10', subjects: ['ICT'] },
+  { id: 'T-06', name: 'Monirul Islam', designation: 'Teacher (Social Studies & History)', classTeacher: 'Class 6 - Section A', email: 'monirul.islam@bornomala.edu.bd', phone: '+880 1944-006677', experience: '6 Years', qualification: 'M.S.S in Sociology, DU', status: 'Active', avatarBg: '#8b5cf6', salary: 42000, joiningDate: '2020-01-15', subjects: ['Social Studies'] },
+  { id: 'T-07', name: 'Dilruba Begum', designation: 'Primary Wing Coordinator', classTeacher: 'Class 5 - Section A', email: 'dilruba.begum@bornomala.edu.bd', phone: '+880 1755-007788', experience: '11 Years', qualification: 'B.Ed, M.A in Education', status: 'Active', avatarBg: '#eab308', salary: 49000, joiningDate: '2015-03-01', subjects: ['All Primary Subjects'] },
+  { id: 'T-08', name: 'Farzana Yeasmin', designation: 'Assistant Teacher (General Science)', classTeacher: 'Class 4 - Section A', email: 'farzana.yeasmin@bornomala.edu.bd', phone: '+880 1866-008899', experience: '5 Years', qualification: 'B.Sc (Hons) in Botany, DU', status: 'Active', avatarBg: '#14b8a6', salary: 38000, joiningDate: '2021-06-15', subjects: ['Science'] }
 ];
 
 const seedStaff = [
@@ -151,18 +172,62 @@ const seedStaff = [
 ];
 
 const seedFeeStructures = [
-  { key: 'primary', classGroup: 'Primary (Class 1-5)', tuition: 1500, exam: 500, transport: 800, computer: 300, lab: 0, other: 0, total: 3100, order: 1 },
-  { key: 'junior', classGroup: 'Junior Secondary (Class 6-8)', tuition: 2000, exam: 600, transport: 900, computer: 400, lab: 0, other: 0, total: 3900, order: 2 },
-  { key: 'secondary', classGroup: 'Secondary (Class 9-10)', tuition: 2500, exam: 800, transport: 1000, computer: 0, lab: 500, other: 0, total: 4800, order: 3 }
+  { key: 'class-1', classId: '1', classGroup: 'Class 1', tuition: 1200, customFees: [{ id: 'cf-comp-1', name: 'Computer Fee', amount: 200 }], exam: 400, transport: 0, computer: 200, lab: 0, other: 0, total: 1400, order: 1 },
+  { key: 'class-2', classId: '2', classGroup: 'Class 2', tuition: 1300, customFees: [{ id: 'cf-comp-2', name: 'Computer Fee', amount: 200 }], exam: 400, transport: 0, computer: 200, lab: 0, other: 0, total: 1500, order: 2 },
+  { key: 'class-3', classId: '3', classGroup: 'Class 3', tuition: 1400, customFees: [{ id: 'cf-comp-3', name: 'Computer Fee', amount: 250 }], exam: 450, transport: 0, computer: 250, lab: 0, other: 0, total: 1650, order: 3 },
+  { key: 'class-4', classId: '4', classGroup: 'Class 4', tuition: 1500, customFees: [{ id: 'cf-comp-4', name: 'Computer Fee', amount: 300 }], exam: 500, transport: 0, computer: 300, lab: 0, other: 0, total: 1800, order: 4 },
+  { key: 'class-5', classId: '5', classGroup: 'Class 5', tuition: 1600, customFees: [{ id: 'cf-comp-5', name: 'Computer Fee', amount: 300 }], exam: 500, transport: 0, computer: 300, lab: 0, other: 0, total: 1900, order: 5 },
+  { key: 'class-6', classId: '6', classGroup: 'Class 6', tuition: 1800, customFees: [{ id: 'cf-comp-6', name: 'Computer Fee', amount: 400 }], exam: 600, transport: 0, computer: 400, lab: 0, other: 0, total: 2200, order: 6 },
+  { key: 'class-7', classId: '7', classGroup: 'Class 7', tuition: 1900, customFees: [{ id: 'cf-comp-7', name: 'Computer Fee', amount: 400 }], exam: 600, transport: 0, computer: 400, lab: 0, other: 0, total: 2300, order: 7 },
+  { key: 'class-8', classId: '8', classGroup: 'Class 8', tuition: 2000, customFees: [{ id: 'cf-comp-8', name: 'Computer Fee', amount: 400 }], exam: 650, transport: 0, computer: 400, lab: 0, other: 0, total: 2400, order: 8 },
+  { key: 'class-9', classId: '9', classGroup: 'Class 9', tuition: 2300, customFees: [{ id: 'cf-lab-9', name: 'Lab Fee', amount: 500 }], exam: 800, transport: 0, computer: 0, lab: 500, other: 0, total: 2800, order: 9 },
+  { key: 'class-10', classId: '10', classGroup: 'Class 10', tuition: 2500, customFees: [{ id: 'cf-lab-10', name: 'Lab Fee', amount: 500 }], exam: 800, transport: 0, computer: 0, lab: 500, other: 0, total: 3000, order: 10 }
+];
+
+const seedExamFees = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].flatMap((clsNum, idx) => {
+  const halfAmt = clsNum <= 2 ? 400 : clsNum <= 5 ? 500 : clsNum <= 8 ? 650 : 800;
+  const annAmt = halfAmt + 100;
+  return [
+    {
+      id: `EXMF-${clsNum}-HY`,
+      classId: String(clsNum),
+      className: `Class ${clsNum}`,
+      examType: 'Half Yearly',
+      examName: 'Half Yearly',
+      amount: halfAmt,
+      order: idx * 2 + 1,
+      academicYear: '2026',
+      isActive: true
+    },
+    {
+      id: `EXMF-${clsNum}-AN`,
+      classId: String(clsNum),
+      className: `Class ${clsNum}`,
+      examType: 'Annual',
+      examName: 'Annual',
+      amount: annAmt,
+      order: idx * 2 + 2,
+      academicYear: '2026',
+      isActive: true
+    }
+  ];
+});
+
+const seedUrgentNotices = [
+  { id: 'URG-1', text: 'শিক্ষাবর্ষ ২০২৬-২০২৭-এর ১ম থেকে ১০ম শ্রেণিতে অনলাইন ভর্তি কার্যক্রম পুরোদমে চলমান রয়েছে।', isActive: true, createdBy: 'Administration' },
+  { id: 'URG-2', text: 'অর্ধ-বার্ষিক পরীক্ষা ২০২৬ এর সংশোধিত সময়সূচি ও প্রবেশপত্র ডাউনলোডের বিজ্ঞপ্তি প্রকাশ।', isActive: true, createdBy: 'Administration' },
+  { id: 'URG-3', text: 'শিক্ষার্থীদের মেধা বিকাশ ও রোবোটিক্স ক্লাবের নতুন সেশনের রেজিস্ট্রেশন শুরু আগামী রবিবার থেকে।', isActive: true, createdBy: 'Administration' },
+  { id: 'URG-4', text: 'শিক্ষার্থীদের বকেয়া বেতন ও সেশন ফি অনলাইনে বা হিসাব বিভাগে পরিশোধের আহ্বান জানানো হলো।', isActive: true, createdBy: 'Administration' }
 ];
 
 const seedSettings = {
   key: 'default',
   schoolName: 'Bornomala Ideal School',
   bengaliName: 'বর্ণমালা আইডিয়াল স্কুল',
-  eiin: '134215',
+  eiin: '0',
+  schoolCode: '0',
   academicYear: '2026',
-  address: 'Mahadibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400',
+  address: 'Mehedibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400',
   phone: '+880 2-9876543',
   email: 'info@bornomala.edu.bd'
 };
@@ -175,9 +240,12 @@ module.exports = {
   classes: [],
   exams: [],
   routines: {},
+  attendance: [],
   notices: [],
+  urgentNotices: seedUrgentNotices,
   admissions: [],
   feeStructures: seedFeeStructures,
+  examFees: seedExamFees,
   settings: seedSettings,
   invoices: seedInvoices,
   payments: seedPayments,

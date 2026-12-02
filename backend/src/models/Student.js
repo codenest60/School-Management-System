@@ -30,6 +30,7 @@ const studentSchema = new mongoose.Schema({
   avatarInitial: { type: String, default: 'RA' },
   attendance: { type: Number, default: 95.0 },
   feeStatus: { type: String, enum: ['paid', 'pending', 'overdue'], default: 'pending' },
+  admissionFee: { type: Number, default: 0 },
   academicYear: { type: String, default: '2026' },
   enrolledFromAdmissionId: { type: String },
   status: { type: String, default: 'Active' },
@@ -63,7 +64,8 @@ const studentSchema = new mongoose.Schema({
     marks: Number,
     total: Number,
     percentage: Number,
-    grade: String
+    grade: String,
+    remarks: String
   }]
 }, { timestamps: true });
 

@@ -134,7 +134,20 @@ exports.getStudentById = async (req, res) => {
 exports.createStudent = async (req, res) => {
   try {
     const id = (req.body.id && String(req.body.id).trim()) || (await generateNextStudentId());
-    const payload = { ...req.body, id };
+    let assignedRoll = req.body.roll ? String(req.body.roll).trim() : '';
+    if (!assignedRoll && req.body.class) {
+      const clsStr = String(req.body.class);
+      const secStr = String(req.body.section || 'A');
+      const peerList = runtimeStore.isDbConnected()
+        ? await Student.find({ class: clsStr, section: secStr }).select('roll').lean()
+        : runtimeStore.students.filter(s => String(s.class) === clsStr && s.section === secStr);
+      const maxRoll = peerList.reduce((max, s) => {
+        const n = parseInt(String(s.roll || '0'), 10);
+        return !Number.isNaN(n) && n > max ? n : max;
+      }, 0);
+      assignedRoll = String(maxRoll + 1).padStart(2, '0');
+    }
+    const payload = { ...req.body, id, roll: assignedRoll || '01' };
 
     if (runtimeStore.isDbConnected()) {
       const existing = await Student.findOne({ id }).lean();

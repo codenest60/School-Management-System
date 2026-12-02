@@ -1,22 +1,28 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Edit3, Plus, Trash2, X, UserCheck, UserMinus, Save, School } from 'lucide-react';
+import { Edit3, Plus, Trash2, UserCheck, UserMinus, Save, School } from 'lucide-react';
 import { api } from '@/lib/api';
+import AppDialog from '@/components/shared/AppDialog';
 
 interface ClassesTabProps {
   classes: any[];
   setClasses: React.Dispatch<React.SetStateAction<any[]>>;
   teachers: any[];
+  students?: any[];
 }
 
-export default function ClassesTab({ classes, setClasses, teachers }: ClassesTabProps) {
+export default function ClassesTab({ classes, setClasses, teachers, students = [] }: ClassesTabProps) {
   const [editingClass, setEditingClass] = useState<any | null>(null);
   const [newSectionInput, setNewSectionInput] = useState('');
+
+  const getActualClassStudentCount = (classId: string | number) =>
+    students.filter(s => String(s.class) === String(classId)).length;
 
   const openEditModal = (cls: any) => {
     setEditingClass({
       ...cls,
+      totalStudents: getActualClassStudentCount(cls.classId),
       sections: [...(cls.sections || [])],
       sectionTeachers: { ...(cls.sectionTeachers || {}) }
     });
@@ -141,7 +147,10 @@ export default function ClassesTab({ classes, setClasses, teachers }: ClassesTab
                 </p>
                 <p>
                   Total Students:{' '}
-                  <strong className="text-gray-800 dark:text-slate-100">{c.totalStudents}</strong>
+                  <strong className="text-indigo-700 dark:text-indigo-300">
+                    {getActualClassStudentCount(c.classId)}
+                  </strong>
+                  <span className="text-[10px] text-gray-400 ml-1">(auto)</span>
                 </p>
                 <p className="flex items-center gap-1 flex-wrap">
                   <span>Class Teacher:</span>
@@ -191,59 +200,48 @@ export default function ClassesTab({ classes, setClasses, teachers }: ClassesTab
       </div>
 
       {/* Edit Class, Sections & Class Teacher Modal */}
-      {editingClass && (
-        <div
-          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-          onClick={() => setEditingClass(null)}
-        >
-          <div
-            className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl border border-gray-100 dark:border-slate-800 p-5 sm:p-6"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-4 border-b border-gray-100 dark:border-slate-800 pb-3">
-              <h2 className="text-base sm:text-lg font-bold text-gray-800 dark:text-slate-100">
-                Edit {editingClass.name} — Sections &amp; Teachers
-              </h2>
-              <button
-                onClick={() => setEditingClass(null)}
-                className="p-1 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg text-gray-400"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveClass} className="space-y-5 text-xs sm:text-sm">
-              {/* Basic Class Info */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="text-xs text-gray-500 block mb-1">Class Name</label>
-                  <input
-                    required
-                    value={editingClass.name}
-                    onChange={e => setEditingClass({ ...editingClass, name: e.target.value })}
-                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-gray-500 block mb-1">Room No.</label>
-                  <input
-                    value={editingClass.room}
-                    onChange={e => setEditingClass({ ...editingClass, room: e.target.value })}
-                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-gray-500 block mb-1">Total Students</label>
-                  <input
-                    type="number"
-                    value={editingClass.totalStudents}
-                    onChange={e =>
-                      setEditingClass({ ...editingClass, totalStudents: Number(e.target.value) || 0 })
-                    }
-                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
-                  />
-                </div>
+      <AppDialog
+        open={Boolean(editingClass)}
+        onClose={() => setEditingClass(null)}
+        titleId="edit-class-dialog-title"
+        title={editingClass ? `Edit ${editingClass.name} — Sections & Teachers` : 'Edit Class'}
+        maxWidthClass="max-w-xl"
+        allowBackdropClose={false}
+        headerClassName="bg-indigo-700 text-white"
+      >
+        {editingClass && (
+          <form onSubmit={handleSaveClass} className="space-y-5 text-xs sm:text-sm">
+            {/* Basic Class Info */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="text-xs text-gray-500 block mb-1">Class Name</label>
+                <input
+                  required
+                  value={editingClass.name}
+                  onChange={e => setEditingClass({ ...editingClass, name: e.target.value })}
+                  className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+                />
               </div>
+              <div>
+                <label className="text-xs text-gray-500 block mb-1">Room No.</label>
+                <input
+                  value={editingClass.room}
+                  onChange={e => setEditingClass({ ...editingClass, room: e.target.value })}
+                  className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-gray-500 block mb-1">
+                  Total Students <span className="text-[10px] text-indigo-600 font-bold">(Auto)</span>
+                </label>
+                <input
+                  type="number"
+                  readOnly
+                  value={getActualClassStudentCount(editingClass.classId)}
+                  className="w-full border border-indigo-200 dark:border-slate-700 bg-indigo-50/70 dark:bg-slate-800/80 text-indigo-700 dark:text-indigo-300 font-bold rounded-xl px-3 py-2 outline-none cursor-not-allowed"
+                />
+              </div>
+            </div>
 
               {/* Primary Class Teacher Add / Remove */}
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-700 space-y-2.5">
@@ -392,9 +390,8 @@ export default function ClassesTab({ classes, setClasses, teachers }: ClassesTab
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        )}
+      </AppDialog>
     </div>
   );
 }

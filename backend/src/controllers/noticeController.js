@@ -1,4 +1,5 @@
 const Notice = require('../models/Notice');
+const UrgentNotice = require('../models/UrgentNotice');
 const AdmissionApplication = require('../models/AdmissionApplication');
 const Student = require('../models/Student');
 const runtimeStore = require('../config/runtimeStore');
@@ -70,6 +71,75 @@ exports.deleteNotice = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Notice not found' });
     }
     res.json({ success: true, message: 'Notice deleted successfully' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+exports.getUrgentNotices = async (req, res) => {
+  try {
+    if (runtimeStore.isDbConnected()) {
+      const items = await UrgentNotice.find({ isActive: { $ne: false } }).sort({ createdAt: -1 }).lean();
+      return res.json({ success: true, data: items });
+    }
+    res.json({ success: true, data: runtimeStore.urgentNotices || [] });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+exports.createUrgentNotice = async (req, res) => {
+  try {
+    const cleanText = String(req.body.text || '').trim();
+    if (!cleanText) {
+      return res.status(400).json({ success: false, message: 'Urgent notice text is required' });
+    }
+    const id = req.body.id || `URG-${Date.now().toString().slice(-6)}`;
+    const payload = {
+      id,
+      text: cleanText,
+      isActive: true,
+      createdBy: req.user?.name || 'Administration'
+    };
+
+    if (runtimeStore.isDbConnected()) {
+      const doc = await UrgentNotice.create(payload);
+      runtimeStore.urgentNotices = [doc.toObject(), ...(runtimeStore.urgentNotices || [])];
+      return res.status(201).json({ success: true, data: doc });
+    }
+
+    runtimeStore.urgentNotices = [payload, ...(runtimeStore.urgentNotices || [])];
+    res.status(201).json({ success: true, data: payload });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+exports.deleteUrgentNotice = async (req, res) => {
+  try {
+    const rawId = req.params.id;
+    if (runtimeStore.isDbConnected()) {
+      let deleted = await UrgentNotice.findOneAndDelete({ id: rawId });
+      if (!deleted && /^[a-f0-9]{24}$/i.test(rawId)) {
+        deleted = await UrgentNotice.findByIdAndDelete(rawId);
+      }
+      runtimeStore.urgentNotices = (runtimeStore.urgentNotices || []).filter(
+        n => String(n.id) !== String(rawId) && String(n._id || '') !== String(rawId)
+      );
+      if (!deleted) {
+        return res.status(404).json({ success: false, message: 'Urgent notice not found' });
+      }
+      return res.json({ success: true, message: 'Urgent notice deleted successfully' });
+    }
+
+    const prev = (runtimeStore.urgentNotices || []).length;
+    runtimeStore.urgentNotices = (runtimeStore.urgentNotices || []).filter(
+      n => String(n.id) !== String(rawId)
+    );
+    if (runtimeStore.urgentNotices.length === prev) {
+      return res.status(404).json({ success: false, message: 'Urgent notice not found' });
+    }
+    res.json({ success: true, message: 'Urgent notice deleted successfully' });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

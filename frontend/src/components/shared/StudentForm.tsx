@@ -29,6 +29,7 @@ export interface StudentFormData {
   address: string;
   permanentAddress: string;
   feeStatus: string;
+  admissionFee: string;
 }
 
 export const EMPTY_STUDENT_FORM: StudentFormData = {
@@ -56,34 +57,56 @@ export const EMPTY_STUDENT_FORM: StudentFormData = {
   address: '',
   permanentAddress: '',
   feeStatus: 'pending',
+  admissionFee: '',
 };
 
 interface StudentFormProps {
   mode: 'admin' | 'admission';
   initialData?: Partial<StudentFormData>;
   classes?: any[];
+  existingStudents?: any[];
   onSubmit: (data: StudentFormData) => void;
   onCancel?: () => void;
   submitLabel?: string;
 }
 
-const MAX_PHOTO_BYTES = 500 * 1024; // 500 KB
+const MAX_PHOTO_BYTES = 300 * 1024; // strictly less than 300 KB
+
+function computeNextAutoRoll(classId: string, section: string, list: any[] = []): string {
+  const maxRoll = list
+    .filter(s => String(s.class) === String(classId) && String(s.section || 'A') === String(section || 'A'))
+    .reduce((max, s) => {
+      const n = parseInt(String(s.roll || '0'), 10);
+      return !Number.isNaN(n) && n > max ? n : max;
+    }, 0);
+  return String(maxRoll + 1).padStart(2, '0');
+}
 
 export default function StudentForm({
   mode,
   initialData,
   classes = INITIAL_CLASSES,
+  existingStudents = [],
   onSubmit,
   onCancel,
   submitLabel,
 }: StudentFormProps) {
   const isAdmission = mode === 'admission';
+  const defaultClass = initialData?.class || (isAdmission ? '6' : '10');
+  const defaultSection = initialData?.section || 'A';
+  const initialAutoRoll = !isAdmission && !initialData?.roll
+    ? computeNextAutoRoll(defaultClass, defaultSection, existingStudents)
+    : initialData?.roll || '';
+
   const [form, setForm] = useState<StudentFormData>({
     ...EMPTY_STUDENT_FORM,
-    class: isAdmission ? '6' : '10',
+    class: defaultClass,
+    section: defaultSection,
+    roll: initialAutoRoll,
     address: isAdmission ? '' : 'Khagrachari Sadar, Khagrachari',
     ...initialData,
   });
+  const [rollManuallyEdited, setRollManuallyEdited] = useState(Boolean(initialData?.roll));
   const [sameAddress, setSameAddress] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [photoInfo, setPhotoInfo] = useState<string | null>(null);
@@ -109,12 +132,12 @@ export default function StudentForm({
       return;
     }
 
-    if (file.size > MAX_PHOTO_BYTES) {
+    if (file.size >= MAX_PHOTO_BYTES) {
       const sizeKb = Math.round(file.size / 1024);
       setPhotoError(
         isAdmission
-          ? `ছবির সাইজ ${sizeKb} KB — অনুগ্রহ করে ৫০০ KB-এর কম সাইজের ছবি আপলোড করুন।`
-          : `Photo is ${sizeKb} KB. Please select a photo smaller than 500 KB.`
+          ? `ছবির সাইজ ${sizeKb} KB — অনুগ্রহ করে ৩০০ KB-এর কম সাইজের ছবি আপলোড করুন।`
+          : `Photo is ${sizeKb} KB. Please select a photo smaller than 300 KB.`
       );
       e.target.value = '';
       return;
@@ -133,10 +156,20 @@ export default function StudentForm({
   const handleClassChange = (newClassId: string) => {
     const cls = classes.find((c: any) => String(c.classId) === String(newClassId));
     const secs = cls?.sections?.length ? cls.sections : ['A', 'B'];
+    const nextSec = secs.includes(form.section) ? form.section : secs[0];
     setForm(prev => ({
       ...prev,
       class: newClassId,
-      section: secs.includes(prev.section) ? prev.section : secs[0],
+      section: nextSec,
+      roll: !isAdmission && !rollManuallyEdited ? computeNextAutoRoll(newClassId, nextSec, existingStudents) : prev.roll,
+    }));
+  };
+
+  const handleSectionChange = (newSec: string) => {
+    setForm(prev => ({
+      ...prev,
+      section: newSec,
+      roll: !isAdmission && !rollManuallyEdited ? computeNextAutoRoll(prev.class, newSec, existingStudents) : prev.roll,
     }));
   };
 
@@ -194,13 +227,13 @@ export default function StudentForm({
         <div className="flex-1 text-center sm:text-left space-y-1.5">
           <div className="font-bold text-slate-700 dark:text-slate-200 text-xs sm:text-sm">
             {isAdmission
-              ? 'শিক্ষার্থীর ছবি (পাসপোর্ট সাইজ বা যেকোনো সাইজ, ৫০০ KB-এর কম)'
-              : 'Student Photo (Passport size or any size, less than 500 KB)'}
+              ? 'শিক্ষার্থীর ছবি (পাসপোর্ট সাইজ বা যেকোনো সাইজ, ৩০০ KB-এর কম)'
+              : 'Student Photo (Less than 300 KB)'}
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
             {isAdmission
-              ? 'ফরম্যাট: JPG, PNG বা WEBP • সর্বোচ্চ সাইজ: 500 KB'
-              : 'Accepted formats: JPG, PNG, WEBP • Maximum file size: 500 KB'}
+              ? 'ফরম্যাট: JPG, PNG বা WEBP • সর্বোচ্চ সাইজ: 300 KB'
+              : 'Accepted formats: JPG, PNG, WEBP • Maximum file size: 300 KB'}
           </p>
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-0.5">
             <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer transition shadow-sm">
@@ -263,7 +296,7 @@ export default function StudentForm({
           <label className={labelClass}>{isAdmission ? 'সেকশন (Section)' : 'Section *'}</label>
           <select
             value={form.section}
-            onChange={e => setForm({ ...form, section: e.target.value })}
+            onChange={e => handleSectionChange(e.target.value)}
             className={inputClass}
           >
             {availableSections.map(sec => (
@@ -276,12 +309,22 @@ export default function StudentForm({
 
         {!isAdmission && (
           <div>
-            <label className={labelClass}>Roll Number</label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs font-semibold text-gray-600 dark:text-slate-300">
+                Roll Number (Auto)
+              </label>
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300">
+                Auto-assigned
+              </span>
+            </div>
             <input
               type="text"
               value={form.roll}
-              onChange={e => setForm({ ...form, roll: e.target.value })}
-              placeholder="e.g. 01"
+              onChange={e => {
+                setRollManuallyEdited(true);
+                setForm({ ...form, roll: e.target.value });
+              }}
+              placeholder="Auto (e.g. 04)"
               className={inputClass}
             />
           </div>
@@ -375,16 +418,15 @@ export default function StudentForm({
 
         {!isAdmission && (
           <div>
-            <label className={labelClass}>Fee Status</label>
-            <select
-              value={form.feeStatus}
-              onChange={e => setForm({ ...form, feeStatus: e.target.value })}
-              className={inputClass}
-            >
-              <option value="pending">Pending</option>
-              <option value="paid">Paid</option>
-              <option value="overdue">Overdue</option>
-            </select>
+            <label className={labelClass}>Confirm Admission Fee (৳ Amount)</label>
+            <input
+              type="number"
+              min="0"
+              value={form.admissionFee}
+              onChange={e => setForm({ ...form, admissionFee: e.target.value })}
+              placeholder="e.g. 2500 (Recorded in Revenue)"
+              className={`${inputClass} font-bold text-emerald-700 dark:text-emerald-300`}
+            />
           </div>
         )}
       </div>
@@ -392,9 +434,9 @@ export default function StudentForm({
       {/* Parents Info */}
       <div className="pt-2 border-t border-gray-100 dark:border-slate-800">
         <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-2.5">
-          {isAdmission ? 'পিতা ও মাতার তথ্য (Parents Information)' : 'Parents Information'}
+          {isAdmission ? 'পিতা ও মাতার তথ্য (Parents Information)' : 'ii. Parents Information'}
         </h4>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className={labelClass}>{isAdmission ? 'পিতার নাম (Father Name) *' : "Father's Name *"}</label>
             <input
@@ -403,6 +445,16 @@ export default function StudentForm({
               value={form.fatherName}
               onChange={e => setForm({ ...form, fatherName: e.target.value })}
               placeholder="Father's full name"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className={labelClass}>{isAdmission ? 'পিতার মোবাইল (Father Phone)' : "Father's Phone"}</label>
+            <input
+              type="tel"
+              value={form.fatherPhone}
+              onChange={e => setForm({ ...form, fatherPhone: e.target.value })}
+              placeholder="+880 17XX-XXXXXX"
               className={inputClass}
             />
           </div>
@@ -424,6 +476,16 @@ export default function StudentForm({
               value={form.motherName}
               onChange={e => setForm({ ...form, motherName: e.target.value })}
               placeholder="Mother's full name"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className={labelClass}>{isAdmission ? 'মাতার মোবাইল (Mother Phone)' : "Mother's Phone"}</label>
+            <input
+              type="tel"
+              value={form.motherPhone}
+              onChange={e => setForm({ ...form, motherPhone: e.target.value })}
+              placeholder="+880 18XX-XXXXXX"
               className={inputClass}
             />
           </div>
@@ -543,7 +605,7 @@ export default function StudentForm({
             isAdmission ? 'bg-amber-600 hover:bg-amber-500' : 'bg-indigo-600 hover:bg-indigo-700'
           }`}
         >
-          {submitLabel || (isAdmission ? 'আবেদন দাখিল করুন' : 'Add Student')}
+          {submitLabel || (isAdmission ? 'আবেদন দাখিল করুন' : 'Confirm & Add Student')}
         </button>
       </div>
     </form>

@@ -2,10 +2,11 @@
 
 import React, { useState } from 'react';
 import {
-  CheckCircle2, XCircle, Eye, Search, UserCheck, Clock,
-  Phone, Mail, MapPin, Droplet, Calendar, School, X, User, Trash2
+  CheckCircle2, XCircle, Eye, Search, UserCheck,
+  X, User, Trash2
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import AppDialog from '@/components/shared/AppDialog';
 
 interface AdmissionsTabProps {
   admissions: any[];
@@ -73,11 +74,14 @@ export default function AdmissionsTab({
     const classNum = String(app.class || app.applyingClass || '6').replace(/[^0-9]/g, '') || '6';
     const cls = classes.find((c: any) => String(c.classId) === classNum);
     const defaultSec = app.section || cls?.sections?.[0] || 'A';
-    const classStudentsCount = students.filter(
-      s => String(s.class) === classNum && s.section === defaultSec
-    ).length;
+    const maxRoll = students
+      .filter(s => String(s.class) === classNum && s.section === defaultSec)
+      .reduce((m, s) => {
+        const n = parseInt(String(s.roll || '0'), 10);
+        return !Number.isNaN(n) && n > m ? n : m;
+      }, 0);
     setAssignSection(defaultSec);
-    setAssignRoll(String(classStudentsCount + 1).padStart(2, '0'));
+    setAssignRoll(String(maxRoll + 1).padStart(2, '0'));
     setSelectedApp(app);
   };
 
@@ -369,31 +373,19 @@ export default function AdmissionsTab({
         </div>
       </div>
 
-      {/* Review & Approve Modal */}
-      {selectedApp && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-          onClick={() => setSelectedApp(null)}
-        >
-          <div
-            className="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-gray-100 dark:border-slate-800 p-5 sm:p-6 space-y-5"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-gray-100 dark:border-slate-800 pb-3">
-              <div>
-                <h3 className="text-base sm:text-lg font-bold text-gray-800 dark:text-slate-100">
-                  Admission Application Review
-                </h3>
-                <p className="text-xs text-gray-400 font-mono">Tracking ID: {selectedApp.appId}</p>
-              </div>
-              <button
-                onClick={() => setSelectedApp(null)}
-                className="p-1.5 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg text-gray-400"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
+      {/* Review & Approve Modal (Protected from outside-click close) */}
+      <AppDialog
+        open={Boolean(selectedApp)}
+        onClose={() => setSelectedApp(null)}
+        titleId="admission-review-dialog-title"
+        title="Admission Application Review"
+        subtitle={selectedApp ? `Tracking ID: ${selectedApp.appId}` : ''}
+        maxWidthClass="max-w-2xl"
+        allowBackdropClose={false}
+        headerClassName="bg-indigo-700 text-white"
+      >
+        {selectedApp && (
+          <div className="space-y-5">
             {/* Header Profile Card */}
             <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl bg-gradient-to-r from-indigo-50 to-amber-50 dark:from-indigo-950/40 dark:to-amber-950/20 border border-indigo-100 dark:border-slate-800">
               <div className="w-20 h-24 rounded-2xl bg-white dark:bg-slate-800 border border-indigo-200 dark:border-slate-700 overflow-hidden flex items-center justify-center shrink-0 shadow">
@@ -560,8 +552,8 @@ export default function AdmissionsTab({
               </div>
             )}
           </div>
-        </div>
-      )}
+        )}
+      </AppDialog>
     </div>
   );
 }

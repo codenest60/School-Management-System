@@ -6,6 +6,20 @@ import {
   DollarSign, Users, X, Check
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import AppDialog from '@/components/shared/AppDialog';
+
+const STAFF_ROLE_PRESETS = [
+  'Block Teacher',
+  'Instructor',
+  'Account Assistant',
+  'Office Assistant',
+  'Peon',
+  'Office Attendant',
+  'Security Guard',
+  'Cleaner',
+  'Head Librarian',
+  'Science & ICT Lab Assistant'
+];
 
 interface TeachersStaffTabProps {
   teachers: any[];
@@ -332,141 +346,175 @@ export default function TeachersStaffTab({
         </div>
       )}
 
-      {/* Add Teacher / Staff Modal */}
-      {showAddModal && (
-        <div
-          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-          onClick={() => setShowAddModal(false)}
-        >
-          <div
-            className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl border border-gray-100 dark:border-slate-800 p-5 sm:p-6"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-4 border-b border-gray-100 dark:border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <Users size={18} className="text-indigo-600" />
-                <h2 className="text-base sm:text-lg font-bold text-gray-800 dark:text-slate-100">
-                  Add Teacher or Staff Member
-                </h2>
-              </div>
+      {/* Add Teacher / Staff Modal (Close via X/Cancel only) */}
+      <AppDialog
+        open={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        titleId="add-member-dialog-title"
+        title="Add Teacher or Staff Member"
+        subtitle="Select Staff role from presets or write a custom role"
+        maxWidthClass="max-w-lg"
+        allowBackdropClose={false}
+        headerClassName="bg-indigo-700 text-white"
+      >
+        <form onSubmit={handleAddMember} className="space-y-4 text-xs sm:text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+            {(['Teacher', 'Staff'] as const).map(type => (
               <button
-                onClick={() => setShowAddModal(false)}
-                className="p-1 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg text-gray-400"
+                type="button"
+                key={type}
+                onClick={() => setNewMember({ ...newMember, memberType: type, designation: '' })}
+                className={`py-2 rounded-lg font-bold transition ${
+                  newMember.memberType === type
+                    ? 'bg-indigo-600 text-white shadow'
+                    : 'text-gray-600 dark:text-slate-300'
+                }`}
               >
-                <X size={20} />
+                {type === 'Teacher' ? '👨‍🏫 Teacher (Faculty)' : '💼 Staff (Support / Role)'}
               </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="sm:col-span-2">
+              <label className="text-xs text-gray-500 block mb-1">Full Name *</label>
+              <input
+                required
+                value={newMember.name}
+                onChange={e => setNewMember({ ...newMember, name: e.target.value })}
+                placeholder="e.g. Dr. Kamrul Hasan"
+                className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+              />
             </div>
 
-            <form onSubmit={handleAddMember} className="space-y-4 text-xs sm:text-sm">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
-                {(['Teacher', 'Staff'] as const).map(type => (
-                  <button
-                    type="button"
-                    key={type}
-                    onClick={() => setNewMember({ ...newMember, memberType: type })}
-                    className={`py-2 rounded-lg font-bold transition ${
-                      newMember.memberType === type
-                        ? 'bg-indigo-600 text-white shadow'
-                        : 'text-gray-600 dark:text-slate-300'
-                    }`}
+            {newMember.memberType === 'Staff' ? (
+              <div className="sm:col-span-2 space-y-2">
+                <label className="text-xs font-bold text-gray-600 dark:text-slate-300 block">
+                  Staff Role / Designation (Select Preset or Write Custom) *
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <select
+                    value={
+                      STAFF_ROLE_PRESETS.includes(newMember.designation)
+                        ? newMember.designation
+                        : '__custom__'
+                    }
+                    onChange={e => {
+                      const val = e.target.value;
+                      setNewMember({
+                        ...newMember,
+                        designation: val === '__custom__' ? '' : val
+                      });
+                    }}
+                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none font-semibold"
                   >
-                    {type === 'Teacher' ? '👨‍🏫 Teacher (Faculty)' : '💼 Staff (Admin/Support)'}
-                  </button>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs text-gray-500 block mb-1">Full Name *</label>
-                  <input
-                    required
-                    value={newMember.name}
-                    onChange={e => setNewMember({ ...newMember, name: e.target.value })}
-                    placeholder="e.g. Dr. Kamrul Hasan"
-                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-gray-500 block mb-1">Designation *</label>
+                    <option value="__custom__">-- Custom Role (Write Manually) --</option>
+                    {STAFF_ROLE_PRESETS.map(roleName => (
+                      <option key={roleName} value={roleName}>
+                        {roleName}
+                      </option>
+                    ))}
+                  </select>
                   <input
                     required
                     value={newMember.designation}
                     onChange={e => setNewMember({ ...newMember, designation: e.target.value })}
-                    placeholder={newMember.memberType === 'Teacher' ? 'Senior Teacher (Biology)' : 'Accounts Officer'}
-                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-gray-500 block mb-1">
-                    {newMember.memberType === 'Teacher' ? 'Assigned Class / Subject' : 'Department'}
-                  </label>
-                  <input
-                    value={newMember.classOrDept}
-                    onChange={e => setNewMember({ ...newMember, classOrDept: e.target.value })}
-                    placeholder={newMember.memberType === 'Teacher' ? 'Class 9 - Section A' : 'Administration'}
-                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-gray-500 block mb-1">Email Address *</label>
-                  <input
-                    type="email"
-                    required
-                    value={newMember.email}
-                    onChange={e => setNewMember({ ...newMember, email: e.target.value })}
-                    placeholder="name@bornomala.edu.bd"
-                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-gray-500 block mb-1">Phone Number</label>
-                  <input
-                    value={newMember.phone}
-                    onChange={e => setNewMember({ ...newMember, phone: e.target.value })}
-                    placeholder="+880 1711-000000"
-                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-gray-500 block mb-1">Monthly Salary (৳)</label>
-                  <input
-                    type="number"
-                    value={newMember.salary}
-                    onChange={e => setNewMember({ ...newMember, salary: e.target.value })}
-                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-gray-500 block mb-1">Experience</label>
-                  <input
-                    value={newMember.experience}
-                    onChange={e => setNewMember({ ...newMember, experience: e.target.value })}
-                    placeholder="5 Years"
-                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-gray-500 block mb-1">Qualification</label>
-                  <input
-                    value={newMember.qualification}
-                    onChange={e => setNewMember({ ...newMember, qualification: e.target.value })}
-                    placeholder="M.Sc, DU"
+                    placeholder="Write role (e.g. Peon, Block Teacher)"
                     className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
                   />
                 </div>
               </div>
+            ) : (
+              <div>
+                <label className="text-xs text-gray-500 block mb-1">Designation *</label>
+                <input
+                  required
+                  value={newMember.designation}
+                  onChange={e => setNewMember({ ...newMember, designation: e.target.value })}
+                  placeholder="Senior Teacher (Biology)"
+                  className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+                />
+              </div>
+            )}
 
-              <button
-                type="submit"
-                disabled={isSaving}
-                className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white py-2.5 rounded-xl font-bold shadow transition"
-              >
-                {isSaving ? 'Saving to MongoDB...' : `Save ${newMember.memberType}`}
-              </button>
-            </form>
+            <div>
+              <label className="text-xs text-gray-500 block mb-1">
+                {newMember.memberType === 'Teacher' ? 'Assigned Class / Subject' : 'Department'}
+              </label>
+              <input
+                value={newMember.classOrDept}
+                onChange={e => setNewMember({ ...newMember, classOrDept: e.target.value })}
+                placeholder={newMember.memberType === 'Teacher' ? 'Class 9 - Section A' : 'Administration'}
+                className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-gray-500 block mb-1">Email Address *</label>
+              <input
+                type="email"
+                required
+                value={newMember.email}
+                onChange={e => setNewMember({ ...newMember, email: e.target.value })}
+                placeholder="name@bornomala.edu.bd"
+                className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-gray-500 block mb-1">Phone Number</label>
+              <input
+                value={newMember.phone}
+                onChange={e => setNewMember({ ...newMember, phone: e.target.value })}
+                placeholder="+880 1711-000000"
+                className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-gray-500 block mb-1">Monthly Salary (৳)</label>
+              <input
+                type="number"
+                value={newMember.salary}
+                onChange={e => setNewMember({ ...newMember, salary: e.target.value })}
+                className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-gray-500 block mb-1">Experience</label>
+              <input
+                value={newMember.experience}
+                onChange={e => setNewMember({ ...newMember, experience: e.target.value })}
+                placeholder="5 Years"
+                className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-gray-500 block mb-1">Qualification</label>
+              <input
+                value={newMember.qualification}
+                onChange={e => setNewMember({ ...newMember, qualification: e.target.value })}
+                placeholder="M.Sc, DU"
+                className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+              />
+            </div>
           </div>
-        </div>
-      )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setShowAddModal(false)}
+              className="px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 text-xs font-bold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSaving}
+              className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white rounded-xl font-bold shadow transition"
+            >
+              {isSaving ? 'Saving to MongoDB...' : `Confirm & Save ${newMember.memberType}`}
+            </button>
+          </div>
+        </form>
+      </AppDialog>
     </div>
   );
 }
