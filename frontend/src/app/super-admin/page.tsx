@@ -12,6 +12,7 @@ import {
 import { api } from '@/lib/api';
 import AppDialog from '@/components/shared/AppDialog';
 import { clearStoredSession } from '@/components/shared/AutoLogoutBanner';
+import { getAuthSessionRaw, getAuthToken, setAuthSession, setAuthToken } from '@/lib/authSession';
 
 type UserDraft = {
   userId: string;
@@ -87,6 +88,7 @@ export default function SuperAdminPortalPage() {
   });
   const [showNewStaffPass, setShowNewStaffPass] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   const [confirmRootSave, setConfirmRootSave] = useState<{ open: boolean; targetUser: any | null }>({
     open: false,
@@ -147,8 +149,8 @@ export default function SuperAdminPortalPage() {
         document.documentElement.classList.add('dark');
       }
 
-      const token = localStorage.getItem('bornomala_token');
-      const sessionRaw = localStorage.getItem('bornomala_auth_session');
+      const token = getAuthToken();
+      const sessionRaw = getAuthSessionRaw();
       if (!token || !sessionRaw) {
         clearStoredSession();
         router.replace('/login');
@@ -197,7 +199,7 @@ export default function SuperAdminPortalPage() {
 
   const handleLogout = () => {
     clearStoredSession();
-    router.push('/login');
+    router.push('/');
   };
 
   const teacherUsers = useMemo(() => users.filter(u => u.role === 'Teacher'), [users]);
@@ -275,19 +277,16 @@ export default function SuperAdminPortalPage() {
       }
 
       if (res.refreshedToken && typeof window !== 'undefined') {
-        localStorage.setItem('bornomala_token', res.refreshedToken);
-        const raw = localStorage.getItem('bornomala_auth_session');
+        setAuthToken(res.refreshedToken);
+        const raw = getAuthSessionRaw();
         if (raw) {
           const parsed = JSON.parse(raw);
-          localStorage.setItem(
-            'bornomala_auth_session',
-            JSON.stringify({
-              ...parsed,
-              userId: res.data?.userId || cleanId,
-              email: res.data?.email || res.data?.userId || cleanId,
-              name: res.data?.name || parsed.name
-            })
-          );
+          setAuthSession({
+            ...parsed,
+            userId: res.data?.userId || cleanId,
+            email: res.data?.email || res.data?.userId || cleanId,
+            name: res.data?.name || parsed.name
+          });
         }
         if (res.data) setCurrentUser(res.data);
       }
@@ -338,10 +337,14 @@ export default function SuperAdminPortalPage() {
 
   const handleAssignTeacherCredentials = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedUnassignedTeacher) return;
+    setModalError(null);
+    if (!selectedUnassignedTeacher) {
+      setModalError('Please select a teacher first.');
+      return;
+    }
     const cleanId = newTeacherId.trim();
     if (!cleanId || newTeacherPassword.length < 4) {
-      showToast('error', 'Please enter a valid Login ID and a password (min 4 characters).');
+      setModalError('Please enter a valid Login ID and a password (min 4 characters).');
       return;
     }
 
@@ -358,10 +361,16 @@ export default function SuperAdminPortalPage() {
       });
 
       if (!res.ok) {
-        showToast('error', res.message || 'Could not assign credentials.');
+        const msg =
+          res.status === 401
+            ? 'Session expired or unauthorized. Please log out and sign in as Super Admin again.'
+            : res.message || 'Could not assign credentials.';
+        setModalError(msg);
+        showToast('error', msg);
         return;
       }
 
+      setModalError(null);
       setIsAddTeacherOpen(false);
       setSelectedUnassignedTeacher(null);
       setNewTeacherId('');
@@ -375,10 +384,11 @@ export default function SuperAdminPortalPage() {
 
   const handleCreateAdminStaff = async (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError(null);
     const cleanName = newStaffForm.name.trim();
     const cleanId = newStaffForm.userId.trim();
     if (!cleanName || !cleanId || newStaffForm.password.length < 4) {
-      showToast('error', 'Name, ID (email/phone/any), and password (min 4 characters) are required.');
+      setModalError('Name, Login ID (email/phone/any), and password (min 4 characters) are required.');
       return;
     }
 
@@ -394,10 +404,16 @@ export default function SuperAdminPortalPage() {
       });
 
       if (!res.ok) {
-        showToast('error', res.message || 'Failed to create account.');
+        const msg =
+          res.status === 401
+            ? 'Session expired or unauthorized. Please log out and sign in as Super Admin again.'
+            : res.message || 'Failed to create account.';
+        setModalError(msg);
+        showToast('error', msg);
         return;
       }
 
+      setModalError(null);
       setIsAddStaffOpen(false);
       setNewStaffForm({ name: '', role: 'Admin', department: '', userId: '', password: '' });
       await loadPortalData();
@@ -585,6 +601,7 @@ export default function SuperAdminPortalPage() {
               <button
                 type="button"
                 onClick={() => {
+                  setModalError(null);
                   setSelectedUnassignedTeacher(null);
                   setNewTeacherId('');
                   setNewTeacherPassword('');
@@ -758,6 +775,7 @@ export default function SuperAdminPortalPage() {
               <button
                 type="button"
                 onClick={() => {
+                  setModalError(null);
                   setNewStaffForm({ name: '', role: 'Admin', department: '', userId: '', password: '' });
                   setShowNewStaffPass(false);
                   setIsAddStaffOpen(true);
@@ -1194,6 +1212,7 @@ export default function SuperAdminPortalPage() {
                       key={t.id}
                       type="button"
                       onClick={() => {
+                        setModalError(null);
                         setSelectedUnassignedTeacher(t);
                         setNewTeacherId(`TCH-${t.id.replace(/\D+/g, '') || Date.now().toString().slice(-3)}`);
                         setNewTeacherPassword('');
@@ -1284,10 +1303,20 @@ export default function SuperAdminPortalPage() {
                     </div>
                   </div>
 
+                  {modalError && (
+                    <div role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-200 text-xs font-bold flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{modalError}</span>
+                    </div>
+                  )}
+
                   <div className="flex justify-end gap-2 pt-1">
                     <button
                       type="button"
-                      onClick={() => setIsAddTeacherOpen(false)}
+                      onClick={() => {
+                        setModalError(null);
+                        setIsAddTeacherOpen(false);
+                      }}
                       className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold"
                     >
                       Cancel
@@ -1391,10 +1420,20 @@ export default function SuperAdminPortalPage() {
             </div>
           </div>
 
+          {modalError && (
+            <div role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-200 text-xs font-bold flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{modalError}</span>
+            </div>
+          )}
+
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={() => setIsAddStaffOpen(false)}
+              onClick={() => {
+                setModalError(null);
+                setIsAddStaffOpen(false);
+              }}
               className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold"
             >
               Cancel

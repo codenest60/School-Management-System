@@ -28,6 +28,13 @@ const {
   serializeUserForSuperAdmin
 } = require('../utils/credentialCrypto');
 const { issueAuthToken } = require('./authController');
+const {
+  getExamDefaults,
+  matchesExamName,
+  evaluateSubjectGrade,
+  percentageToGPA,
+  marksToGrade,
+} = require('../utils/examGrading');
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -50,26 +57,6 @@ async function audit(req, action, resource, resourceId, details) {
       await AuditLog.create(entry);
     } catch (_) {}
   }
-}
-
-function percentageToGPA(pct) {
-  if (pct >= 80) return 5.0;
-  if (pct >= 70) return 4.0;
-  if (pct >= 60) return 3.5;
-  if (pct >= 50) return 3.0;
-  if (pct >= 40) return 2.0;
-  if (pct >= 33) return 1.0;
-  return 0.0;
-}
-
-function marksToGrade(pct) {
-  if (pct >= 80) return 'A+';
-  if (pct >= 70) return 'A';
-  if (pct >= 60) return 'A-';
-  if (pct >= 50) return 'B';
-  if (pct >= 40) return 'C';
-  if (pct >= 33) return 'D';
-  return 'F';
 }
 
 function today() {
@@ -492,7 +479,43 @@ exports.lookupPublicResult = async (req, res) => {
     const examNorm = String(exam || '').replace(/\s*examination$/i, '').trim();
 
     if (!runtimeStore.isDbConnected()) {
-      return res.json({ success: true, data: null });
+      const stu = (runtimeStore.students || []).find(s =>
+        String(s.class) === String(cls) &&
+        (!section || String(s.section || 'A') === String(section)) &&
+        [normRoll, paddedRoll].includes(String(s.roll || '').trim())
+      );
+      const resultDoc = (runtimeStore.results || []).find(r =>
+        String(r.class) === String(cls) &&
+        (!section || String(r.section || 'A') === String(section)) &&
+        [normRoll, paddedRoll].includes(String(r.roll || '').trim()) &&
+        (!examNorm || matchesExamName(r.examType, examNorm))
+      );
+      if (!stu && !resultDoc) {
+        return res.json({ success: true, data: null });
+      }
+      const subjects = resultDoc?.subjects?.length
+        ? resultDoc.subjects
+        : (stu?.marks || []).filter(m => !examNorm || matchesExamName(m.examType, examNorm));
+      const showNext = Boolean(resultDoc?.showNextRoll || stu?.showNextRoll);
+      const nextRoll = showNext ? (resultDoc?.nextRoll || stu?.nextRoll || null) : null;
+      return res.json({
+        success: true,
+        data: {
+          student: stu
+            ? {
+                id: stu.id,
+                name: stu.name,
+                class: stu.class,
+                section: stu.section,
+                roll: stu.roll,
+                nextRoll,
+                nextRollExam: stu.nextRollExam || resultDoc?.examType || null,
+                showNextRoll: showNext
+              }
+            : null,
+          subjects
+        }
+      });
     }
 
     const stu = await Student.findOne({
@@ -501,12 +524,14 @@ exports.lookupPublicResult = async (req, res) => {
       roll: { $in: [normRoll, paddedRoll] }
     }).lean();
 
-    const resultDoc = await ExamResult.findOne({
+    const resultDocs = await ExamResult.find({
       class: String(cls),
       ...(section ? { section: String(section) } : {}),
-      roll: { $in: [normRoll, paddedRoll] },
-      ...(examNorm ? { examType: { $regex: examNorm, $options: 'i' } } : {})
+      roll: { $in: [normRoll, paddedRoll] }
     }).lean();
+    const resultDoc = examNorm
+      ? resultDocs.find(r => matchesExamName(r.examType, examNorm)) || null
+      : resultDocs[0] || null;
 
     if (!stu && !resultDoc) {
       return res.json({ success: true, data: null });
@@ -514,12 +539,26 @@ exports.lookupPublicResult = async (req, res) => {
 
     const subjects = resultDoc?.subjects?.length
       ? resultDoc.subjects
-      : (stu?.marks || []).filter(m => !examNorm || String(m.examType || '').toLowerCase().includes(examNorm.toLowerCase()));
+      : (stu?.marks || []).filter(m => !examNorm || matchesExamName(m.examType, examNorm));
+
+    const showNext = Boolean(resultDoc?.showNextRoll || stu?.showNextRoll);
+    const nextRoll = showNext ? (resultDoc?.nextRoll || stu?.nextRoll || null) : null;
 
     res.json({
       success: true,
       data: {
-        student: stu ? { id: stu.id, name: stu.name, class: stu.class, section: stu.section, roll: stu.roll } : null,
+        student: stu
+          ? {
+              id: stu.id,
+              name: stu.name,
+              class: stu.class,
+              section: stu.section,
+              roll: stu.roll,
+              nextRoll,
+              nextRollExam: stu.nextRollExam || resultDoc?.examType || null,
+              showNextRoll: showNext
+            }
+          : null,
         subjects
       }
     });
@@ -537,6 +576,25 @@ exports.createResult = async (req, res) => {
       const studentIds = Object.keys(scores);
 
       if (!runtimeStore.isDbConnected()) {
+        for (const sid of studentIds) {
+          const stu = (runtimeStore.students || []).find(s => s.id === sid);
+          const rawScore = Number(scores[sid]);
+          const obtained = Number.isFinite(rawScore) ? Math.round(rawScore * 100) / 100 : 0;
+          const totalNum = Number(maxMarks);
+          const defaults = getExamDefaults(examType);
+          const total = Number.isFinite(totalNum) && totalNum > 0 ? totalNum : defaults.fullMarks;
+          const evalInfo = evaluateSubjectGrade({ marks: obtained, total, examType });
+          const pct = evalInfo.percentage;
+          const grade = evalInfo.grade;
+          const remarkText = typeof remarks?.[sid] === 'string' ? remarks[sid].trim() : '';
+
+          if (stu) {
+            stu.marks = [
+              ...(stu.marks || []).filter(m => !(m.subject === subject && m.examType === examType)),
+              { subject, examType, marks: obtained, total, percentage: pct, grade, remarks: remarkText }
+            ];
+          }
+        }
         return res.status(201).json({
           success: true,
           count: studentIds.length,
@@ -553,9 +611,11 @@ exports.createResult = async (req, res) => {
         const rawScore = Number(scores[sid]);
         const obtained = Number.isFinite(rawScore) ? Math.round(rawScore * 100) / 100 : 0;
         const totalNum = Number(maxMarks);
-        const total = Number.isFinite(totalNum) && totalNum > 0 ? totalNum : 100;
-        const pct = total > 0 ? parseFloat(((obtained / total) * 100).toFixed(2)) : 0;
-        const grade = marksToGrade(pct);
+        const defaults = getExamDefaults(examType);
+        const total = Number.isFinite(totalNum) && totalNum > 0 ? totalNum : defaults.fullMarks;
+        const evalInfo = evaluateSubjectGrade({ marks: obtained, total, examType });
+        const pct = evalInfo.percentage;
+        const grade = evalInfo.grade;
         const remarkText = typeof remarks?.[sid] === 'string' ? remarks[sid].trim() : '';
         const stu = stuMap.get(sid);
 
@@ -573,7 +633,7 @@ exports.createResult = async (req, res) => {
             totalMarks: total,
             totalObtained: obtained,
             percentage: pct,
-            gpa: percentageToGPA(pct)
+            gpa: evalInfo.point
           });
         } else {
           const existingSub = doc.subjects.find(s => s.name === subject);
@@ -589,7 +649,10 @@ exports.createResult = async (req, res) => {
           doc.totalMarks = doc.subjects.reduce((acc, s) => acc + s.total, 0);
           doc.totalObtained = doc.subjects.reduce((acc, s) => acc + s.marks, 0);
           doc.percentage = doc.totalMarks > 0 ? parseFloat(((doc.totalObtained / doc.totalMarks) * 100).toFixed(2)) : 0;
-          doc.gpa = percentageToGPA(doc.percentage);
+          const evalList = doc.subjects.map(s => evaluateSubjectGrade({ marks: s.marks, total: s.total, examType }));
+          doc.gpa = evalList.some(e => !e.passed)
+            ? 0.0
+            : parseFloat((evalList.reduce((acc, e) => acc + e.point, 0) / (evalList.length || 1)).toFixed(2));
         }
         await doc.save();
         savedDocs.push(doc);
@@ -621,25 +684,31 @@ exports.createResult = async (req, res) => {
     }
 
     const enriched = subjects.map(s => {
-      const pct = s.total > 0 ? parseFloat(((s.marks / s.total) * 100).toFixed(2)) : 0;
+      const evalInfo = evaluateSubjectGrade({ marks: s.marks, total: s.total, examType });
       return {
         name: s.name,
         marks: s.marks,
         total: s.total,
-        percentage: pct,
-        grade: s.grade || marksToGrade(pct)
+        percentage: evalInfo.percentage,
+        grade: s.grade || evalInfo.grade,
+        _point: evalInfo.point,
+        _passed: evalInfo.passed
       };
     });
 
     const totalMarks = enriched.reduce((acc, s) => acc + s.total, 0);
     const totalObtained = enriched.reduce((acc, s) => acc + s.marks, 0);
     const percentage = totalMarks > 0 ? parseFloat(((totalObtained / totalMarks) * 100).toFixed(2)) : 0;
-    const gpa = percentageToGPA(percentage);
+    const anyFailed = enriched.some(s => !s._passed);
+    const gpa = anyFailed
+      ? 0.0
+      : parseFloat((enriched.reduce((acc, s) => acc + s._point, 0) / (enriched.length || 1)).toFixed(2));
+    const cleanedSubjects = enriched.map(({ _point, _passed, ...rest }) => rest);
 
     const result = await ExamResult.create({
       studentId, studentName, class: cls, section: section || 'A',
       roll, examType, academicYear,
-      subjects: enriched, totalMarks, totalObtained, percentage, gpa
+      subjects: cleanedSubjects, totalMarks, totalObtained, percentage, gpa
     });
 
     await audit(req, 'CREATE', 'ExamResult', result._id.toString(),
@@ -669,6 +738,95 @@ exports.publishResults = async (req, res) => {
       success: true,
       message: 'Results published successfully',
       count: updated.modifiedCount
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.saveMeritRolls = async (req, res) => {
+  try {
+    const {
+      class: cls,
+      section = 'A',
+      examType = 'Annual',
+      academicYear = '2026',
+      showNextRoll = true,
+      entries = []
+    } = req.body;
+
+    if (!cls || !Array.isArray(entries) || entries.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Class and student merit roll entries are required'
+      });
+    }
+
+    const dbOk = runtimeStore.isDbConnected();
+    const publishedAt = showNextRoll ? new Date().toISOString() : null;
+    const updatedStudents = [];
+
+    for (const item of entries) {
+      const sid = String(item.studentId || '').trim();
+      if (!sid) continue;
+      const nextRollStr = item.nextRoll
+        ? String(item.nextRoll).trim().padStart(2, '0')
+        : null;
+      const totalObtained = Number(item.totalObtained) || 0;
+      const rank = Number(item.rank) || null;
+
+      if (dbOk) {
+        const stuDoc = await Student.findOneAndUpdate(
+          { id: sid },
+          {
+            $set: {
+              nextRoll: nextRollStr,
+              nextRollExam: examType,
+              showNextRoll: Boolean(showNextRoll),
+              lastResultTotalObtained: totalObtained
+            }
+          },
+          { new: true }
+        ).lean();
+        if (stuDoc) updatedStudents.push(stuDoc);
+
+        await ExamResult.updateMany(
+          { studentId: sid, academicYear: String(academicYear) },
+          {
+            $set: {
+              nextRoll: nextRollStr,
+              showNextRoll: Boolean(showNextRoll),
+              ...(rank ? { position: rank } : {}),
+              ...(publishedAt ? { publishedAt } : {})
+            }
+          }
+        );
+      }
+
+      const rtStu = (runtimeStore.students || []).find(s => s.id === sid);
+      if (rtStu) {
+        rtStu.nextRoll = nextRollStr;
+        rtStu.nextRollExam = examType;
+        rtStu.showNextRoll = Boolean(showNextRoll);
+        rtStu.lastResultTotalObtained = totalObtained;
+        if (!dbOk) updatedStudents.push(rtStu);
+      }
+    }
+
+    await audit(
+      req,
+      'SAVE_MERIT_ROLLS',
+      'ExamResult',
+      `${cls}-${section}`,
+      `Updated merit/next class rolls (${examType}) for ${updatedStudents.length} students (show=${Boolean(showNextRoll)})`
+    );
+
+    res.json({
+      success: true,
+      message: showNextRoll
+        ? 'Next class merit rolls saved & shown on published results (active upon class upgrade).'
+        : 'Next class merit rolls saved (hidden from public view until enabled).',
+      data: updatedStudents
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -888,6 +1046,20 @@ function isEmailFormat(val) {
   return typeof val === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim());
 }
 
+function escapeRegex(str) {
+  return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function sendUserWriteError(res, err) {
+  if (err && err.code === 11000) {
+    return res.status(409).json({
+      success: false,
+      message: 'This Login ID, Email, or Phone is already assigned to another user.'
+    });
+  }
+  return res.status(500).json({ success: false, message: err?.message || 'Internal Server Error' });
+}
+
 function isSelfUser(actor, target) {
   if (!actor || !target) return false;
   const pairs = [
@@ -906,9 +1078,17 @@ async function hasIdentifierConflict({ dbOk, excludeMongoId, excludeRuntimeIdx, 
 
   if (dbOk) {
     const orConds = [];
-    if (normId) orConds.push({ userId: normId }, { email: normId.toLowerCase() }, { phone: normId });
-    if (normEmail) orConds.push({ email: normEmail }, { userId: normEmail });
-    if (normPhone) orConds.push({ phone: normPhone }, { userId: normPhone });
+    if (normId) {
+      const idRegex = new RegExp(`^${escapeRegex(normId)}$`, 'i');
+      orConds.push({ userId: idRegex }, { email: normId.toLowerCase() }, { phone: normId });
+    }
+    if (normEmail) {
+      const emailRegex = new RegExp(`^${escapeRegex(normEmail)}$`, 'i');
+      orConds.push({ email: normEmail }, { userId: emailRegex });
+    }
+    if (normPhone) {
+      orConds.push({ phone: normPhone }, { userId: normPhone });
+    }
     if (orConds.length === 0) return false;
     const query = { $or: orConds };
     if (excludeMongoId) query._id = { $ne: excludeMongoId };
@@ -1040,20 +1220,21 @@ exports.createUser = async (req, res) => {
     }
 
     if (dbOk) {
-      const userDoc = await User.create({
+      const createDoc = {
         id: finalId,
         userId: cleanLoginId,
-        teacherId: teacherId || undefined,
         name: name.trim(),
-        email: cleanEmail,
-        phone: cleanPhone,
         password: String(password),
         role,
         avatar: avatar || name.trim().slice(0, 2).toUpperCase(),
-        department,
-        studentId,
-        status: status || 'Active'
-      });
+        status: status || 'Active',
+        ...(teacherId ? { teacherId } : {}),
+        ...(cleanEmail ? { email: cleanEmail } : {}),
+        ...(cleanPhone ? { phone: cleanPhone } : {}),
+        ...(department ? { department } : {}),
+        ...(studentId ? { studentId } : {})
+      };
+      const userDoc = await User.create(createDoc);
 
       const reloaded = await User.findById(userDoc._id).select('+encryptedPassword -password').lean();
       const safeUser = serializeUserForSuperAdmin(reloaded);
@@ -1072,24 +1253,24 @@ exports.createUser = async (req, res) => {
     const runtimePayload = {
       id: finalId,
       userId: cleanLoginId,
-      teacherId: teacherId || undefined,
       name: name.trim(),
-      email: cleanEmail,
-      phone: cleanPhone,
       password: passwordHash,
       encryptedPassword: encrypted,
       role,
       avatar: avatar || name.trim().slice(0, 2).toUpperCase(),
-      department,
-      studentId,
-      status: status || 'Active'
+      status: status || 'Active',
+      ...(teacherId ? { teacherId } : {}),
+      ...(cleanEmail ? { email: cleanEmail } : {}),
+      ...(cleanPhone ? { phone: cleanPhone } : {}),
+      ...(department ? { department } : {}),
+      ...(studentId ? { studentId } : {})
     };
     runtimeStore.users.unshift(runtimePayload);
     await audit(req, 'CREATE_USER', 'User', finalId,
       `Created ${role} credentials for ${name} (ID: ${cleanLoginId})`);
     res.status(201).json({ success: true, data: serializeUserForSuperAdmin(runtimePayload) });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    return sendUserWriteError(res, err);
   }
 };
 
@@ -1254,7 +1435,7 @@ exports.updateUserCredentials = async (req, res) => {
 
     res.json({ success: true, data: serializeUserForSuperAdmin(target), refreshedToken });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    return sendUserWriteError(res, err);
   }
 };
 
@@ -1379,33 +1560,149 @@ exports.getUserAuditLogs = async (req, res) => {
    CLASSES, EXAMS, ROUTINES & SETTINGS (MongoDB Backed)
 ══════════════════════════════════════════════════════════════════ */
 
+function sortAcademicClasses(list = []) {
+  return [...list].sort((a, b) => {
+    const numA = /^\d+$/.test(String(a.classId || '')) ? Number(a.classId) : null;
+    const numB = /^\d+$/.test(String(b.classId || '')) ? Number(b.classId) : null;
+    if (numA !== null && numB !== null) return numA - numB;
+    const ordA = Number.isFinite(Number(a.order)) ? Number(a.order) : (numA !== null ? numA * 10 : 1000);
+    const ordB = Number.isFinite(Number(b.order)) ? Number(b.order) : (numB !== null ? numB * 10 : 1000);
+    if (ordA !== ordB) return ordA - ordB;
+    return String(a.name || a.classId).localeCompare(String(b.name || b.classId));
+  });
+}
+
 exports.getClasses = async (req, res) => {
   try {
     if (runtimeStore.isDbConnected()) {
       const classes = await AcademicClass.find().lean();
-      classes.sort((a, b) => Number(a.classId) - Number(b.classId));
-      return res.json({ success: true, data: classes });
+      return res.json({ success: true, data: sortAcademicClasses(classes) });
     }
-    res.json({ success: true, data: runtimeStore.classes });
+    res.json({ success: true, data: sortAcademicClasses(runtimeStore.classes || []) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
 };
 
+exports.createClass = async (req, res) => {
+  try {
+    const rawName = String(req.body.name || '').trim();
+    if (!rawName) {
+      return res.status(400).json({ success: false, message: 'Class name is required' });
+    }
+
+    const derivedIdMatch = rawName.match(/^class\s+(\d+)$/i);
+    const rawClassId = String(
+      req.body.classId || (derivedIdMatch ? derivedIdMatch[1] : rawName.replace(/\s+/g, '-'))
+    ).trim();
+    if (!rawClassId) {
+      return res.status(400).json({ success: false, message: 'Valid classId is required' });
+    }
+
+    const rawSections = Array.isArray(req.body.sections)
+      ? Array.from(new Set(req.body.sections.map(s => String(s || '').trim().toUpperCase()).filter(Boolean)))
+      : ['A'];
+    const sections = rawSections.length > 0 ? rawSections : ['A'];
+
+    const isNumeric = /^\d+$/.test(rawClassId);
+    const payload = {
+      classId: rawClassId,
+      name: rawName,
+      sections,
+      totalStudents: Number(req.body.totalStudents) || 0,
+      classTeacher: String(req.body.classTeacher || '').trim(),
+      sectionTeachers: req.body.sectionTeachers && typeof req.body.sectionTeachers === 'object' ? req.body.sectionTeachers : {},
+      room: String(req.body.room || '').trim(),
+      order: Number.isFinite(Number(req.body.order))
+        ? Number(req.body.order)
+        : isNumeric
+        ? Number(rawClassId) * 10
+        : 5
+    };
+
+    const dbOk = runtimeStore.isDbConnected();
+    if (dbOk) {
+      const existing = await AcademicClass.findOne({
+        $or: [{ classId: rawClassId }, { name: new RegExp(`^${rawName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }]
+      }).lean();
+      if (existing) {
+        return res.status(409).json({
+          success: false,
+          message: `Class "${rawName}" (${rawClassId}) already exists.`
+        });
+      }
+      const created = await AcademicClass.create(payload);
+      runtimeStore.classes = sortAcademicClasses([...(runtimeStore.classes || []), created.toObject()]);
+      await audit(req, 'CREATE_CLASS', 'AcademicClass', created.classId, `Created Class ${created.name}`);
+      return res.status(201).json({ success: true, data: created });
+    }
+
+    const dup = (runtimeStore.classes || []).find(
+      c => String(c.classId).toLowerCase() === rawClassId.toLowerCase() || String(c.name).toLowerCase() === rawName.toLowerCase()
+    );
+    if (dup) {
+      return res.status(409).json({
+        success: false,
+        message: `Class "${rawName}" (${rawClassId}) already exists.`
+      });
+    }
+    runtimeStore.classes = sortAcademicClasses([...(runtimeStore.classes || []), payload]);
+    res.status(201).json({ success: true, data: payload });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+};
+
 exports.updateClass = async (req, res) => {
   try {
+    const payload = { ...req.body, classId: req.params.classId };
+    delete payload._id;
+
     if (runtimeStore.isDbConnected()) {
-      const payload = { ...req.body, classId: req.params.classId };
-      delete payload._id;
       const updated = await AcademicClass.findOneAndUpdate(
         { classId: req.params.classId },
         { $set: payload },
         { new: true, upsert: true }
       );
+      const rtList = runtimeStore.classes || [];
+      const rtIdx = rtList.findIndex(c => String(c.classId) === String(req.params.classId));
+      if (rtIdx !== -1) rtList[rtIdx] = updated.toObject();
+      else rtList.push(updated.toObject());
+      runtimeStore.classes = sortAcademicClasses(rtList);
       await audit(req, 'UPDATE_CLASS', 'AcademicClass', req.params.classId, `Updated Class ${updated.name}`);
       return res.json({ success: true, data: updated });
     }
-    res.json({ success: true, data: { classId: req.params.classId, ...req.body } });
+
+    const rtList = runtimeStore.classes || [];
+    const rtIdx = rtList.findIndex(c => String(c.classId) === String(req.params.classId));
+    if (rtIdx !== -1) rtList[rtIdx] = { ...rtList[rtIdx], ...payload };
+    else rtList.push(payload);
+    runtimeStore.classes = sortAcademicClasses(rtList);
+    res.json({ success: true, data: payload });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.deleteClass = async (req, res) => {
+  try {
+    const targetId = String(req.params.classId || '').trim();
+    if (runtimeStore.isDbConnected()) {
+      const deleted = await AcademicClass.findOneAndDelete({ classId: targetId });
+      runtimeStore.classes = (runtimeStore.classes || []).filter(c => String(c.classId) !== targetId);
+      if (!deleted) {
+        return res.status(404).json({ success: false, message: 'Class not found in database' });
+      }
+      await audit(req, 'DELETE_CLASS', 'AcademicClass', targetId, `Deleted Class ${deleted.name}`);
+      return res.json({ success: true, message: `Class ${deleted.name} deleted successfully` });
+    }
+
+    const prev = (runtimeStore.classes || []).length;
+    runtimeStore.classes = (runtimeStore.classes || []).filter(c => String(c.classId) !== targetId);
+    if (runtimeStore.classes.length === prev) {
+      return res.status(404).json({ success: false, message: 'Class not found' });
+    }
+    res.json({ success: true, message: 'Class deleted successfully' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -1426,7 +1723,13 @@ exports.getExams = async (req, res) => {
 exports.createExam = async (req, res) => {
   try {
     const id = req.body.id || `EXM-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`;
-    const payload = { ...req.body, id };
+    const defaults = getExamDefaults(req.body.examName);
+    const payload = {
+      ...req.body,
+      id,
+      totalMarks: Number(req.body.totalMarks) || defaults.fullMarks,
+      passMarks: Number(req.body.passMarks) || defaults.passMarks,
+    };
 
     if (runtimeStore.isDbConnected()) {
       const exam = await Exam.create(payload);

@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   Users, BarChart3, Calendar, Bell, DollarSign, CheckCircle, AlertCircle,
   X, GraduationCap, School, LayoutDashboard, Settings, LogOut, Menu, Home,
-  Clipboard, UserCheck, Award, Banknote, PanelLeft, ArrowUpCircle
+  Clipboard, UserCheck, Award, Banknote, PanelLeft, ArrowUpCircle, Mail, Edit3
 } from 'lucide-react';
 import {
   api, INITIAL_STUDENTS, INITIAL_TEACHERS, INITIAL_STAFF, INITIAL_INVOICES,
@@ -24,6 +24,7 @@ import AdminDashboardTab from '@/components/admin/AdminDashboardTab';
 import AdminStudentsTab from '@/components/admin/AdminStudentsTab';
 import AdminIncomeTab from '@/components/admin/AdminIncomeTab';
 import AdminNoticesTab from '@/components/admin/AdminNoticesTab';
+import AdminMessagesTab from '@/components/admin/AdminMessagesTab';
 import AdminAnalyticsTab from '@/components/admin/AdminAnalyticsTab';
 import AdminAttendanceTab from '@/components/admin/AdminAttendanceTab';
 import AdminSettingsTab from '@/components/admin/AdminSettingsTab';
@@ -31,6 +32,8 @@ import { AdminBadge, feeColor } from '@/components/admin/AdminSharedUI';
 import StudentForm, { StudentFormData } from '@/components/shared/StudentForm';
 import AppDialog from '@/components/shared/AppDialog';
 import { getPortalPathForRole, clearStoredSession } from '@/components/shared/AutoLogoutBanner';
+import { getAuthSessionRaw, getAuthToken } from '@/lib/authSession';
+import { computeMeritRanking } from '@/lib/meritRollUtils';
 
 type Tab =
   | 'dashboard'
@@ -44,6 +47,7 @@ type Tab =
   | 'fees'
   | 'income'
   | 'notices'
+  | 'messages'
   | 'analytics'
   | 'settings';
 
@@ -59,6 +63,7 @@ const SIDEBAR_ITEMS: { key: Tab; label: string; icon: any }[] = [
   { key: 'fees', label: 'Fees Management', icon: DollarSign },
   { key: 'income', label: 'Income & Expense', icon: Banknote },
   { key: 'notices', label: 'Notices & Joruri', icon: Bell },
+  { key: 'messages', label: 'Messages', icon: Mail },
   { key: 'analytics', label: 'Reports & Analytics', icon: BarChart3 },
   { key: 'settings', label: 'Settings', icon: Settings },
 ];
@@ -70,6 +75,7 @@ interface AdminSidebarContentProps {
   onSelectTab: (next: Tab, closeMobile?: boolean) => void;
   onCloseMobile: () => void;
   pendingAdmissionsCount: number;
+  messagesCount: number;
 }
 
 function AdminSidebarContent({
@@ -79,6 +85,7 @@ function AdminSidebarContent({
   onSelectTab,
   onCloseMobile,
   pendingAdmissionsCount,
+  messagesCount,
 }: AdminSidebarContentProps) {
   return (
     <>
@@ -130,6 +137,11 @@ function AdminSidebarContent({
                   {pendingAdmissionsCount}
                 </span>
               )}
+              {(isMobile || sidebarOpen) && it.key === 'messages' && messagesCount > 0 && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-400 text-slate-950 shrink-0">
+                  {messagesCount}
+                </span>
+              )}
             </button>
           );
         })}
@@ -144,7 +156,7 @@ function AdminSidebarContent({
           {(isMobile || sidebarOpen) && <span className="truncate">Public Website</span>}
         </Link>
         <Link
-          href="/login"
+          href="/"
           onClick={() => clearStoredSession()}
           className="flex items-center gap-3 px-3 py-2 rounded-xl text-rose-300 hover:bg-white/10 hover:text-rose-200 text-xs font-semibold"
         >
@@ -256,6 +268,7 @@ export default function AdminPortalPage() {
   const [invoices, setInvoices] = useState<any[]>(INITIAL_INVOICES);
   const [notices, setNotices] = useState<any[]>(INITIAL_NOTICES);
   const [urgentNotices, setUrgentNotices] = useState<any[]>(INITIAL_URGENT_NOTICES);
+  const [messages, setMessages] = useState<any[]>([]);
   const [admissions, setAdmissions] = useState<any[]>(INITIAL_ADMISSIONS);
   const [payments, setPayments] = useState<any[]>(INITIAL_PAYMENTS);
   const [expenses, setExpenses] = useState<any[]>(INITIAL_EXPENSES);
@@ -272,6 +285,7 @@ export default function AdminPortalPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [modal, setModal] = useState<string | null>(null);
   const [selectedStudent, setSelectedStudent] = useState<any>(null);
+  const [editingStudent, setEditingStudent] = useState<any>(null);
   const [drawerTab, setDrawerTab] = useState<'overview' | 'attendance' | 'marks'>('overview');
 
   // Class Upgrade / Promotion State
@@ -283,6 +297,9 @@ export default function AdminPortalPage() {
   const [promoYear, setPromoYear] = useState('2027');
   const [promoResetFees, setPromoResetFees] = useState(false);
   const [promoNewRoll, setPromoNewRoll] = useState('');
+  const [promoRollMode, setPromoRollMode] = useState<'merit' | 'manual' | 'sequential'>('merit');
+  const [promoMeritExam, setPromoMeritExam] = useState<string>('Annual');
+  const [promoManualRolls, setPromoManualRolls] = useState<Record<string, string>>({});
   const [promoError, setPromoError] = useState<string | null>(null);
   const [promoToast, setPromoToast] = useState<string | null>(null);
 
@@ -293,7 +310,7 @@ export default function AdminPortalPage() {
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const session = localStorage.getItem('bornomala_auth_session');
+      const session = getAuthSessionRaw();
       if (!session) {
         router.push('/login');
         return;
@@ -318,7 +335,7 @@ export default function AdminPortalPage() {
         return;
       }
 
-      if (!localStorage.getItem('bornomala_token')) {
+      if (!getAuthToken()) {
         setAuthWarning('You are currently in offline session without a MongoDB JWT token. Please log in again to save/delete records in MongoDB.');
       }
 
@@ -364,6 +381,8 @@ export default function AdminPortalPage() {
         if (savedNotices) setNotices(JSON.parse(savedNotices));
         const savedUrgent = localStorage.getItem('bornomala_urgent_notices');
         if (savedUrgent) setUrgentNotices(JSON.parse(savedUrgent));
+        const savedMessages = localStorage.getItem('bornomala_messages');
+        if (savedMessages) setMessages(JSON.parse(savedMessages));
         const savedSettings = localStorage.getItem('bornomala_settings');
         if (savedSettings) setSchoolSettings(JSON.parse(savedSettings));
       } catch (e) {
@@ -375,7 +394,7 @@ export default function AdminPortalPage() {
       const [
         stuRes, admRes, tchRes, stfRes, clsRes, exmRes,
         rtnRes, invRes, payRes, expRes, ntcRes, urgRes,
-        feeRes, exmFeeRes, setRes, statRes
+        msgRes, feeRes, exmFeeRes, setRes, statRes
       ] = await Promise.all([
         api.getStudentsSecure(),
         api.getAdmissionsSecure(),
@@ -389,6 +408,7 @@ export default function AdminPortalPage() {
         api.getExpensesSecure(),
         api.getNoticesSecure(),
         api.getUrgentNoticesSecure(),
+        api.getMessagesSecure(),
         api.getFeeStructuresSecure(),
         api.getExamFeesSecure(),
         api.getSettingsSecure(),
@@ -451,6 +471,10 @@ export default function AdminPortalPage() {
         setUrgentNotices(urgRes.data);
         localStorage.setItem('bornomala_urgent_notices', JSON.stringify(urgRes.data));
       }
+      if (msgRes.ok && Array.isArray(msgRes.data)) {
+        setMessages(msgRes.data);
+        localStorage.setItem('bornomala_messages', JSON.stringify(msgRes.data));
+      }
       if (feeRes.ok && Array.isArray(feeRes.data) && feeRes.data.some((f: any) => f.classId)) {
         setFeeStructures(feeRes.data);
         localStorage.setItem('bornomala_fee_structures', JSON.stringify(feeRes.data));
@@ -479,8 +503,34 @@ export default function AdminPortalPage() {
     [admissions]
   );
 
+  const promoTargetStartRoll = useMemo(() => {
+    const maxRoll = students
+      .filter(
+        s =>
+          String(s.class) === String(promoTargetClass) &&
+          String(s.section || 'A') === String(promoTargetSection || 'A') &&
+          !promoSelectedIds.includes(s.id)
+      )
+      .reduce((max, s) => {
+        const n = parseInt(String(s.roll || '0'), 10);
+        return !Number.isNaN(n) && n > max ? n : max;
+      }, 0);
+    return maxRoll + 1;
+  }, [students, promoTargetClass, promoTargetSection, promoSelectedIds]);
+
+  const promoMeritPreview = useMemo(() => {
+    const selectedObjects = students.filter(s => promoSelectedIds.includes(s.id));
+    return computeMeritRanking(selectedObjects, promoMeritExam, {
+      startRoll: promoTargetStartRoll,
+      preferTeacherNextRoll: true,
+    });
+  }, [students, promoSelectedIds, promoMeritExam, promoTargetStartRoll]);
+
   const openPromoteModal = (singleStudent?: any) => {
     setPromoError(null);
+    setPromoRollMode('merit');
+    setPromoMeritExam('Annual');
+    setPromoManualRolls({});
     if (singleStudent) {
       const curCls = String(singleStudent.class);
       const curNum = parseInt(curCls, 10);
@@ -490,7 +540,7 @@ export default function AdminPortalPage() {
       setPromoSelectedIds([singleStudent.id]);
       setPromoTargetClass(nextCls);
       setPromoTargetSection(singleStudent.section || 'A');
-      setPromoNewRoll('');
+      setPromoNewRoll(singleStudent.nextRoll ? String(singleStudent.nextRoll) : '');
     } else {
       const startCls = classFilter !== 'all' ? classFilter : '9';
       const curNum = parseInt(startCls, 10);
@@ -519,6 +569,33 @@ export default function AdminPortalPage() {
       classes.find(c => String(c.classId) === String(promoTargetClass))?.classTeacher ||
       undefined;
 
+    const rollAssignments: Record<string, string> = {};
+    let seqRoll = promoTargetStartRoll;
+    if (promoRollMode === 'merit') {
+      for (const item of promoMeritPreview) {
+        rollAssignments[item.studentId] =
+          promoSelectedIds.length === 1 && promoNewRoll.trim()
+            ? promoNewRoll.trim().padStart(2, '0')
+            : item.suggestedRoll;
+      }
+    } else if (promoRollMode === 'manual') {
+      for (const item of promoMeritPreview) {
+        const typed = promoManualRolls[item.studentId]?.trim();
+        const fallbackRoll =
+          promoSelectedIds.length === 1 && promoNewRoll.trim()
+            ? promoNewRoll.trim()
+            : item.suggestedRoll;
+        rollAssignments[item.studentId] = (typed || fallbackRoll).padStart(2, '0');
+      }
+    } else {
+      for (const sid of promoSelectedIds) {
+        rollAssignments[sid] =
+          promoSelectedIds.length === 1 && promoNewRoll.trim()
+            ? promoNewRoll.trim().padStart(2, '0')
+            : String(seqRoll++).padStart(2, '0');
+      }
+    }
+
     const res = await api.promoteStudents({
       studentIds: promoSelectedIds,
       targetClass: promoTargetClass,
@@ -526,6 +603,9 @@ export default function AdminPortalPage() {
       academicYear: promoYear,
       resetFeeStatus: promoResetFees,
       newClassTeacher,
+      rollMode: promoRollMode,
+      meritExam: promoMeritExam,
+      rollAssignments,
       ...(promoSelectedIds.length === 1 && promoNewRoll.trim() ? { newRoll: promoNewRoll.trim() } : {}),
     });
 
@@ -535,25 +615,16 @@ export default function AdminPortalPage() {
     }
 
     const promotedDate = new Date().toISOString().split('T')[0];
-    const existingTargetMaxRoll = students
-      .filter(s => String(s.class) === String(promoTargetClass) && s.section === promoTargetSection && !promoSelectedIds.includes(s.id))
-      .reduce((max, s) => {
-        const n = parseInt(String(s.roll || '0'), 10);
-        return !Number.isNaN(n) && n > max ? n : max;
-      }, 0);
-    let rollCounter = existingTargetMaxRoll + 1;
-
     const updatedStudents = students.map(s => {
       if (!promoSelectedIds.includes(s.id)) return s;
-      const assignedRoll =
-        promoSelectedIds.length === 1 && promoNewRoll.trim()
-          ? promoNewRoll.trim().padStart(2, '0')
-          : String(rollCounter++).padStart(2, '0');
+      const assignedRoll = rollAssignments[s.id] || s.roll;
       const historyEntry = {
         fromClass: String(s.class),
         fromSection: s.section || 'A',
         toClass: promoTargetClass,
         toSection: promoTargetSection,
+        assignedRoll,
+        rollMode: promoRollMode,
         academicYear: promoYear,
         promotedAt: promotedDate,
         promotedBy: adminDisplayName,
@@ -563,6 +634,9 @@ export default function AdminPortalPage() {
         class: promoTargetClass,
         section: promoTargetSection,
         roll: assignedRoll,
+        nextRoll: null,
+        nextRollExam: null,
+        showNextRoll: false,
         academicYear: promoYear,
         ...(newClassTeacher ? { classTeacher: newClassTeacher } : {}),
         ...(promoResetFees ? { feeStatus: 'pending' } : {}),
@@ -581,6 +655,55 @@ export default function AdminPortalPage() {
 
     showAdminToast(`Successfully upgraded ${promoSelectedIds.length} student(s) to Class ${promoTargetClass}-${promoTargetSection}!`);
     setModal(null);
+  };
+
+  const openEditStudentModal = (student: any) => {
+    setAdminError(null);
+    setEditingStudent(student);
+    setModal('editStudent');
+  };
+
+  const handleEditStudentData = async (data: StudentFormData) => {
+    if (!editingStudent) return;
+    setAdminError(null);
+    const classTeacher =
+      classes.find(c => String(c.classId) === String(data.class))?.sectionTeachers?.[data.section] ||
+      classes.find(c => String(c.classId) === String(data.class))?.classTeacher ||
+      editingStudent.classTeacher ||
+      'Mr. Farhan Hossain';
+
+    const payload = {
+      ...data,
+      roll: data.roll?.trim() ? data.roll.trim().padStart(2, '0') : editingStudent.roll,
+      admissionFee: Math.max(0, Number(data.admissionFee) || 0),
+      avatarInitial: data.name.trim().slice(0, 2).toUpperCase(),
+      classTeacher,
+      guardian: {
+        name: data.fatherName || data.motherName || editingStudent.guardian?.name || 'Parent',
+        phone: data.phone || data.fatherPhone || editingStudent.guardian?.phone || '',
+        relation: editingStudent.guardian?.relation || 'Father',
+        email: data.email || editingStudent.guardian?.email || '',
+      },
+    };
+
+    const res = await api.updateStudentSecure(editingStudent.id, payload);
+    if (!res.ok && !res.networkError) {
+      setAdminError(res.message || 'Failed to update student record in MongoDB.');
+      return;
+    }
+
+    const updatedRecord = res.ok && res.data ? { ...editingStudent, ...res.data } : { ...editingStudent, ...payload };
+    const updatedStudents = students.map(s => (s.id === editingStudent.id ? updatedRecord : s));
+    setStudents(updatedStudents);
+    if (selectedStudent?.id === editingStudent.id) {
+      setSelectedStudent(updatedRecord);
+    }
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('bornomala_students', JSON.stringify(updatedStudents));
+    }
+    setEditingStudent(null);
+    setModal(null);
+    showAdminToast(`Updated student profile for ${updatedRecord.name} (${updatedRecord.id}).`);
   };
 
   const handleAddStudentData = async (data: StudentFormData) => {
@@ -684,6 +807,9 @@ export default function AdminPortalPage() {
     priority: string;
     targetAudience: string;
     content: string;
+    pdfBase64?: string;
+    pdfFileName?: string;
+    pdfExternalUrl?: string;
   }): Promise<boolean> => {
     setAdminError(null);
     const payload = {
@@ -697,13 +823,18 @@ export default function AdminPortalPage() {
       setAdminError(res.message || 'Failed to publish notice.');
       return false;
     }
-    const created = res.ok && res.data ? res.data : { ...payload, id: Date.now() };
+    const { pdfBase64: _b64, ...safeOfflineFields } = payload;
+    const created = res.ok && res.data ? res.data : { ...safeOfflineFields, id: Date.now() };
     const updated = [created, ...notices];
     setNotices(updated);
     if (typeof window !== 'undefined') {
       localStorage.setItem('bornomala_notices', JSON.stringify(updated));
     }
-    showAdminToast('Official notice published!');
+    showAdminToast(
+      created.pdfUrl
+        ? `Official notice & PDF published (${created.pdfStorage === 'google-drive' ? 'Saved to Google Drive' : 'Saved'})!`
+        : 'Official notice published!'
+    );
     return true;
   };
 
@@ -808,6 +939,23 @@ export default function AdminPortalPage() {
     showAdminToast(`Expense ${voucherNo} deleted.`);
   };
 
+  const deleteMessage = async (messageId: string) => {
+    setAdminError(null);
+    const res = await api.deleteMessageSecure(messageId);
+    if (!res.ok && !res.networkError) {
+      setAdminError(res.message || 'Failed to delete message.');
+      return;
+    }
+    const updated = messages.filter(
+      m => String(m.messageId || m._id) !== String(messageId)
+    );
+    setMessages(updated);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('bornomala_messages', JSON.stringify(updated));
+    }
+    showAdminToast('Online message deleted.');
+  };
+
   return (
     <div className="min-h-dvh bg-gray-50/70 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col font-sans">
       {/* ─── MOBILE SIDEBAR BACKDROP ─── */}
@@ -829,6 +977,7 @@ export default function AdminPortalPage() {
           sidebarOpen={sidebarOpen}
           tab={tab}
           pendingAdmissionsCount={pendingAdmissionsCount}
+          messagesCount={messages.length}
           onCloseMobile={() => setMobileSidebarOpen(false)}
           onSelectTab={(next, closeMobile) => {
             setTab(next);
@@ -847,6 +996,7 @@ export default function AdminPortalPage() {
           sidebarOpen={sidebarOpen}
           tab={tab}
           pendingAdmissionsCount={pendingAdmissionsCount}
+          messagesCount={messages.length}
           onCloseMobile={() => setMobileSidebarOpen(false)}
           onSelectTab={next => setTab(next)}
         />
@@ -923,6 +1073,7 @@ export default function AdminPortalPage() {
               setPromoToast={setPromoToast}
               onOpenPromote={openPromoteModal}
               onOpenAddStudent={() => setModal('addStudent')}
+              onOpenEditStudent={openEditStudentModal}
               onOpenViewStudent={stu => {
                 setSelectedStudent(stu);
                 setDrawerTab('overview');
@@ -1019,6 +1170,10 @@ export default function AdminPortalPage() {
             />
           )}
 
+          {tab === 'messages' && (
+            <AdminMessagesTab messages={messages} onDeleteMessage={deleteMessage} />
+          )}
+
           {tab === 'analytics' && <AdminAnalyticsTab students={students} classes={classes} />}
 
           {tab === 'settings' && (
@@ -1050,6 +1205,67 @@ export default function AdminPortalPage() {
           onSubmit={handleAddStudentData}
           onCancel={() => setModal(null)}
         />
+      </AppDialog>
+
+      {/* ─── DIALOG: EDIT STUDENT (STRICT X CLOSE) ─── */}
+      <AppDialog
+        open={modal === 'editStudent' && Boolean(editingStudent)}
+        onClose={() => {
+          setEditingStudent(null);
+          setModal(null);
+        }}
+        titleId="edit-student-dialog-title"
+        title={editingStudent ? `Edit Student — ${editingStudent.name}` : 'Edit Student'}
+        subtitle={
+          editingStudent
+            ? `ID: ${editingStudent.id} • Class ${editingStudent.class}-${editingStudent.section} • Roll ${editingStudent.roll}`
+            : ''
+        }
+        maxWidthClass="max-w-2xl"
+        allowBackdropClose={false}
+        headerClassName="bg-amber-600 text-white"
+      >
+        {editingStudent && (
+          <StudentForm
+            key={editingStudent.id}
+            mode="admin"
+            initialData={{
+              name: editingStudent.name || '',
+              class: String(editingStudent.class || '10'),
+              section: editingStudent.section || 'A',
+              roll: editingStudent.roll || '',
+              gender: editingStudent.gender || 'Male',
+              dob: editingStudent.dob || '2012-05-15',
+              bloodGroup: editingStudent.bloodGroup || 'B+',
+              religion: editingStudent.religion || 'Islam',
+              nationality: editingStudent.nationality || 'Bangladeshi',
+              birthRegNo: editingStudent.birthRegNo || '',
+              prevSchool: editingStudent.prevSchool || '',
+              photo: editingStudent.photo || '',
+              email: editingStudent.email || '',
+              phone: editingStudent.phone || '',
+              secondaryPhone: editingStudent.secondaryPhone || '',
+              fatherName: editingStudent.fatherName || editingStudent.guardian?.name || '',
+              fatherPhone: editingStudent.fatherPhone || editingStudent.guardian?.phone || '',
+              fatherOccupation: editingStudent.fatherOccupation || editingStudent.guardian?.occupation || '',
+              motherName: editingStudent.motherName || '',
+              motherPhone: editingStudent.motherPhone || '',
+              motherOccupation: editingStudent.motherOccupation || '',
+              address: editingStudent.address || '',
+              permanentAddress: editingStudent.permanentAddress || '',
+              feeStatus: editingStudent.feeStatus || 'pending',
+              admissionFee: editingStudent.admissionFee ? String(editingStudent.admissionFee) : '',
+            }}
+            classes={classes}
+            existingStudents={students}
+            submitLabel="Save Student Changes"
+            onSubmit={handleEditStudentData}
+            onCancel={() => {
+              setEditingStudent(null);
+              setModal(null);
+            }}
+          />
+        )}
       </AppDialog>
 
       {/* ─── DIALOG: VIEW STUDENT PROFILE ─── */}
@@ -1099,14 +1315,24 @@ export default function AdminPortalPage() {
                   )}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => openPromoteModal(selectedStudent)}
-                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow shrink-0 transition"
-              >
-                <ArrowUpCircle size={15} />
-                <span>Upgrade Class</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => openEditStudentModal(selectedStudent)}
+                  className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow transition"
+                >
+                  <Edit3 size={15} />
+                  <span>Edit Info</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openPromoteModal(selectedStudent)}
+                  className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow transition"
+                >
+                  <ArrowUpCircle size={15} />
+                  <span>Upgrade Class</span>
+                </button>
+              </div>
             </div>
 
             <div className="flex gap-2">
@@ -1466,16 +1692,112 @@ export default function AdminPortalPage() {
               {promoSelectedIds.length === 1 && (
                 <div>
                   <label className="text-[11px] font-semibold text-gray-600 dark:text-slate-300 block mb-1">
-                    New Roll Number (leave blank for auto-assign)
+                    New Roll Number (leave blank for merit/auto-assign)
                   </label>
                   <input
                     value={promoNewRoll}
                     onChange={e => setPromoNewRoll(e.target.value)}
-                    placeholder="Auto next roll"
+                    placeholder="Auto merit / next roll"
                     className="w-full border border-emerald-200 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-xl px-3 py-2 text-xs outline-none"
                   />
                 </div>
               )}
+
+              {/* Roll Number Assignment Mode (Merit Total Marks vs Admin Manual Set vs Sequential) */}
+              <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-slate-700 space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-gray-600 dark:text-slate-300 block mb-1">
+                      New Class Roll Assignment
+                    </label>
+                    <select
+                      value={promoRollMode}
+                      onChange={e => setPromoRollMode(e.target.value as 'merit' | 'manual' | 'sequential')}
+                      className="w-full border border-emerald-200 dark:border-slate-700 bg-emerald-50/40 dark:bg-slate-800 rounded-xl px-3 py-2 text-xs font-bold outline-none"
+                    >
+                      <option value="merit">Auto by Total Marks / Teacher Merit Roll</option>
+                      <option value="manual">Admin Custom / Manual Roll Set</option>
+                      <option value="sequential">Sequential Order (Current Roll Order)</option>
+                    </select>
+                  </div>
+                  {promoRollMode === 'merit' && (
+                    <div>
+                      <label className="text-[11px] font-bold text-gray-600 dark:text-slate-300 block mb-1">
+                        Merit Exam Basis
+                      </label>
+                      <select
+                        value={promoMeritExam}
+                        onChange={e => setPromoMeritExam(e.target.value)}
+                        className="w-full border border-emerald-200 dark:border-slate-700 bg-emerald-50/40 dark:bg-slate-800 rounded-xl px-3 py-2 text-xs font-semibold outline-none"
+                      >
+                        <option value="Annual">Annual Examination (Default)</option>
+                        <option value="Half-Yearly">Half-Yearly Examination</option>
+                        <option value="1st Class Test">1st Class Test</option>
+                        <option value="2nd Class Test">2nd Class Test</option>
+                        <option value="all">Combined All Exam Marks</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+
+                {promoMeritPreview.length > 0 && (
+                  <div className="max-h-40 overflow-y-auto space-y-1.5 pt-1 border-t border-emerald-100 dark:border-slate-800">
+                    <div className="flex items-center justify-between text-[10px] font-bold uppercase text-gray-400 px-1">
+                      <span>Merit Rank &amp; Student</span>
+                      <span>Total Marks &rarr; New Roll</span>
+                    </div>
+                    {promoMeritPreview.map((entry, idx) => {
+                      const previewRoll =
+                        promoRollMode === 'manual'
+                          ? (promoManualRolls[entry.studentId] ?? entry.suggestedRoll)
+                          : promoRollMode === 'sequential'
+                          ? String(promoTargetStartRoll + idx).padStart(2, '0')
+                          : entry.suggestedRoll;
+                      return (
+                        <div
+                          key={entry.studentId}
+                          className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-emerald-50/50 dark:bg-slate-800/70 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-bold text-gray-800 dark:text-slate-100">
+                              #{entry.rank} {entry.student.name}
+                            </span>
+                            <span className="block text-[10px] text-gray-500">
+                              Current Roll {entry.student.roll}
+                              {entry.teacherAssignedNextRoll
+                                ? ` • Teacher Merit Roll: ${entry.teacherAssignedNextRoll}`
+                                : ''}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-[11px] font-mono text-indigo-700 dark:text-indigo-300 font-bold">
+                              {entry.totalObtained} marks
+                            </span>
+                            {promoRollMode === 'manual' ? (
+                              <input
+                                type="text"
+                                aria-label={`New roll for ${entry.student.name}`}
+                                value={previewRoll}
+                                onChange={e =>
+                                  setPromoManualRolls(prev => ({
+                                    ...prev,
+                                    [entry.studentId]: e.target.value,
+                                  }))
+                                }
+                                className="w-14 px-2 py-1 rounded-lg border border-emerald-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-mono font-bold text-center text-xs outline-none focus:ring-2 focus:ring-emerald-500"
+                              />
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white font-mono font-bold text-[11px]">
+                                Roll {previewRoll}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
 
               <label className="flex items-center gap-2 text-xs text-gray-700 dark:text-slate-300 cursor-pointer pt-1">
                 <input

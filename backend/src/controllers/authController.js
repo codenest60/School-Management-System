@@ -58,6 +58,20 @@ exports.ensureSuperAdminBootstrap = async () => {
     // Remove legacy non-portal Staff login accounts (Staff stays in HR directory only)
     await User.deleteMany({ role: 'Staff' });
 
+    // Ensure unique indexes on email/userId are sparse and unset null/empty sparse keys
+    await User.collection.updateMany({ email: { $in: [null, ''] } }, { $unset: { email: '' } });
+    await User.collection.updateMany({ userId: { $in: [null, ''] } }, { $unset: { userId: '' } });
+    await User.collection.updateMany({ phone: { $in: [null, ''] } }, { $unset: { phone: '' } });
+    try {
+      const existingIndexes = await User.collection.indexes();
+      for (const idx of existingIndexes) {
+        if (idx.name && idx.name !== '_id_' && idx.unique && !idx.sparse && (idx.key?.email || idx.key?.userId || idx.key?.phone)) {
+          await User.collection.dropIndex(idx.name);
+        }
+      }
+      await User.syncIndexes();
+    } catch (_) {}
+
     const legacyDocs = await User.collection
       .find({
         $or: [

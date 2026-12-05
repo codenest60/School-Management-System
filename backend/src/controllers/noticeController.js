@@ -1,8 +1,29 @@
 const Notice = require('../models/Notice');
 const UrgentNotice = require('../models/UrgentNotice');
 const AdmissionApplication = require('../models/AdmissionApplication');
+const ContactMessage = require('../models/ContactMessage');
 const Student = require('../models/Student');
 const runtimeStore = require('../config/runtimeStore');
+const {
+  getDriveConfig,
+  isGoogleDriveConfigured,
+  uploadPdfToGoogleDrive,
+  deleteDriveFile,
+  extractGoogleDriveFileId
+} = require('../utils/googleDriveStorage');
+
+const MAX_PDF_BYTES = 10 * 1024 * 1024; // 10 MB max
+
+exports.getDriveStatus = (req, res) => {
+  const cfg = getDriveConfig();
+  res.json({
+    success: true,
+    data: {
+      configured: isGoogleDriveConfigured(),
+      folderConfigured: Boolean(cfg.folderId)
+    }
+  });
+};
 
 exports.getNotices = async (req, res) => {
   try {
@@ -18,30 +39,169 @@ exports.getNotices = async (req, res) => {
 
 exports.createNotice = async (req, res) => {
   try {
-    if (runtimeStore.isDbConnected()) {
+    const dbOk = runtimeStore.isDbConnected();
+    let nextId;
+    if (dbOk) {
       const latest = await Notice.findOne().sort({ id: -1 }).select('id').lean();
-      const nextId = (latest?.id || 0) + 1;
-      const notice = await Notice.create({
-        ...req.body,
-        id: nextId,
-        date: req.body.date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-        isPublished: req.body.isPublished !== undefined ? req.body.isPublished : true
-      });
-      runtimeStore.notices.unshift(notice.toObject());
-      return res.status(201).json({ success: true, data: notice });
+      nextId = (latest?.id || 0) + 1;
+    } else {
+      nextId = runtimeStore.notices.reduce((max, n) => Math.max(max, Number(n.id) || 0), 0) + 1;
     }
 
-    const nextId = runtimeStore.notices.reduce((max, n) => Math.max(max, Number(n.id) || 0), 0) + 1;
-    const notice = {
-      ...req.body,
+    const { pdfBase64, pdfFileName, pdfExternalUrl, ...noticeFields } = req.body;
+    let pdfMeta = {
+      pdfUrl: '',
+      pdfViewUrl: '',
+      pdfFileId: '',
+      pdfFileName: '',
+      pdfStorage: ''
+    };
+    let storedPdfData = '';
+
+    if (typeof pdfBase64 === 'string' && pdfBase64.trim()) {
+      const cleanB64 = pdfBase64.replace(/^data:application\/pdf;base64,/i, '').trim();
+      const buffer = Buffer.from(cleanB64, 'base64');
+      if (buffer.length < 5 || buffer.subarray(0, 5).toString('utf8') !== '%PDF-') {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid PDF file. Only genuine PDF documents are allowed.'
+        });
+      }
+      if (buffer.length > MAX_PDF_BYTES) {
+        return res.status(400).json({
+          success: false,
+          message: 'PDF file is too large. Maximum allowed size is 10 MB.'
+        });
+      }
+
+      const safeFileName = String(pdfFileName || `notice-${nextId}.pdf`).replace(/[^\w.\- ()]/g, '_');
+
+      if (isGoogleDriveConfigured()) {
+        const driveResult = await uploadPdfToGoogleDrive({
+          buffer,
+          fileName: safeFileName,
+          mimeType: 'application/pdf'
+        });
+        pdfMeta = {
+          pdfUrl: driveResult.downloadUrl,
+          pdfViewUrl: driveResult.viewUrl,
+          pdfFileId: driveResult.fileId,
+          pdfFileName: driveResult.fileName,
+          pdfStorage: 'google-drive'
+        };
+      } else {
+        storedPdfData = cleanB64;
+        if (!runtimeStore.noticePdfs) runtimeStore.noticePdfs = {};
+        runtimeStore.noticePdfs[String(nextId)] = cleanB64;
+        pdfMeta = {
+          pdfUrl: `/notices/${nextId}/pdf`,
+          pdfViewUrl: `/notices/${nextId}/pdf?inline=1`,
+          pdfFileId: '',
+          pdfFileName: safeFileName,
+          pdfStorage: 'mongodb'
+        };
+      }
+    } else if (typeof pdfExternalUrl === 'string' && pdfExternalUrl.trim()) {
+      const trimmedUrl = pdfExternalUrl.trim();
+      if (!/^https?:\/\//i.test(trimmedUrl)) {
+        return res.status(400).json({
+          success: false,
+          message: 'External PDF / Google Drive link must start with https:// or http://'
+        });
+      }
+      const driveId = extractGoogleDriveFileId(trimmedUrl);
+      if (driveId) {
+        pdfMeta = {
+          pdfUrl: `https://drive.google.com/uc?export=download&id=${driveId}`,
+          pdfViewUrl: `https://drive.google.com/file/d/${driveId}/view`,
+          pdfFileId: '',
+          pdfFileName: String(pdfFileName || `notice-${nextId}.pdf`).trim(),
+          pdfStorage: 'google-drive'
+        };
+      } else {
+        pdfMeta = {
+          pdfUrl: trimmedUrl,
+          pdfViewUrl: trimmedUrl,
+          pdfFileId: '',
+          pdfFileName: String(pdfFileName || `notice-${nextId}.pdf`).trim(),
+          pdfStorage: 'external-link'
+        };
+      }
+    }
+
+    const basePayload = {
+      ...noticeFields,
+      ...pdfMeta,
       id: nextId,
       date: req.body.date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-      isPublished: true
+      isPublished: req.body.isPublished !== undefined ? req.body.isPublished : true
     };
-    runtimeStore.notices.unshift(notice);
-    res.status(201).json({ success: true, data: notice });
+
+    if (dbOk) {
+      const created = await Notice.create({
+        ...basePayload,
+        ...(storedPdfData ? { pdfData: storedPdfData } : {})
+      });
+      const safeObj = created.toObject();
+      delete safeObj.pdfData;
+      runtimeStore.notices.unshift(safeObj);
+      return res.status(201).json({ success: true, data: safeObj });
+    }
+
+    runtimeStore.notices.unshift(basePayload);
+    res.status(201).json({ success: true, data: basePayload });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+exports.downloadNoticePdf = async (req, res) => {
+  try {
+    const rawId = String(req.params.id || '').trim();
+    const numId = Number(rawId);
+    const isInline = req.query.inline === '1' || req.query.inline === 'true';
+
+    let notice = null;
+    if (runtimeStore.isDbConnected()) {
+      if (!Number.isNaN(numId)) {
+        notice = await Notice.findOne({ id: numId }).select('+pdfData').lean();
+      }
+      if (!notice && /^[a-f0-9]{24}$/i.test(rawId)) {
+        notice = await Notice.findById(rawId).select('+pdfData').lean();
+      }
+    } else {
+      notice = (runtimeStore.notices || []).find(n => String(n.id) === rawId) || null;
+    }
+
+    if (!notice) {
+      return res.status(404).json({ success: false, message: 'Notice not found' });
+    }
+
+    const rawPdfData =
+      notice.pdfData ||
+      (runtimeStore.noticePdfs && runtimeStore.noticePdfs[String(notice.id || rawId)]) ||
+      '';
+
+    if (rawPdfData) {
+      const buffer = Buffer.from(rawPdfData, 'base64');
+      const fileName = String(notice.pdfFileName || `notice-${notice.id || rawId}.pdf`).replace(/[^\w.\- ()]/g, '_');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Length', String(buffer.length));
+      res.setHeader(
+        'Content-Disposition',
+        `${isInline ? 'inline' : 'attachment'}; filename="${fileName}"`
+      );
+      return res.send(buffer);
+    }
+
+    if (notice.pdfUrl && /^https?:\/\//i.test(notice.pdfUrl)) {
+      return res.redirect(isInline && notice.pdfViewUrl ? notice.pdfViewUrl : notice.pdfUrl);
+    }
+
+    res.status(404).json({ success: false, message: 'No PDF attached to this notice' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -59,16 +219,25 @@ exports.deleteNotice = async (req, res) => {
         deleted = await Notice.findByIdAndDelete(rawId);
       }
       runtimeStore.notices = runtimeStore.notices.filter(n => String(n.id) !== String(rawId));
+      if (runtimeStore.noticePdfs) delete runtimeStore.noticePdfs[String(rawId)];
       if (!deleted) {
         return res.status(404).json({ success: false, message: 'Notice not found in database' });
+      }
+      if (deleted.pdfFileId && deleted.pdfStorage === 'google-drive') {
+        await deleteDriveFile(deleted.pdfFileId);
       }
       return res.json({ success: true, message: 'Notice deleted from MongoDB successfully' });
     }
 
+    const existing = runtimeStore.notices.find(n => String(n.id) === String(rawId));
     const prev = runtimeStore.notices.length;
     runtimeStore.notices = runtimeStore.notices.filter(n => String(n.id) !== String(rawId));
+    if (runtimeStore.noticePdfs) delete runtimeStore.noticePdfs[String(rawId)];
     if (runtimeStore.notices.length === prev) {
       return res.status(404).json({ success: false, message: 'Notice not found' });
+    }
+    if (existing?.pdfFileId && existing?.pdfStorage === 'google-drive') {
+      await deleteDriveFile(existing.pdfFileId);
     }
     res.json({ success: true, message: 'Notice deleted successfully' });
   } catch (error) {
@@ -293,6 +462,95 @@ exports.deleteAdmission = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Admission application not found' });
     }
     res.json({ success: true, message: 'Admission application deleted successfully' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+exports.getMessages = async (req, res) => {
+  try {
+    if (runtimeStore.isDbConnected()) {
+      const items = await ContactMessage.find().sort({ createdAt: -1 }).lean();
+      return res.json({ success: true, data: items });
+    }
+    res.json({ success: true, data: runtimeStore.messages || [] });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+exports.createMessage = async (req, res) => {
+  try {
+    const senderName = String(req.body.senderName || '').trim();
+    const phone = String(req.body.phone || '').trim();
+    const subject = String(req.body.subject || 'General Inquiry').trim() || 'General Inquiry';
+    const message = String(req.body.message || '').trim();
+
+    if (!senderName || !phone || !message) {
+      return res.status(400).json({
+        success: false,
+        message: 'Name, mobile number/contact, and message are required.'
+      });
+    }
+
+    const messageId = `MSG-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+    const submittedAt = new Date().toLocaleString('en-US', {
+      timeZone: 'Asia/Dhaka',
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    });
+
+    const payload = {
+      messageId,
+      senderName,
+      phone,
+      subject,
+      message,
+      submittedAt,
+      status: 'Unread'
+    };
+
+    if (runtimeStore.isDbConnected()) {
+      const doc = await ContactMessage.create(payload);
+      runtimeStore.messages = [doc.toObject(), ...(runtimeStore.messages || [])];
+      return res.status(201).json({ success: true, data: doc });
+    }
+
+    runtimeStore.messages = [payload, ...(runtimeStore.messages || [])];
+    res.status(201).json({ success: true, data: payload });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+exports.deleteMessage = async (req, res) => {
+  try {
+    const rawId = req.params.id;
+    if (runtimeStore.isDbConnected()) {
+      let deleted = await ContactMessage.findOneAndDelete({ messageId: rawId });
+      if (!deleted && /^[a-f0-9]{24}$/i.test(rawId)) {
+        deleted = await ContactMessage.findByIdAndDelete(rawId);
+      }
+      runtimeStore.messages = (runtimeStore.messages || []).filter(
+        m => String(m.messageId) !== String(rawId) && String(m._id || '') !== String(rawId)
+      );
+      if (!deleted) {
+        return res.status(404).json({ success: false, message: 'Message not found in database' });
+      }
+      return res.json({ success: true, message: 'Message deleted from MongoDB successfully' });
+    }
+
+    const existing = runtimeStore.messages || [];
+    const filtered = existing.filter(m => String(m.messageId) !== String(rawId));
+    if (filtered.length === existing.length) {
+      return res.status(404).json({ success: false, message: 'Message not found' });
+    }
+    runtimeStore.messages = filtered;
+    res.json({ success: true, message: 'Message deleted successfully' });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

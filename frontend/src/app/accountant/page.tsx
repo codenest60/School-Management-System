@@ -31,6 +31,7 @@ import {
   INITIAL_STUDENTS,
 } from '@/lib/api';
 import { getPortalPathForRole, clearStoredSession } from '@/components/shared/AutoLogoutBanner';
+import { getAuthSessionRaw } from '@/lib/authSession';
 import {
   computeFeeRowTotal,
   computeMonthlyCollectionHistory,
@@ -91,7 +92,7 @@ export default function AccountantPortalPage() {
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const sessionRaw = localStorage.getItem('bornomala_auth_session');
+      const sessionRaw = getAuthSessionRaw();
       if (!sessionRaw) {
         router.push('/login');
         return;
@@ -354,11 +355,8 @@ export default function AccountantPortalPage() {
           <button
             type="button"
             onClick={() => {
-              if (typeof window !== 'undefined') {
-                localStorage.removeItem('bornomala_auth_session');
-                localStorage.removeItem('bornomala_token');
-              }
-              router.push('/login');
+              clearStoredSession();
+              router.push('/');
             }}
             className="w-full flex items-center justify-center gap-2 py-2 px-3 min-h-[40px] bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/30 rounded-xl text-xs text-rose-300 hover:text-rose-200 font-bold transition"
           >

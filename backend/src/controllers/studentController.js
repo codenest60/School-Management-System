@@ -1,6 +1,8 @@
 const Student = require('../models/Student');
+const ExamResult = require('../models/ExamResult');
 const AuditLog = require('../models/AuditLog');
 const runtimeStore = require('../config/runtimeStore');
+const { rankStudentsByMerit } = require('../utils/meritRollHelper');
 
 async function auditStudent(req, action, resourceId, details) {
   const user = req.user || {};
@@ -233,7 +235,10 @@ exports.promoteStudents = async (req, res) => {
       targetSection = 'A',
       academicYear = '2027',
       resetFeeStatus = false,
-      newClassTeacher
+      newClassTeacher,
+      rollMode = 'merit',
+      meritExam = 'Annual',
+      rollAssignments = {}
     } = req.body;
 
     if (!Array.isArray(studentIds) || studentIds.length === 0) {
@@ -243,11 +248,11 @@ exports.promoteStudents = async (req, res) => {
       });
     }
 
-    const allowedClasses = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Graduated'];
-    if (!targetClass || !allowedClasses.includes(String(targetClass))) {
+    const targetClassStr = String(targetClass || '').trim();
+    if (!targetClassStr) {
       return res.status(400).json({
         success: false,
-        message: `Invalid target class. Allowed: ${allowedClasses.join(', ')}`
+        message: 'Target class is required'
       });
     }
 
@@ -256,41 +261,86 @@ exports.promoteStudents = async (req, res) => {
     const promotedRecords = [];
     const dbOk = runtimeStore.isDbConnected();
 
-    let nextRollNum = dbOk
-      ? (await Student.countDocuments({
+    const targetPool = dbOk
+      ? await Student.find({
           class: String(targetClass),
           section: targetSection,
           id: { $nin: studentIds }
-        })) + 1
+        }).select('roll').lean()
       : runtimeStore.students.filter(
           s => String(s.class) === String(targetClass) && s.section === targetSection && !studentIds.includes(s.id)
-        ).length + 1;
+        );
+
+    const maxExistingTargetRoll = targetPool.reduce((max, s) => {
+      const n = parseInt(String(s.roll || '0'), 10);
+      return !Number.isNaN(n) && n > max ? n : max;
+    }, 0);
+    let nextRollNum = maxExistingTargetRoll + 1;
+
+    const dbSelectedStudents = dbOk
+      ? await Student.find({ id: { $in: studentIds } })
+      : [];
+    const dbStuMap = new Map(dbSelectedStudents.map(doc => [doc.id, doc]));
+
+    const sourceList = studentIds
+      .map(sid => dbStuMap.get(sid) || runtimeStore.students.find(s => s.id === sid))
+      .filter(Boolean);
+
+    let meritRollMap = new Map();
+    if (rollMode === 'merit') {
+      const examResults = dbOk
+        ? await ExamResult.find({ studentId: { $in: studentIds } }).lean()
+        : runtimeStore.results || [];
+      const ranked = rankStudentsByMerit(
+        sourceList.map(s => (typeof s.toObject === 'function' ? s.toObject() : s)),
+        examResults,
+        { meritExam, startRoll: nextRollNum, preferTeacherNextRoll: true }
+      );
+      meritRollMap = new Map(ranked.map(r => [r.studentId, r]));
+    }
 
     for (const sid of studentIds) {
       const runtimeStu = runtimeStore.students.find(s => s.id === sid);
-      const dbStu = dbOk ? await Student.findOne({ id: sid }) : null;
+      const dbStu = dbStuMap.get(sid) || null;
       const source = dbStu || runtimeStu;
       if (!source) continue;
+
+      const explicitManual =
+        rollAssignments && typeof rollAssignments === 'object' && rollAssignments[sid]
+          ? String(rollAssignments[sid]).trim()
+          : '';
+      const meritEntry = meritRollMap.get(sid);
+
+      let assignedRoll;
+      if (explicitManual) {
+        assignedRoll = explicitManual.padStart(2, '0');
+      } else if (studentIds.length === 1 && req.body.newRoll) {
+        assignedRoll = String(req.body.newRoll).trim().padStart(2, '0');
+      } else if (rollMode === 'merit' && meritEntry?.assignedRoll) {
+        assignedRoll = meritEntry.assignedRoll;
+      } else {
+        assignedRoll = String(nextRollNum++).padStart(2, '0');
+      }
 
       const historyEntry = {
         fromClass: String(source.class),
         fromSection: source.section || 'A',
         toClass: String(targetClass),
         toSection: targetSection,
+        assignedRoll,
+        rollMode,
         academicYear: String(academicYear),
         promotedAt: promotedDate,
         promotedBy
       };
 
-      const assignedRoll =
-        studentIds.length === 1 && req.body.newRoll
-          ? String(req.body.newRoll).padStart(2, '0')
-          : String(nextRollNum++).padStart(2, '0');
-
       const updateFields = {
         class: String(targetClass),
         section: targetSection,
         roll: assignedRoll,
+        nextRoll: null,
+        nextRollExam: null,
+        showNextRoll: false,
         academicYear: String(academicYear),
         ...(newClassTeacher ? { classTeacher: newClassTeacher } : {}),
         ...(resetFeeStatus ? { feeStatus: 'pending' } : {})
@@ -314,7 +364,7 @@ exports.promoteStudents = async (req, res) => {
       req,
       'PROMOTE_STUDENTS',
       studentIds.join(','),
-      `Promoted ${studentIds.length} student(s) to Class ${targetClass}-${targetSection} (${academicYear})`
+      `Promoted ${studentIds.length} student(s) to Class ${targetClass}-${targetSection} (${academicYear}) [mode=${rollMode}]`
     );
 
     res.json({

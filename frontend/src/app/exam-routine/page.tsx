@@ -7,6 +7,7 @@ import {
   BookOpen, UserCheck, AlertCircle, GraduationCap
 } from 'lucide-react';
 import { api, INITIAL_CLASSES, INITIAL_EXAMS } from '@/lib/api';
+import FolkSideBorders from '@/components/shared/FolkSideBorders';
 
 const BN_CLASS_LABELS: Record<string, string> = {
   '1': '১ম শ্রেণি (Class 1)',
@@ -70,9 +71,9 @@ export default function ExamRoutinePage() {
       ? exams.filter(e => e.className === selectedClass)
       : exams;
     const names = Array.from(new Set(relevant.map(e => e.examName).filter(Boolean)));
-    // Always offer standard exam terms if none exist yet for a class
+    // Always offer all 4 standard exam terms if none exist yet for a class
     if (names.length === 0) {
-      return ['Half-Yearly Examination', 'Annual Examination'];
+      return ['1st Class Test', 'Half-Yearly Examination', '2nd Class Test', 'Annual Examination'];
     }
     return names;
   }, [exams, selectedClass]);
@@ -141,9 +142,10 @@ export default function ExamRoutinePage() {
   };
 
   return (
-    <div className="min-h-dvh bg-gradient-to-b from-emerald-50/60 via-slate-50 to-teal-50/40 dark:from-slate-950 dark:via-slate-950 dark:to-emerald-950/20 print:!bg-white print:!text-black text-slate-800 dark:text-slate-100 flex flex-col">
+    <div className="relative min-h-dvh bg-gradient-to-b from-emerald-50/60 via-slate-50 to-teal-50/40 dark:from-slate-950 dark:via-slate-950 dark:to-emerald-950/20 print:!bg-white print:!text-black text-slate-800 dark:text-slate-100 flex flex-col">
+      <FolkSideBorders variant="subpage" />
       {/* Top Gradient Green Bar (Hidden on Print) */}
-      <header className="bg-gradient-to-r from-emerald-950 via-emerald-800 to-teal-700 text-white py-3.5 px-4 sm:px-6 shadow-md print:hidden">
+      <header className="relative z-20 bg-gradient-to-r from-emerald-950 via-emerald-800 to-teal-700 text-white py-3.5 px-4 sm:px-6 shadow-md print:hidden">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-3 group min-w-0">
             <img src="/school_logo.jpeg" alt="Logo" className="w-10 h-10 object-contain bg-white rounded-full p-0.5 shadow shrink-0" />

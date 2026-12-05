@@ -16,8 +16,8 @@ app.disable('x-powered-by');
 // Security & Core Middleware
 app.use(securityHeaders);
 app.use(cors(corsOptions));
-app.use(express.json({ limit: '2mb' }));
-app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+app.use(express.json({ limit: '15mb' }));
+app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 app.use(sanitizeInput);
 app.use('/api', createRateLimiter({ windowMs: 15 * 60 * 1000, max: 300 }));
 

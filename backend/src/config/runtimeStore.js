@@ -242,6 +242,8 @@ module.exports = {
   routines: {},
   attendance: [],
   notices: [],
+  noticePdfs: {},
+  messages: [],
   urgentNotices: seedUrgentNotices,
   admissions: [],
   feeStructures: seedFeeStructures,

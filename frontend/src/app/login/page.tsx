@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowRight, ArrowLeft, CheckCircle2, Lock, Mail, Eye, EyeOff, AlertCircle, ShieldAlert } from 'lucide-react';
 import { api } from '@/lib/api';
 import AutoLogoutBanner, { getPortalPathForRole } from '@/components/shared/AutoLogoutBanner';
+import { clearStoredSession, setAuthSession, setAuthToken } from '@/lib/authSession';
 
 type UserRole = 'Admin' | 'Accountant' | 'Teacher' | 'SuperAdmin';
 
@@ -44,18 +45,16 @@ export default function LoginPage() {
     identifier: string,
     userObj?: { name?: string; userId?: string; teacherId?: string; phone?: string; email?: string }
   ) => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('bornomala_auth_session', JSON.stringify({
-        isLoggedIn: true,
-        role: targetRole,
-        email: userObj?.email || identifier,
-        userId: userObj?.userId || identifier,
-        teacherId: userObj?.teacherId,
-        phone: userObj?.phone,
-        name: userObj?.name || targetRole,
-        loginTime: Date.now()
-      }));
-    }
+    setAuthSession({
+      isLoggedIn: true,
+      role: targetRole,
+      email: userObj?.email || identifier,
+      userId: userObj?.userId || identifier,
+      teacherId: userObj?.teacherId,
+      phone: userObj?.phone,
+      name: userObj?.name || targetRole,
+      loginTime: Date.now()
+    });
     navigateToRole(targetRole);
   };
 
@@ -81,10 +80,7 @@ export default function LoginPage() {
       if (backendRes.ok && backendRes.data?.token && backendRes.data?.user) {
         const resolvedRole = resolveAllowedRole(backendRes.data.user.role);
         if (!resolvedRole) {
-          if (typeof window !== 'undefined') {
-            localStorage.removeItem('bornomala_token');
-            localStorage.removeItem('bornomala_auth_session');
-          }
+          clearStoredSession();
           setLoginError('Student portal has been disabled. Please visit the public website for routines and results.');
           return;
         }
@@ -92,9 +88,7 @@ export default function LoginPage() {
           setLoginError('This account does not have Super Admin privileges.');
           return;
         }
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('bornomala_token', backendRes.data.token);
-        }
+        setAuthToken(backendRes.data.token);
         saveSessionAndNavigate(
           resolvedRole,
           backendRes.data.user.email || backendRes.data.user.userId || identifier,

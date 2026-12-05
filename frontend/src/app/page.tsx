@@ -5,11 +5,14 @@ import Link from 'next/link';
 import { 
   Clock, Phone, Mail, Calendar, MapPin, ChevronRight, ChevronLeft,
   Bell, Menu, X, Download, ExternalLink, GraduationCap, FileText, CreditCard,
-  Shield, User
+  Shield, User, Images
 } from 'lucide-react';
 import { api, INITIAL_NOTICES, INITIAL_URGENT_NOTICES, INITIAL_CLASSES } from '@/lib/api';
+import { ALL_GALLERY_IMAGES, HOMEPAGE_GALLERY_IMAGES } from '@/lib/galleryData';
 import StudentForm, { StudentFormData } from '@/components/shared/StudentForm';
 import AutoLogoutBanner from '@/components/shared/AutoLogoutBanner';
+import FolkSideBorders from '@/components/shared/FolkSideBorders';
+import GalleryLightbox from '@/components/shared/GalleryLightbox';
 
 export default function PublicHomePage() {
   // 1. Live Dhaka Clock & Date State
@@ -159,10 +162,10 @@ export default function PublicHomePage() {
   // Managing Committee Members — Bornomala Bohumukhi Shomobay Shomity
   // Add member portrait image paths in `photo` (e.g. '/committee/1.jpg') when ready.
   const COMMITTEE_MEMBERS = [
-    { id: 1, name: 'Mohammad Saifullah', role: 'President', photo: '/committee/president.jpeg' },
+    { id: 1, name: 'Mohammad Saifullah', role: 'President', photo: '/assets/President.jpeg' },
     { id: 2, name: 'Khorshed Alam', role: 'Senior Vice-President', photo: '' },
     { id: 3, name: 'Rabi Deb', role: 'Vice-President', photo: '' },
-    { id: 4, name: 'Swagatom Dewan', role: 'General Secretary', photo: '/committee/headmaster.jpeg' },
+    { id: 4, name: 'Swagatom Dewan', role: 'General Secretary', photo: '/assets/Headmaster.jpeg' },
     { id: 5, name: 'Ratan Kumar Roy', role: 'Member', photo: '' },
     { id: 6, name: 'Bhabatosh Saha', role: 'Member', photo: '' },
     { id: 7, name: 'Abul Kalam', role: 'Member', photo: '' },
@@ -173,8 +176,8 @@ export default function PublicHomePage() {
     { id: 12, name: 'Akra Marma', role: 'Member', photo: '' },
   ];
 
-  // 5. Gallery Filter State
-  const [galleryTab, setGalleryTab] = useState<string>('all');
+  // 5. Gallery Lightbox State
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   // 6. Navigation & Modals State
   const [isAdmissionOpen, setIsAdmissionOpen] = useState<boolean>(false);
@@ -197,6 +200,69 @@ export default function PublicHomePage() {
 
   // Contact Form State
   const [contactSubmitted, setContactSubmitted] = useState<boolean>(false);
+  const [contactName, setContactName] = useState<string>('');
+  const [contactPhone, setContactPhone] = useState<string>('');
+  const [contactSubject, setContactSubject] = useState<string>('');
+  const [contactBody, setContactBody] = useState<string>('');
+  const [contactSubmitting, setContactSubmitting] = useState<boolean>(false);
+  const [contactError, setContactError] = useState<string | null>(null);
+
+  const handleContactSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setContactError(null);
+    const senderName = contactName.trim();
+    const phone = contactPhone.trim();
+    const subject = contactSubject.trim() || 'General Inquiry';
+    const message = contactBody.trim();
+
+    if (!senderName || !phone || !message) {
+      setContactError('অনুগ্রহ করে নাম, মোবাইল নম্বর এবং আপনার বার্তা লিখুন।');
+      return;
+    }
+
+    setContactSubmitting(true);
+    const res = await api.createMessage({ senderName, phone, subject, message });
+    setContactSubmitting(false);
+
+    if (!res.ok && !res.networkError) {
+      setContactError(res.message || 'বার্তা পাঠাতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+      return;
+    }
+
+    const savedRecord = res.data || {
+      messageId: `MSG-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`,
+      senderName,
+      phone,
+      subject,
+      message,
+      submittedAt: new Date().toLocaleString('en-US', {
+        timeZone: 'Asia/Dhaka',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      }),
+      status: 'Unread',
+    };
+
+    if (typeof window !== 'undefined') {
+      try {
+        const existing = JSON.parse(localStorage.getItem('bornomala_messages') || '[]');
+        const nextList = [savedRecord, ...(Array.isArray(existing) ? existing : [])];
+        localStorage.setItem('bornomala_messages', JSON.stringify(nextList));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    setContactName('');
+    setContactPhone('');
+    setContactSubject('');
+    setContactBody('');
+    setContactSubmitted(true);
+  };
 
   // Auto-advance banner slider with smooth transition every 5.5s
   useEffect(() => {
@@ -272,10 +338,11 @@ export default function PublicHomePage() {
   const filteredNotices = liveNotices.filter(n => n.targetAudience !== 'Teachers');
 
   return (
-    <div className="flex flex-col min-h-dvh bg-slate-50 lg:bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans selection:bg-blue-600 selection:text-white">
-      
+    <div className="relative flex flex-col min-h-dvh bg-slate-50 lg:bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans selection:bg-blue-600 selection:text-white">
+      <FolkSideBorders variant="home" />
+
       {/* 1. TOP BAR (Compact Institutional Top Ribbon) */}
-      <div className="bg-[#0b1c34] text-slate-200 text-xs py-1 px-4 lg:px-0 border-b border-white/10 shadow-sm">
+      <div className="relative z-20 bg-[#0b1c34] text-slate-200 text-xs py-1 px-4 lg:px-0 border-b border-white/10 shadow-sm">
         <div className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto flex flex-wrap justify-between items-center gap-2">
           {/* Left: Dhaka Realtime Clock (BST) & Date */}
           <div className="flex flex-wrap items-center gap-2">
@@ -642,7 +709,7 @@ export default function PublicHomePage() {
 
           {/* 3. Online Fees Payment */}
           <Link 
-            href="/login"
+            href="/fee-payment"
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-xl hover:shadow-2xl transition transform hover:-translate-y-1.5 cursor-pointer text-center group border-t-4 border-t-blue-500"
           >
             <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950 text-blue-600 mx-auto flex items-center justify-center mb-2.5 group-hover:scale-110 transition">
@@ -705,7 +772,7 @@ export default function PublicHomePage() {
                 <div className="flex items-center gap-3.5 mb-3.5">
                   <div className="w-16 h-16 rounded-2xl overflow-hidden bg-white shadow-md border-2 border-amber-400 shrink-0">
                     <img
-                      src="/committee/president.jpeg"
+                      src="/assets/President.jpeg"
                       alt="Mohammad Shaifullah"
                       className="w-full h-full object-cover object-top"
                     />
@@ -738,7 +805,7 @@ export default function PublicHomePage() {
                 <div className="flex items-center gap-3.5 mb-3.5">
                   <div className="w-16 h-16 rounded-2xl overflow-hidden bg-white shadow-md border-2 border-blue-400 shrink-0">
                     <img
-                      src="/committee/headmaster.jpeg"
+                      src="/assets/Headmaster.jpeg"
                       alt="Swagatom Dewan"
                       className="w-full h-full object-cover object-top"
                     />
@@ -990,7 +1057,7 @@ export default function PublicHomePage() {
       {/* 9. PHOTO GALLERY SECTION */}
       <section id="gallery" className="scroll-mt-16 w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0">
         <div className="bg-white dark:bg-slate-900 py-10 sm:py-12 px-5 sm:px-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl">
-          <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-10">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-100 dark:bg-blue-950 px-3 py-1 rounded-full font-bengali">
                 চিত্রশালা
@@ -1000,79 +1067,50 @@ export default function PublicHomePage() {
               </h3>
             </div>
 
-            {/* Gallery Tabs */}
-            <div className="flex flex-wrap justify-center items-center gap-1.5 bg-white dark:bg-slate-800 p-1.5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 text-xs font-bold font-bengali">
-              <button 
-                onClick={() => setGalleryTab('all')}
-                className={`px-3 py-1 rounded-xl transition ${galleryTab === 'all' ? 'bg-[#0f2e5a] text-white shadow' : 'text-slate-600 dark:text-slate-300'}`}
-              >
-                সকল ছবি
-              </button>
-              <button 
-                onClick={() => setGalleryTab('campus')}
-                className={`px-3 py-1 rounded-xl transition ${galleryTab === 'campus' ? 'bg-[#0f2e5a] text-white shadow' : 'text-slate-600 dark:text-slate-300'}`}
-              >
-                ক্যাম্পাস
-              </button>
-              <button 
-                onClick={() => setGalleryTab('events')}
-                className={`px-3 py-1 rounded-xl transition ${galleryTab === 'events' ? 'bg-[#0f2e5a] text-white shadow' : 'text-slate-600 dark:text-slate-300'}`}
-              >
-                অনুষ্ঠান ও ক্রীড়া
-              </button>
-            </div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0f2e5a] dark:text-blue-300 bg-blue-50 dark:bg-slate-800 px-3.5 py-1.5 rounded-full border border-blue-100 dark:border-slate-700 font-bengali">
+              <Images className="w-4 h-4" />
+              <span>মোট {ALL_GALLERY_IMAGES.length}টি ছবি</span>
+            </span>
           </div>
 
-          {/* Gallery Grid */}
+          {/* 4 Serial Gallery Images (1, 2, 3, 4) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            
-            <div className="group relative rounded-2xl overflow-hidden shadow-md aspect-[4/3] bg-slate-800 cursor-pointer">
-              <img 
-                src="/banner/banner1.jpg" 
-                alt="Bornomala Campus" 
-                className="w-full h-full object-cover group-hover:scale-110 transition duration-500" 
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-4">
-                <span className="text-xs font-bold text-white font-bengali">বর্ণমালা আইডিয়াল স্কুল মূল ক্যাম্পাস ভবন</span>
-              </div>
-            </div>
+            {HOMEPAGE_GALLERY_IMAGES.map((photo, idx) => (
+              <button
+                key={photo.id}
+                type="button"
+                onClick={() => setLightboxIndex(idx)}
+                aria-label={`Open photo ${idx + 1}`}
+                className="group relative rounded-2xl overflow-hidden shadow-md aspect-[4/3] bg-slate-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0f2e5a]"
+              >
+                <img
+                  src={photo.src}
+                  alt={photo.alt}
+                  className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                />
+              </button>
+            ))}
+          </div>
 
-            <div className="group relative rounded-2xl overflow-hidden shadow-md aspect-[4/3] bg-slate-800 cursor-pointer">
-              <img 
-                src="/banner/banner2.jpg" 
-                alt="Annual Assembly & Sports" 
-                className="w-full h-full object-cover group-hover:scale-110 transition duration-500" 
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-4">
-                <span className="text-xs font-bold text-white font-bengali">বার্ষিক প্রাত্যহিক সমাবেশ ও শপথ বাক্য পাঠ</span>
-              </div>
-            </div>
-
-            <div className="group relative rounded-2xl overflow-hidden shadow-md aspect-[4/3] bg-slate-800 cursor-pointer">
-              <img 
-                src="/banner/banner1.jpg" 
-                alt="Computer Lab Activity" 
-                className="w-full h-full object-cover group-hover:scale-110 transition duration-500" 
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-4">
-                <span className="text-xs font-bold text-white font-bengali">ডিজিটাল আইসিটি ল্যাবে ব্যবহারিক ক্লাস</span>
-              </div>
-            </div>
-
-            <div className="group relative rounded-2xl overflow-hidden shadow-md aspect-[4/3] bg-slate-800 cursor-pointer">
-              <img 
-                src="/banner/banner2.jpg" 
-                alt="Science Fair & Exhibition" 
-                className="w-full h-full object-cover group-hover:scale-110 transition duration-500" 
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-4">
-                <span className="text-xs font-bold text-white font-bengali">বার্ষিক বিজ্ঞান মেলা ও উদ্ভাবনী রোবট প্রদর্শনী</span>
-              </div>
-            </div>
-
+          {/* See More Button */}
+          <div className="mt-8 flex justify-center">
+            <Link
+              href="/gallery"
+              className="inline-flex items-center gap-2 px-7 py-3 rounded-2xl bg-[#0f2e5a] hover:bg-blue-900 text-white text-sm font-bold shadow-md transition font-bengali"
+            >
+              <span>See More (আরও ছবি দেখুন)</span>
+              <ChevronRight className="w-4 h-4" />
+            </Link>
           </div>
         </div>
       </section>
+
+      <GalleryLightbox
+        images={ALL_GALLERY_IMAGES}
+        activeIndex={lightboxIndex}
+        onClose={() => setLightboxIndex(null)}
+        onChangeIndex={setLightboxIndex}
+      />
 
       {/* 13. CONTACT & CAMPUS LOCATION */}
       <section id="contact" className="scroll-mt-16 w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-14">
@@ -1119,7 +1157,7 @@ export default function PublicHomePage() {
 
           {/* Quick Inquiry Form */}
           <div className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl">
-            <h4 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-1 font-bengali">
+            <h4 id="online-message-heading" className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-1 font-bengali">
               অনলাইন বার্তা ও অনুসন্ধান পাঠান
             </h4>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 font-bengali">
@@ -1142,44 +1180,79 @@ export default function PublicHomePage() {
               </div>
             ) : (
               <form 
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setContactSubmitted(true);
-                }} 
+                onSubmit={handleContactSubmit}
+                aria-labelledby="online-message-heading"
                 className="space-y-3.5 text-xs sm:text-sm"
               >
+                {contactError && (
+                  <div
+                    role="alert"
+                    className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-semibold font-bengali"
+                  >
+                    {contactError}
+                  </div>
+                )}
                 <div>
-                  <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300 font-bengali">আপনার পূর্ণ নাম *</label>
+                  <label htmlFor="contact-name" className="block font-semibold mb-1 text-slate-700 dark:text-slate-300 font-bengali">আপনার পূর্ণ নাম *</label>
                   <input 
+                    id="contact-name"
+                    name="senderName"
                     type="text" 
+                    autoComplete="name"
                     required 
+                    value={contactName}
+                    onChange={(e) => setContactName(e.target.value)}
                     placeholder="যেমন: ড. আসিফ মাহমুদ" 
-                    className="w-full px-3.5 py-2.5 border rounded-xl dark:bg-slate-800 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 outline-none" 
+                    className="w-full px-3.5 py-2.5 min-h-[44px] border rounded-xl dark:bg-slate-800 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 outline-none" 
                   />
                 </div>
-                <div>
-                  <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300 font-bengali">মোবাইল নম্বর *</label>
-                  <input 
-                    type="tel" 
-                    required 
-                    placeholder="+880 1711-000000" 
-                    className="w-full px-3.5 py-2.5 border rounded-xl dark:bg-slate-800 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 outline-none" 
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="contact-phone" className="block font-semibold mb-1 text-slate-700 dark:text-slate-300 font-bengali">মোবাইল নম্বর *</label>
+                    <input 
+                      id="contact-phone"
+                      name="phone"
+                      type="tel" 
+                      autoComplete="tel"
+                      required 
+                      value={contactPhone}
+                      onChange={(e) => setContactPhone(e.target.value)}
+                      placeholder="+880 1711-000000" 
+                      className="w-full px-3.5 py-2.5 min-h-[44px] border rounded-xl dark:bg-slate-800 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 outline-none" 
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="contact-subject" className="block font-semibold mb-1 text-slate-700 dark:text-slate-300 font-bengali">বিষয় (ঐচ্ছিক)</label>
+                    <input 
+                      id="contact-subject"
+                      name="subject"
+                      type="text"
+                      value={contactSubject}
+                      onChange={(e) => setContactSubject(e.target.value)}
+                      placeholder="যেমন: ভর্তি / বেতন তথ্য" 
+                      className="w-full px-3.5 py-2.5 min-h-[44px] border rounded-xl dark:bg-slate-800 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 outline-none" 
+                    />
+                  </div>
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-300 font-bengali">আপনার জিজ্ঞাসা / বার্তা *</label>
+                  <label htmlFor="contact-message" className="block font-semibold mb-1 text-slate-700 dark:text-slate-300 font-bengali">আপনার জিজ্ঞাসা / বার্তা *</label>
                   <textarea 
+                    id="contact-message"
+                    name="message"
                     rows={3} 
                     required 
+                    value={contactBody}
+                    onChange={(e) => setContactBody(e.target.value)}
                     placeholder="ভর্তি তথ্য, বেতন বা ক্যাম্পাস পরিদর্শন সংক্রান্ত তথ্য জানতে লিখুন..." 
                     className="w-full px-3.5 py-2.5 border rounded-xl dark:bg-slate-800 dark:border-slate-700 focus:ring-2 focus:ring-blue-500 outline-none"
                   ></textarea>
                 </div>
                 <button 
                   type="submit" 
-                  className="w-full bg-[#0f2e5a] hover:bg-blue-800 text-white font-bold py-3 rounded-xl transition shadow-md font-bengali"
+                  disabled={contactSubmitting}
+                  className="w-full min-h-[48px] bg-[#0f2e5a] hover:bg-blue-800 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition shadow-md font-bengali"
                 >
-                  বার্তা পাঠান &rarr;
+                  {contactSubmitting ? 'পাঠানো হচ্ছে...' : 'বার্তা পাঠান →'}
                 </button>
               </form>
             )}
@@ -1189,7 +1262,7 @@ export default function PublicHomePage() {
       </section>
 
       {/* 14. SIMPLE INSTITUTIONAL FOOTER */}
-      <footer className="bg-[#0b1c34] text-slate-300 mt-auto border-t-4 border-amber-500">
+      <footer className="relative z-20 bg-[#0b1c34] text-slate-300 mt-auto border-t-4 border-amber-500">
         <div className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-8 sm:py-10">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-center">
             
@@ -1429,6 +1502,31 @@ export default function PublicHomePage() {
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                           {n.content}
                         </p>
+                        {n.pdfUrl && (
+                          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                            <a
+                              href={api.resolveNoticePdfUrl(n.pdfViewUrl || n.pdfUrl)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold transition"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span className="font-bengali">পিডিএফ দেখুন</span>
+                            </a>
+                            <a
+                              href={api.resolveNoticePdfUrl(n.pdfUrl)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              download={n.pdfFileName || 'notice.pdf'}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-sm transition"
+                            >
+                              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span className="font-bengali">
+                                ডাউনলোড PDF{n.pdfFileName ? ` (${n.pdfFileName})` : ''}
+                              </span>
+                            </a>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>

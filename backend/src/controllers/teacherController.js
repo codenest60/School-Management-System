@@ -42,6 +42,8 @@ exports.updateTeacher = async (req, res) => {
         teacher = await Teacher.findByIdAndUpdate(req.params.id, { $set: req.body }, { new: true, runValidators: true });
       }
       if (!teacher) return res.status(404).json({ success: false, message: 'Teacher not found' });
+      const rtIdx = runtimeStore.teachers.findIndex(t => t.id === teacher.id);
+      if (rtIdx !== -1) runtimeStore.teachers[rtIdx] = teacher.toObject ? teacher.toObject() : teacher;
       return res.json({ success: true, data: teacher });
     }
 
@@ -117,6 +119,8 @@ exports.updateStaff = async (req, res) => {
         member = await Staff.findByIdAndUpdate(req.params.id, { $set: req.body }, { new: true, runValidators: true });
       }
       if (!member) return res.status(404).json({ success: false, message: 'Staff member not found' });
+      const rtIdx = runtimeStore.staff.findIndex(s => s.id === member.id);
+      if (rtIdx !== -1) runtimeStore.staff[rtIdx] = member.toObject ? member.toObject() : member;
       return res.json({ success: true, data: member });
     }
 

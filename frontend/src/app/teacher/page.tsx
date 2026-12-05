@@ -16,6 +16,7 @@ import {
   Layers,
   LogOut,
   Menu,
+  Trophy,
   UserCheck,
   Users,
   X,
@@ -30,10 +31,12 @@ import {
   RoutinePeriod,
 } from '@/lib/api';
 import { getPortalPathForRole, clearStoredSession } from '@/components/shared/AutoLogoutBanner';
+import { getAuthSessionRaw } from '@/lib/authSession';
 import AttendanceView from '@/components/teacher/AttendanceView';
 import MarksEntryView from '@/components/teacher/MarksEntryView';
 import MyStudentsView from '@/components/teacher/MyStudentsView';
 import StudentsInfoModal from '@/components/teacher/StudentsInfoModal';
+import ClassTeacherMeritModal from '@/components/teacher/ClassTeacherMeritModal';
 import TeacherDialog from '@/components/teacher/TeacherDialog';
 import {
   AssignedClassCard,
@@ -85,6 +88,7 @@ function TeacherPortalContent() {
 
   // Popups
   const [studentsInfoTarget, setStudentsInfoTarget] = useState<{ classId: string; section: string } | null>(null);
+  const [meritRollTarget, setMeritRollTarget] = useState<{ classId: string; section: string } | null>(null);
   const [selectedNotice, setSelectedNotice] = useState<any | null>(null);
 
   // Routine tab sub-mode
@@ -98,7 +102,7 @@ function TeacherPortalContent() {
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const sessionRaw = localStorage.getItem('bornomala_auth_session');
+      const sessionRaw = getAuthSessionRaw();
       if (!sessionRaw) {
         router.push('/login');
         return;
@@ -371,11 +375,8 @@ function TeacherPortalContent() {
           <button
             type="button"
             onClick={() => {
-              if (typeof window !== 'undefined') {
-                localStorage.removeItem('bornomala_auth_session');
-                localStorage.removeItem('bornomala_token');
-              }
-              router.push('/login');
+              clearStoredSession();
+              router.push('/');
             }}
             className="w-full flex items-center justify-center gap-2 py-2 px-3 min-h-[40px] bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/30 rounded-xl text-xs text-rose-300 hover:text-rose-200 font-bold transition"
           >
@@ -654,6 +655,7 @@ function TeacherPortalContent() {
               classId={viewClassId}
               section={viewSection}
               defaultSubjects={activeCardForView?.subjects || teacher.subjects}
+              isClassTeacher={Boolean(activeCardForView?.isClassTeacher)}
               teacher={teacher}
               students={students}
               onBack={returnToClassesMain}
@@ -746,40 +748,55 @@ function TeacherPortalContent() {
                         </div>
                       </div>
 
-                      {/* 3 Action Buttons: Attendance, Students Info, Marks Entry */}
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => openClassSubView('attendance', card.classId, card.section)}
-                          className={`min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition ${
-                            card.isClassTeacher
-                              ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm'
-                              : 'bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white'
-                          }`}
-                        >
-                          <UserCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>Attendance</span>
-                        </button>
+                      {/* 3 Action Buttons: Attendance, Students Info, Marks Entry + Class Teacher Merit Roll */}
+                      <div className="space-y-2 pt-1">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openClassSubView('attendance', card.classId, card.section)}
+                            className={`min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition ${
+                              card.isClassTeacher
+                                ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm'
+                                : 'bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white'
+                            }`}
+                          >
+                            <UserCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>Attendance</span>
+                          </button>
 
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setStudentsInfoTarget({ classId: card.classId, section: card.section })
-                          }
-                          className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition"
-                        >
-                          <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>Students Info</span>
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setStudentsInfoTarget({ classId: card.classId, section: card.section })
+                            }
+                            className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition"
+                          >
+                            <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>Students Info</span>
+                          </button>
 
-                        <button
-                          type="button"
-                          onClick={() => openClassSubView('marks', card.classId, card.section)}
-                          className="min-h-[40px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition shadow-sm"
-                        >
-                          <Award className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>Marks Entry</span>
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => openClassSubView('marks', card.classId, card.section)}
+                            className="min-h-[40px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition shadow-sm"
+                          >
+                            <Award className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>Marks Entry</span>
+                          </button>
+                        </div>
+
+                        {card.isClassTeacher && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setMeritRollTarget({ classId: card.classId, section: card.section })
+                            }
+                            className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition"
+                          >
+                            <Trophy className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
+                            <span>Final Result &amp; Next Class Roll</span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -1012,6 +1029,17 @@ function TeacherPortalContent() {
         section={studentsInfoTarget?.section || 'A'}
         students={students}
         savedAttendanceSheets={savedAttendanceSheets}
+      />
+
+      {/* POPUP: CLASS TEACHER MERIT & NEXT ROLL */}
+      <ClassTeacherMeritModal
+        open={Boolean(meritRollTarget)}
+        onClose={() => setMeritRollTarget(null)}
+        classId={meritRollTarget?.classId || ''}
+        section={meritRollTarget?.section || 'A'}
+        students={students}
+        onStudentsUpdated={setStudents}
+        onToast={showToast}
       />
 
       {/* POPUP: ADMIN NOTICE DETAIL */}

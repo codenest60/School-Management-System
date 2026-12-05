@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="440" viewBox="0 0 200 440" fill="none">
+  <g stroke="#94a3b8" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 3">
+    <!-- Top Folk Fish -->
+    <path d="M28 28 C55 8, 96 10, 118 28 C96 46, 55 48, 28 28 Z" />
+    <path d="M118 28 L138 15 L133 28 L138 41 Z" />
+    <path d="M52 16 C48 25, 48 31, 52 40" />
+    <path d="M68 18 C65 25, 65 31, 68 38" />
+    <path d="M84 19 C82 25, 82 31, 84 37" />
+    <circle cx="41" cy="25" r="2" stroke-dasharray="none" fill="#94a3b8" />
+    <path d="M150 22 C164 14, 178 18, 186 28 C178 38, 164 42, 150 34 Z" />
+    <path d="M186 28 L196 20 L194 28 L196 36 Z" />
+
+    <!-- Swirls & Dots -->
+    <path d="M18 62 Q28 54 38 62 T58 62" />
+    <circle cx="100" cy="60" r="6" />
+    <path d="M126 56 Q142 46 158 56 T186 58" />
+
+    <!-- Festive Bunting Flags & Pinwheel -->
+    <path d="M14 82 Q70 98 130 82" />
+    <polygon points="24,84 36,87 30,98" />
+    <polygon points="48,89 60,90 54,102" />
+    <polygon points="74,90 86,89 80,101" />
+    <polygon points="98,87 110,85 104,96" />
+    <circle cx="162" cy="96" r="18" />
+    <circle cx="162" cy="96" r="6" />
+    <path d="M162 78 L162 90 M162 102 L162 114 M144 96 L156 96 M168 96 L180 96" />
+
+    <!-- Blooming Shapla (Water Lily) & Water Ripples -->
+    <path d="M98 142 C88 122, 92 108, 98 102 C104 108, 108 122, 98 142 Z" />
+    <path d="M95 142 C76 130, 68 118, 70 110 C80 112, 88 124, 95 142 Z" />
+    <path d="M101 142 C120 130, 128 118, 126 110 C116 112, 108 124, 101 142 Z" />
+    <path d="M92 142 C66 138, 54 128, 52 120 C66 122, 78 130, 92 142 Z" />
+    <path d="M104 142 C130 138, 142 128, 144 120 C130 122, 118 130, 104 142 Z" />
+    <ellipse cx="98" cy="148" rx="34" ry="7" />
+    <path d="M18 158 Q45 152 72 158 T128 158 T184 158" />
+    <path d="M10 168 Q40 162 70 168 T130 168 T190 168" />
+
+    <!-- Traditional Boat (Nouka) on Waves -->
+    <path d="M36 202 C56 218, 144 218, 166 202 L152 194 L50 194 Z" />
+    <path d="M74 194 C78 176, 120 176, 124 194" />
+    <path d="M98 178 L98 166" />
+    <path d="M18 222 Q50 215 82 222 T146 222 T192 222" />
+    <path d="M12 232 Q44 226 76 232 T140 232 T188 232" />
+
+    <!-- Folk Bird & Botanical Leaves -->
+    <path d="M40 278 C42 260, 62 252, 78 260 C84 248, 94 246, 98 254 C96 264, 86 270, 82 276 C74 286, 54 286, 40 278 Z" />
+    <path d="M98 252 L106 250 L99 257" />
+    <path d="M40 278 L24 286 L34 272" />
+    <path d="M58 282 L56 294 M68 282 L70 294" />
+    <path d="M26 296 Q90 288 150 298" />
+
+    <!-- Folk Flower & Palm Motif Right -->
+    <circle cx="152" cy="264" r="7" />
+    <circle cx="152" cy="249" r="6" />
+    <circle cx="166" cy="259" r="6" />
+    <circle cx="161" cy="276" r="6" />
+    <circle cx="143" cy="276" r="6" />
+    <circle cx="138" cy="259" r="6" />
+
+    <!-- Flying Kites (Ghuri) -->
+    <polygon points="54,322 76,342 54,366 32,342" />
+    <path d="M54 322 L54 366 M32 342 L76 342" />
+    <path d="M54 366 Q66 378 52 390 T64 412" />
+
+    <polygon points="142,318 162,334 142,354 122,334" />
+    <path d="M142 318 L142 354 M122 334 L162 334" />
+    <path d="M142 354 Q130 368 144 380 T132 402" />
+
+    <!-- Kantha Leaf Garland & Stars at bottom -->
+    <path d="M22 414 C36 402, 54 402, 68 414 C54 426, 36 426, 22 414 Z" />
+    <path d="M88 418 C100 404, 114 404, 126 418 C114 430, 100 430, 88 418 Z" />
+    <path d="M156 416 C168 406, 180 406, 190 416 C180 426, 168 426, 156 416 Z" />
+    <path d="M100 376 L104 384 L112 385 L106 391 L107 399 L100 395 L93 399 L94 391 L88 385 L96 384 Z" />
+  </g>
+</svg>

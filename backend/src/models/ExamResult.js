@@ -21,7 +21,7 @@ const examResultSchema = new mongoose.Schema(
     roll: { type: String, required: true },
     examType: {
       type: String,
-      enum: ['First Term', 'Half-Yearly', 'Annual', 'Class Test'],
+      enum: ['1st Class Test', 'Half-Yearly', '2nd Class Test', 'Annual', 'First Term', 'Class Test'],
       required: true
     },
     academicYear: { type: String, required: true }, // e.g. "2026"
@@ -31,6 +31,8 @@ const examResultSchema = new mongoose.Schema(
     percentage: { type: Number, required: true },
     gpa: { type: Number, required: true },
     position: { type: Number, default: null },
+    nextRoll: { type: String, default: null },
+    showNextRoll: { type: Boolean, default: false },
     publishedAt: { type: String, default: null }
   },
   { timestamps: true }

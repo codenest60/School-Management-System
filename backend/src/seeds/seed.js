@@ -219,9 +219,10 @@ const SEED_NOTICES = [
 ];
 
 const SEED_EXAMS = [
-  { id: "EXM-2026-01", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Mathematics", date: "2026-10-22", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 33, invigilator: "Farhan Hossain", syllabus: "Chapters 1-8 (Algebra, Geometry, Trigonometry)", status: "Upcoming" },
-  { id: "EXM-2026-02", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Physics", date: "2026-10-24", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 33, invigilator: "Shafiqul Alam", syllabus: "Chapters 1-6 (Motion, Force, Work & Energy, Optics)", status: "Upcoming" },
-  { id: "EXM-2026-03", examName: "Half-Yearly Examination", className: "Class 9", section: "A", subject: "English", date: "2026-10-26", time: "10:00 AM - 01:00 PM", room: "Exam Hall 2 (Room 301)", totalMarks: 100, passMarks: 33, invigilator: "Nazneen Akter", syllabus: "Grammar, Essay Writing, Seen & Unseen Comprehension", status: "Upcoming" }
+  { id: "EXM-2026-01", examName: "1st Class Test", className: "Class 10", section: "All", subject: "Mathematics", date: "2026-03-10", time: "09:00 AM - 09:45 AM", room: "Exam Hall 1 (Room 302)", totalMarks: 20, passMarks: 7, invigilator: "Farhan Hossain", syllabus: "Chapters 1-2", status: "Published" },
+  { id: "EXM-2026-02", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Mathematics", date: "2026-06-22", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 40, invigilator: "Farhan Hossain", syllabus: "Chapters 1-8 (Algebra, Geometry, Trigonometry)", status: "Upcoming" },
+  { id: "EXM-2026-03", examName: "2nd Class Test", className: "Class 10", section: "All", subject: "Mathematics", date: "2026-09-12", time: "09:00 AM - 09:45 AM", room: "Exam Hall 1 (Room 302)", totalMarks: 20, passMarks: 7, invigilator: "Farhan Hossain", syllabus: "Chapters 9-11", status: "Upcoming" },
+  { id: "EXM-2026-04", examName: "Annual Examination", className: "Class 10", section: "All", subject: "Physics", date: "2026-11-24", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 40, invigilator: "Shafiqul Alam", syllabus: "Full Syllabus", status: "Upcoming" }
 ];
 
 const SEED_ADMISSIONS = [

@@ -6,6 +6,7 @@ import {
   MapPin, UserCheck, BookOpen, X, Check, Save, School
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { getExamDefaults, normalizeExamKey, SCHOOL_EXAMS } from '@/lib/examGrading';
 import AppDialog from '@/components/shared/AppDialog';
 
 interface ExamsTabProps {
@@ -24,7 +25,7 @@ const EMPTY_EXAM = {
   time: '10:00 AM - 01:00 PM',
   room: 'Exam Hall 1',
   totalMarks: 100,
-  passMarks: 33,
+  passMarks: 40,
   invigilator: '',
   syllabus: '',
   status: 'Upcoming'
@@ -86,12 +87,13 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
     if (!editingExam) return;
     setActionError(null);
 
+    const examDefaults = getExamDefaults(editingExam.examName);
     if (isAddMode) {
       const payload = {
         ...editingExam,
         id: `EXM-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`,
-        totalMarks: Number(editingExam.totalMarks) || 100,
-        passMarks: Number(editingExam.passMarks) || 33
+        totalMarks: Number(editingExam.totalMarks) || examDefaults.fullMarks,
+        passMarks: Number(editingExam.passMarks) || examDefaults.passMarks
       };
       const res = await api.createExamSecure(payload);
       if (!res.ok && !res.networkError) {
@@ -107,8 +109,8 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
     } else {
       const payload = {
         ...editingExam,
-        totalMarks: Number(editingExam.totalMarks) || 100,
-        passMarks: Number(editingExam.passMarks) || 33
+        totalMarks: Number(editingExam.totalMarks) || examDefaults.fullMarks,
+        passMarks: Number(editingExam.passMarks) || examDefaults.passMarks
       };
       const res = await api.updateExamSecure(editingExam.id, payload);
       if (!res.ok && !res.networkError) {
@@ -527,7 +529,7 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
         onClose={() => setEditingExam(null)}
         titleId="add-edit-exam-title"
         title={isAddMode ? 'Add New Exam Details' : 'Edit Exam Information'}
-        subtitle="Exam Term is restricted to Half Yearly or Annual"
+        subtitle="4 Exams: 1st CT (20/7) • Half-Yearly (100/40) • 2nd CT (20/7) • Annual (100/40)"
         maxWidthClass="max-w-xl"
         allowBackdropClose={false}
         headerClassName="bg-indigo-700 text-white"
@@ -539,17 +541,24 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
                 <label className="text-xs text-gray-500 block mb-1">Exam Term *</label>
                 <select
                   required
-                  value={
-                    editingExam.examName === 'Annual Examination' ||
-                    String(editingExam.examName || '').toLowerCase().includes('annual')
-                      ? 'Annual Examination'
-                      : 'Half-Yearly Examination'
-                  }
-                  onChange={e => setEditingExam({ ...editingExam, examName: e.target.value })}
+                  value={getExamDefaults(editingExam.examName).routineName}
+                  onChange={e => {
+                    const nextName = e.target.value;
+                    const defs = getExamDefaults(nextName);
+                    setEditingExam({
+                      ...editingExam,
+                      examName: nextName,
+                      totalMarks: defs.fullMarks,
+                      passMarks: defs.passMarks,
+                    });
+                  }}
                   className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none font-bold"
                 >
-                  <option value="Half-Yearly Examination">Half Yearly</option>
-                  <option value="Annual Examination">Annual</option>
+                  {SCHOOL_EXAMS.map(ex => (
+                    <option key={ex.key} value={ex.routineName}>
+                      {ex.routineName} ({ex.fullMarks}, Pass {ex.passMarks})
+                    </option>
+                  ))}
                 </select>
               </div>
                 <div>

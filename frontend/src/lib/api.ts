@@ -4,6 +4,8 @@
  * Features automatic fallback to local seed data for seamless offline/development mode.
  */
 
+import { getAuthToken } from './authSession';
+
 const RENDER_API_URL = 'https://school-management-system-fi95.onrender.com/api/v1';
 
 export function getApiBaseUrl(): string {
@@ -334,23 +336,24 @@ export interface RoutinePeriod {
 }
 
 export const INITIAL_EXAMS = [
-  { id: "EXM-2026-01", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Bangla 1st Paper", date: "2026-10-18", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 33, invigilator: "Rumana Parvin", syllabus: "Chapters 1-6 (Prose & Poetry)", status: "Upcoming" },
-  { id: "EXM-2026-02", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "English 1st Paper", date: "2026-10-20", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 33, invigilator: "Nazneen Akter", syllabus: "Seen & Unseen Comprehension, Essay", status: "Upcoming" },
-  { id: "EXM-2026-03", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Mathematics", date: "2026-10-22", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 33, invigilator: "Farhan Hossain", syllabus: "Chapters 1-8 (Algebra, Geometry, Trigonometry)", status: "Upcoming" },
-  { id: "EXM-2026-04", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Physics", date: "2026-10-24", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 33, invigilator: "Shafiqul Alam", syllabus: "Chapters 1-6 (Motion, Force, Work & Energy, Optics)", status: "Upcoming" },
-  { id: "EXM-2026-05", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Chemistry", date: "2026-10-26", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 33, invigilator: "Shafiqul Alam", syllabus: "Chapters 1-5 (Matter, Periodic Table, Chemical Bonding)", status: "Upcoming" },
-  { id: "EXM-2026-06", examName: "Half-Yearly Examination", className: "Class 9", section: "A", subject: "English", date: "2026-10-21", time: "10:00 AM - 01:00 PM", room: "Exam Hall 2 (Room 301)", totalMarks: 100, passMarks: 33, invigilator: "Nazneen Akter", syllabus: "Grammar, Essay Writing, Seen & Unseen Comprehension", status: "Upcoming" },
-  { id: "EXM-2026-07", examName: "Half-Yearly Examination", className: "Class 9", section: "B", subject: "Mathematics", date: "2026-10-23", time: "10:00 AM - 01:00 PM", room: "Exam Hall 2 (Room 301)", totalMarks: 100, passMarks: 33, invigilator: "Farhan Hossain", syllabus: "Sets, Algebraic Expressions, Geometry", status: "Upcoming" },
-  { id: "EXM-2026-08", examName: "First Term Examination", className: "Class 10", section: "All", subject: "All Subjects", date: "2026-07-15", time: "09:30 AM - 12:30 PM", room: "Main Examination Block", totalMarks: 100, passMarks: 33, invigilator: "Rumana Parvin", syllabus: "First Term Complete Syllabus", status: "Published" },
-  { id: "EXM-2026-09", examName: "Monthly Class Test", className: "Class 8", section: "B", subject: "Mathematics", date: "2026-10-10", time: "09:00 AM - 10:00 AM", room: "Room 204", totalMarks: 50, passMarks: 17, invigilator: "Jahangir Alam", syllabus: "Algebraic Expressions & Factorization", status: "Published" },
-  { id: "EXM-2026-10", examName: "Half-Yearly Examination", className: "Class 8", section: "All", subject: "Bangla & English", date: "2026-10-19", time: "09:30 AM - 12:30 PM", room: "Room 204", totalMarks: 100, passMarks: 33, invigilator: "Rumana Parvin", syllabus: "First Half Syllabus", status: "Upcoming" },
-  { id: "EXM-2026-11", examName: "Half-Yearly Examination", className: "Class 7", section: "All", subject: "ICT & Mathematics", date: "2026-10-20", time: "09:30 AM - 12:30 PM", room: "Room 203", totalMarks: 100, passMarks: 33, invigilator: "Jahangir Alam", syllabus: "Chapters 1-4", status: "Upcoming" },
-  { id: "EXM-2026-12", examName: "Half-Yearly Examination", className: "Class 6", section: "All", subject: "Bangladesh & Global Studies", date: "2026-10-21", time: "09:30 AM - 12:30 PM", room: "Room 202", totalMarks: 100, passMarks: 33, invigilator: "Monirul Islam", syllabus: "Chapters 1-5", status: "Upcoming" },
-  { id: "EXM-2026-13", examName: "Half-Yearly Examination", className: "Class 5", section: "All", subject: "Mathematics & Science", date: "2026-10-22", time: "09:30 AM - 12:00 PM", room: "Room 201", totalMarks: 100, passMarks: 33, invigilator: "Dilruba Begum", syllabus: "Chapters 1-6", status: "Upcoming" },
-  { id: "EXM-2026-14", examName: "Half-Yearly Examination", className: "Class 4", section: "All", subject: "General Science", date: "2026-10-23", time: "09:30 AM - 12:00 PM", room: "Room 104", totalMarks: 100, passMarks: 33, invigilator: "Farzana Yeasmin", syllabus: "Chapters 1-5", status: "Upcoming" },
-  { id: "EXM-2026-15", examName: "Half-Yearly Examination", className: "Class 3", section: "All", subject: "English & Bangla", date: "2026-10-20", time: "09:30 AM - 11:30 AM", room: "Room 103", totalMarks: 100, passMarks: 33, invigilator: "Ms. Shamsun Nahar", syllabus: "Half-Yearly Units 1-4", status: "Upcoming" },
-  { id: "EXM-2026-16", examName: "Half-Yearly Examination", className: "Class 2", section: "All", subject: "Elementary Mathematics", date: "2026-10-19", time: "09:30 AM - 11:30 AM", room: "Room 102", totalMarks: 100, passMarks: 33, invigilator: "Ms. Yasmin Ara", syllabus: "Addition, Subtraction & Tables", status: "Upcoming" },
-  { id: "EXM-2026-17", examName: "Half-Yearly Examination", className: "Class 1", section: "All", subject: "Bangla & Number Sense", date: "2026-10-18", time: "09:30 AM - 11:30 AM", room: "Room 101", totalMarks: 100, passMarks: 33, invigilator: "Ms. Shahana Sultana", syllabus: "First Term Rhymes & Counting", status: "Upcoming" }
+  { id: "EXM-2026-01", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Bangla 1st Paper", date: "2026-10-18", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 40, invigilator: "Rumana Parvin", syllabus: "Chapters 1-6 (Prose & Poetry)", status: "Upcoming" },
+  { id: "EXM-2026-02", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "English 1st Paper", date: "2026-10-20", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 40, invigilator: "Nazneen Akter", syllabus: "Seen & Unseen Comprehension, Essay", status: "Upcoming" },
+  { id: "EXM-2026-03", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Mathematics", date: "2026-10-22", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 40, invigilator: "Farhan Hossain", syllabus: "Chapters 1-8 (Algebra, Geometry, Trigonometry)", status: "Upcoming" },
+  { id: "EXM-2026-04", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Physics", date: "2026-10-24", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 40, invigilator: "Shafiqul Alam", syllabus: "Chapters 1-6 (Motion, Force, Work & Energy, Optics)", status: "Upcoming" },
+  { id: "EXM-2026-05", examName: "Half-Yearly Examination", className: "Class 10", section: "All", subject: "Chemistry", date: "2026-10-26", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 40, invigilator: "Shafiqul Alam", syllabus: "Chapters 1-5 (Matter, Periodic Table, Chemical Bonding)", status: "Upcoming" },
+  { id: "EXM-2026-06", examName: "Half-Yearly Examination", className: "Class 9", section: "A", subject: "English", date: "2026-10-21", time: "10:00 AM - 01:00 PM", room: "Exam Hall 2 (Room 301)", totalMarks: 100, passMarks: 40, invigilator: "Nazneen Akter", syllabus: "Grammar, Essay Writing, Seen & Unseen Comprehension", status: "Upcoming" },
+  { id: "EXM-2026-07", examName: "Half-Yearly Examination", className: "Class 9", section: "B", subject: "Mathematics", date: "2026-10-23", time: "10:00 AM - 01:00 PM", room: "Exam Hall 2 (Room 301)", totalMarks: 100, passMarks: 40, invigilator: "Farhan Hossain", syllabus: "Sets, Algebraic Expressions, Geometry", status: "Upcoming" },
+  { id: "EXM-2026-08", examName: "1st Class Test", className: "Class 10", section: "All", subject: "Mathematics", date: "2026-03-15", time: "09:30 AM - 10:15 AM", room: "Main Examination Block", totalMarks: 20, passMarks: 7, invigilator: "Farhan Hossain", syllabus: "Chapters 1-2", status: "Published" },
+  { id: "EXM-2026-09", examName: "2nd Class Test", className: "Class 8", section: "B", subject: "Mathematics", date: "2026-09-10", time: "09:00 AM - 09:45 AM", room: "Room 204", totalMarks: 20, passMarks: 7, invigilator: "Jahangir Alam", syllabus: "Algebraic Expressions & Factorization", status: "Published" },
+  { id: "EXM-2026-10", examName: "Half-Yearly Examination", className: "Class 8", section: "All", subject: "Bangla & English", date: "2026-10-19", time: "09:30 AM - 12:30 PM", room: "Room 204", totalMarks: 100, passMarks: 40, invigilator: "Rumana Parvin", syllabus: "First Half Syllabus", status: "Upcoming" },
+  { id: "EXM-2026-11", examName: "Half-Yearly Examination", className: "Class 7", section: "All", subject: "ICT & Mathematics", date: "2026-10-20", time: "09:30 AM - 12:30 PM", room: "Room 203", totalMarks: 100, passMarks: 40, invigilator: "Jahangir Alam", syllabus: "Chapters 1-4", status: "Upcoming" },
+  { id: "EXM-2026-12", examName: "Half-Yearly Examination", className: "Class 6", section: "All", subject: "Bangladesh & Global Studies", date: "2026-10-21", time: "09:30 AM - 12:30 PM", room: "Room 202", totalMarks: 100, passMarks: 40, invigilator: "Monirul Islam", syllabus: "Chapters 1-5", status: "Upcoming" },
+  { id: "EXM-2026-13", examName: "Half-Yearly Examination", className: "Class 5", section: "All", subject: "Mathematics & Science", date: "2026-10-22", time: "09:30 AM - 12:00 PM", room: "Room 201", totalMarks: 100, passMarks: 40, invigilator: "Dilruba Begum", syllabus: "Chapters 1-6", status: "Upcoming" },
+  { id: "EXM-2026-14", examName: "Half-Yearly Examination", className: "Class 4", section: "All", subject: "General Science", date: "2026-10-23", time: "09:30 AM - 12:00 PM", room: "Room 104", totalMarks: 100, passMarks: 40, invigilator: "Farzana Yeasmin", syllabus: "Chapters 1-5", status: "Upcoming" },
+  { id: "EXM-2026-15", examName: "Half-Yearly Examination", className: "Class 3", section: "All", subject: "English & Bangla", date: "2026-10-20", time: "09:30 AM - 11:30 AM", room: "Room 103", totalMarks: 100, passMarks: 40, invigilator: "Ms. Shamsun Nahar", syllabus: "Half-Yearly Units 1-4", status: "Upcoming" },
+  { id: "EXM-2026-16", examName: "Half-Yearly Examination", className: "Class 2", section: "All", subject: "Elementary Mathematics", date: "2026-10-19", time: "09:30 AM - 11:30 AM", room: "Room 102", totalMarks: 100, passMarks: 40, invigilator: "Ms. Yasmin Ara", syllabus: "Addition, Subtraction & Tables", status: "Upcoming" },
+  { id: "EXM-2026-17", examName: "Half-Yearly Examination", className: "Class 1", section: "All", subject: "Bangla & Number Sense", date: "2026-10-18", time: "09:30 AM - 11:30 AM", room: "Room 101", totalMarks: 100, passMarks: 40, invigilator: "Ms. Shahana Sultana", syllabus: "First Term Rhymes & Counting", status: "Upcoming" },
+  { id: "EXM-2026-18", examName: "Annual Examination", className: "Class 10", section: "All", subject: "Mathematics", date: "2026-11-24", time: "10:00 AM - 01:00 PM", room: "Exam Hall 1 (Room 302)", totalMarks: 100, passMarks: 40, invigilator: "Farhan Hossain", syllabus: "Full Annual Syllabus", status: "Upcoming" }
 ];
 
 const CLASS_10_A_ROUTINE: RoutinePeriod[] = [
@@ -481,7 +484,7 @@ export const INITIAL_SCHOOL_SETTINGS = {
 
 async function apiFetch<T>(endpoint: string, fallbackData: T, options?: RequestInit): Promise<T> {
   try {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('bornomala_token') : null;
+    const token = getAuthToken();
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
@@ -502,7 +505,7 @@ export async function apiSecureRequest<T = any>(
   options?: RequestInit
 ): Promise<{ ok: boolean; status?: number; data?: T; refreshedToken?: string; message?: string; networkError?: boolean }> {
   try {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('bornomala_token') : null;
+    const token = getAuthToken();
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
@@ -566,6 +569,9 @@ export const api = {
     resetFeeStatus?: boolean;
     newClassTeacher?: string;
     newRoll?: string;
+    rollMode?: 'merit' | 'manual' | 'sequential';
+    meritExam?: string;
+    rollAssignments?: Record<string, string>;
   }) =>
     apiSecureRequest('/students/promote', {
       method: 'POST',
@@ -592,8 +598,10 @@ export const api = {
   // Classes
   getClasses: () => apiFetch('/classes', INITIAL_CLASSES),
   getClassesSecure: () => apiSecureRequest<any[]>('/classes'),
+  createClassSecure: (data: any) => apiSecureRequest<any>('/classes', { method: 'POST', body: JSON.stringify(data) }),
   updateClass: (classId: string, data: any) => apiFetch(`/classes/${classId}`, data, { method: 'PUT', body: JSON.stringify(data) }),
   updateClassSecure: (classId: string, data: any) => apiSecureRequest<any>(`/classes/${classId}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteClassSecure: (classId: string) => apiSecureRequest<any>(`/classes/${encodeURIComponent(classId)}`, { method: 'DELETE' }),
 
   // Exams
   getExams: () => apiFetch('/exams', INITIAL_EXAMS),
@@ -615,6 +623,22 @@ export const api = {
   saveRoutineSecure: (key: string, periods: any[]) => apiSecureRequest<any>(`/routines/${key}`, { method: 'PUT', body: JSON.stringify({ periods }) }),
 
   // Finance, Fee Structures & Expenses
+  getPublicFeeOptions: () => apiSecureRequest<any>('/finance/public-options'),
+  getPublicStudentFeeStatus: (studentId: string, academicYear = '2026') =>
+    apiSecureRequest<any>(
+      `/finance/public-status?studentId=${encodeURIComponent(studentId)}&academicYear=${encodeURIComponent(academicYear)}`
+    ),
+  createPublicPayment: (payload: {
+    studentId: string;
+    academicYear?: string;
+    paidMonths?: string[];
+    paidExams?: string[];
+    anyAmount?: number;
+    anyNote?: string;
+    method: string;
+    trxId?: string;
+    payerPhone?: string;
+  }) => apiSecureRequest<any>('/finance/public-pay', { method: 'POST', body: JSON.stringify(payload) }),
   getInvoices: (params?: string) => apiFetch(`/finance/invoices${params ? '?' + params : ''}`, INITIAL_INVOICES),
   getInvoicesSecure: (params?: string) => apiSecureRequest<any[]>(`/finance/invoices${params ? '?' + params : ''}`),
   createInvoiceSecure: (invoice: any) => apiSecureRequest<any>('/finance/invoices', { method: 'POST', body: JSON.stringify(invoice) }),
@@ -645,6 +669,15 @@ export const api = {
   getFinanceStatsSecure: () => apiSecureRequest<any>('/finance/stats'),
 
   // Notices
+  resolveNoticePdfUrl: (rawUrl?: string): string => {
+    const trimmed = String(rawUrl || '').trim();
+    if (!trimmed) return '';
+    if (/^https?:\/\//i.test(trimmed) || /^data:/i.test(trimmed)) return trimmed;
+    const base = getApiBaseUrl();
+    return `${base}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+  },
+  getNoticeDriveStatusSecure: () =>
+    apiSecureRequest<{ configured: boolean; folderConfigured: boolean }>('/notices/drive-status'),
   getNotices: () => apiFetch('/notices', INITIAL_NOTICES),
   getNoticesSecure: () => apiSecureRequest<any[]>('/notices'),
   createNotice: (notice: any) => apiFetch('/notices', notice, { method: 'POST', body: JSON.stringify(notice) }),
@@ -666,6 +699,13 @@ export const api = {
   updateAdmissionStatusSecure: (id: string, body: { status: string; skipStudentCreate?: boolean; section?: string; roll?: string }) =>
     apiSecureRequest<any>(`/admissions/${id}/status`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteAdmissionSecure: (id: string) => apiSecureRequest<any>(`/admissions/${id}`, { method: 'DELETE' }),
+
+  // Online Messages / Contact Inquiries
+  createMessage: (payload: { senderName: string; phone: string; subject?: string; message: string }) =>
+    apiSecureRequest<any>('/messages', { method: 'POST', body: JSON.stringify(payload) }),
+  getMessagesSecure: () => apiSecureRequest<any[]>('/messages'),
+  deleteMessageSecure: (id: string) =>
+    apiSecureRequest<any>(`/messages/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   // Attendance
   getAttendance: (params?: string) => apiFetch(`/attendance${params ? '?' + params : ''}`, []),
@@ -694,6 +734,14 @@ export const api = {
     ),
   createResult: (result: any) => apiFetch('/results', result, { method: 'POST', body: JSON.stringify(result) }),
   createResultSecure: (result: any) => apiSecureRequest<any>('/results', { method: 'POST', body: JSON.stringify(result) }),
+  saveMeritRollsSecure: (payload: {
+    class: string;
+    section: string;
+    examType: string;
+    academicYear?: string;
+    showNextRoll: boolean;
+    entries: { studentId: string; totalObtained: number; rank: number; nextRoll: string }[];
+  }) => apiSecureRequest<any[]>('/results/merit-rolls', { method: 'PUT', body: JSON.stringify(payload) }),
 
   // Dashboard & Settings
   getDashboardStats: () => apiFetch('/dashboard/stats', {

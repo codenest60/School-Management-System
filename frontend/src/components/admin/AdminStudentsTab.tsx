@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowUpCircle,
   CheckCircle,
+  Edit3,
   Eye,
   Search,
   Trash2,
@@ -11,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { computeStudentFeeStatus } from '@/components/accountant/accountantUtils';
+import AppDialog from '@/components/shared/AppDialog';
 import { AdminBadge } from './AdminSharedUI';
 
 interface AdminStudentsTabProps {
@@ -28,6 +31,7 @@ interface AdminStudentsTabProps {
   setPromoToast: (val: string | null) => void;
   onOpenPromote: (student?: any) => void;
   onOpenAddStudent: () => void;
+  onOpenEditStudent: (student: any) => void;
   onOpenViewStudent: (student: any) => void;
   onDeleteStudent: (studentId: string) => void;
 }
@@ -47,9 +51,12 @@ export default function AdminStudentsTab({
   setPromoToast,
   onOpenPromote,
   onOpenAddStudent,
+  onOpenEditStudent,
   onOpenViewStudent,
   onDeleteStudent,
 }: AdminStudentsTabProps) {
+  const [confirmDeleteStudent, setConfirmDeleteStudent] = useState<any | null>(null);
+
   const enrichedStudents = useMemo(() => {
     return students.map(s => ({
       student: s,
@@ -221,6 +228,15 @@ export default function AdminStudentsTab({
                       </button>
                       <button
                         type="button"
+                        onClick={() => onOpenEditStudent(s)}
+                        className="p-2 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/50 text-amber-600"
+                        aria-label={`Edit ${s.name}`}
+                        title="Edit Student Information"
+                      >
+                        <Edit3 size={15} />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => onOpenViewStudent(s)}
                         className="p-2 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-indigo-600"
                         aria-label={`View ${s.name}`}
@@ -230,7 +246,7 @@ export default function AdminStudentsTab({
                       </button>
                       <button
                         type="button"
-                        onClick={() => onDeleteStudent(s.id)}
+                        onClick={() => setConfirmDeleteStudent(s)}
                         className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 text-red-500"
                         aria-label={`Delete ${s.name}`}
                         title="Delete Student"
@@ -248,6 +264,60 @@ export default function AdminStudentsTab({
           Showing {filtered.length} of {students.length} students
         </div>
       </div>
+
+      <AppDialog
+        open={Boolean(confirmDeleteStudent)}
+        onClose={() => setConfirmDeleteStudent(null)}
+        titleId="confirm-delete-student-title"
+        title="Confirm Student Deletion"
+        subtitle="This action cannot be undone."
+        maxWidthClass="max-w-md"
+        allowBackdropClose={false}
+        headerClassName="bg-rose-600 text-white"
+      >
+        {confirmDeleteStudent && (
+          <div className="p-6 space-y-5">
+            <div className="flex items-start gap-3.5 p-4 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50">
+              <div className="p-2 rounded-lg bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400 shrink-0">
+                <AlertTriangle size={20} />
+              </div>
+              <div className="text-sm text-gray-700 dark:text-gray-200 space-y-1.5">
+                <p className="font-semibold text-gray-900 dark:text-white">
+                  Are you sure you want to delete this student?
+                </p>
+                <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                  Student record <span className="font-bold">{confirmDeleteStudent.name}</span>{' '}
+                  (ID: <span className="font-mono font-semibold">{confirmDeleteStudent.id}</span>,{' '}
+                  Class {confirmDeleteStudent.class}
+                  {confirmDeleteStudent.section ? `-${confirmDeleteStudent.section}` : ''}, Roll{' '}
+                  {confirmDeleteStudent.roll}) will be permanently removed.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteStudent(null)}
+                className="px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteStudent(confirmDeleteStudent.id);
+                  setConfirmDeleteStudent(null);
+                }}
+                className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold flex items-center gap-2 transition-colors shadow-sm"
+              >
+                <Trash2 size={15} />
+                Confirm Delete
+              </button>
+            </div>
+          </div>
+        )}
+      </AppDialog>
     </div>
   );
 }

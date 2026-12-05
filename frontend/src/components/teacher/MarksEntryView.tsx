@@ -4,6 +4,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Check, Printer, Save, Sliders, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import {
+  DEFAULT_EXAM_MAX_MARKS,
+  evaluateSubjectGrade,
+  normalizeExamKey,
+  SCHOOL_EXAMS,
+  SchoolExamKey,
+} from '@/lib/examGrading';
+import {
   calculateNormalizedOutOf100,
   ExamMaxMarks,
   getGradeEvaluation,
@@ -16,6 +23,7 @@ interface MarksEntryViewProps {
   classId: string;
   section: string;
   defaultSubjects: string[];
+  isClassTeacher?: boolean;
   teacher: TeacherProfile;
   students: any[];
   onBack: () => void;
@@ -50,30 +58,35 @@ export default function MarksEntryView({
   classId,
   section,
   defaultSubjects,
+  isClassTeacher = false,
   teacher,
   students,
   onBack,
   onToast,
 }: MarksEntryViewProps) {
   const subjectOptions = useMemo(() => {
-    const merged = Array.from(
+    const assigned = Array.from(
       new Set([
-        ...defaultSubjects.filter(s => s && s !== 'Class Teacher'),
-        ...(teacher.subjects || []),
-        ...ALL_SUBJECT_OPTIONS,
+        ...defaultSubjects.map(s => String(s || '').trim()).filter(s => s && s !== 'Class Teacher'),
+        ...(teacher.subjects || []).map(s => String(s || '').trim()).filter(Boolean),
       ])
     );
-    return merged;
-  }, [defaultSubjects, teacher.subjects]);
+    if (isClassTeacher) {
+      return Array.from(new Set([...assigned, ...ALL_SUBJECT_OPTIONS]));
+    }
+    return assigned.length > 0 ? assigned : ALL_SUBJECT_OPTIONS;
+  }, [defaultSubjects, teacher.subjects, isClassTeacher]);
 
   const [selectedSubject, setSelectedSubject] = useState<string>(
     defaultSubjects.find(s => s && s !== 'Class Teacher') || subjectOptions[0] || 'Mathematics'
   );
-  const [maxMarks, setMaxMarks] = useState<ExamMaxMarks>({
-    halfYearly: 100,
-    annual: 100,
-    ct: 20,
-  });
+
+  useEffect(() => {
+    if (subjectOptions.length > 0 && !subjectOptions.includes(selectedSubject)) {
+      setSelectedSubject(subjectOptions[0]);
+    }
+  }, [subjectOptions, selectedSubject]);
+  const [maxMarks, setMaxMarks] = useState<ExamMaxMarks>({ ...DEFAULT_EXAM_MAX_MARKS });
   const [rows, setRows] = useState<Record<string, StudentExcelMarkRow>>({});
   const [savingRowId, setSavingRowId] = useState<string | null>(null);
   const [isSavingAll, setIsSavingAll] = useState(false);
@@ -89,7 +102,7 @@ export default function MarksEntryView({
 
   const sheetKey = `${classId}-${section}__${selectedSubject}`;
 
-  // Load saved marks from Excel storage, legacy storage, and student.marks
+  // Load saved marks from Excel storage and student.marks
   useEffect(() => {
     let parsedExcelStore: Record<string, StoredExcelSubjectSheet> = {};
     if (typeof window !== 'undefined') {
@@ -102,49 +115,57 @@ export default function MarksEntryView({
     }
 
     const savedSheet = parsedExcelStore[sheetKey];
-    const resolvedMax: ExamMaxMarks = savedSheet?.maxMarks
+    const savedMaxRaw = savedSheet?.maxMarks as any;
+    const resolvedMax: ExamMaxMarks = savedMaxRaw
       ? {
-          halfYearly: Number(savedSheet.maxMarks.halfYearly) || 100,
-          annual: Number(savedSheet.maxMarks.annual) || 100,
-          ct: Number(savedSheet.maxMarks.ct) || 20,
+          ct1: Number(savedMaxRaw.ct1 ?? savedMaxRaw.ct) || DEFAULT_EXAM_MAX_MARKS.ct1,
+          halfYearly: Number(savedMaxRaw.halfYearly) || DEFAULT_EXAM_MAX_MARKS.halfYearly,
+          ct2: Number(savedMaxRaw.ct2) || DEFAULT_EXAM_MAX_MARKS.ct2,
+          annual: Number(savedMaxRaw.annual) || DEFAULT_EXAM_MAX_MARKS.annual,
         }
-      : { halfYearly: 100, annual: 100, ct: 20 };
+      : { ...DEFAULT_EXAM_MAX_MARKS };
 
     const nextRows: Record<string, StudentExcelMarkRow> = {};
 
     for (const st of sectionStudents) {
-      const savedRow = savedSheet?.rows?.[st.id];
+      const savedRow = savedSheet?.rows?.[st.id] as any;
       if (savedRow) {
-        nextRows[st.id] = { ...savedRow };
+        nextRows[st.id] = {
+          ct1: String(savedRow.ct1 ?? savedRow.ct ?? ''),
+          halfYearly: String(savedRow.halfYearly ?? ''),
+          ct2: String(savedRow.ct2 ?? ''),
+          annual: String(savedRow.annual ?? ''),
+          remarks: String(savedRow.remarks ?? ''),
+          remarksEdited: savedRow.remarksEdited,
+          savedAt: savedRow.savedAt,
+        };
         continue;
       }
 
       // Hydrate from student.marks if available
       const stMarks: any[] = Array.isArray(st.marks) ? st.marks : [];
-      const hyMark = stMarks.find(
-        m => m.subject === selectedSubject && String(m.examType).toLowerCase().includes('half')
-      );
-      const anMark = stMarks.find(
-        m => m.subject === selectedSubject && String(m.examType).toLowerCase().includes('annual')
-      );
-      const ctMark = stMarks.find(
-        m =>
-          m.subject === selectedSubject &&
-          (String(m.examType).toLowerCase().includes('class test') ||
-            String(m.examType).toLowerCase() === 'ct')
-      );
-
-      if (hyMark?.total) resolvedMax.halfYearly = Number(hyMark.total) || resolvedMax.halfYearly;
-      if (anMark?.total) resolvedMax.annual = Number(anMark.total) || resolvedMax.annual;
-      if (ctMark?.total) resolvedMax.ct = Number(ctMark.total) || resolvedMax.ct;
-
-      nextRows[st.id] = {
-        halfYearly: hyMark?.marks !== undefined ? String(hyMark.marks) : '',
-        annual: anMark?.marks !== undefined ? String(anMark.marks) : '',
-        ct: ctMark?.marks !== undefined ? String(ctMark.marks) : '',
-        remarks: hyMark?.remarks || anMark?.remarks || ctMark?.remarks || '',
-        remarksEdited: Boolean(hyMark?.remarks || anMark?.remarks || ctMark?.remarks),
+      const rowData: StudentExcelMarkRow = {
+        ct1: '',
+        halfYearly: '',
+        ct2: '',
+        annual: '',
+        remarks: '',
+        remarksEdited: false,
       };
+
+      for (const m of stMarks) {
+        if (m.subject !== selectedSubject) continue;
+        const examKey = normalizeExamKey(m.examType);
+        if (!examKey) continue;
+        if (m.marks !== undefined) rowData[examKey] = String(m.marks);
+        if (m.total) resolvedMax[examKey] = Number(m.total) || DEFAULT_EXAM_MAX_MARKS[examKey];
+        if (m.remarks) {
+          rowData.remarks = m.remarks;
+          rowData.remarksEdited = true;
+        }
+      }
+
+      nextRows[st.id] = rowData;
     }
 
     setMaxMarks(resolvedMax);
@@ -153,14 +174,15 @@ export default function MarksEntryView({
 
   const updateRowField = (
     studentId: string,
-    field: 'halfYearly' | 'annual' | 'ct' | 'remarks',
+    field: SchoolExamKey | 'remarks',
     value: string
   ) => {
     setRows(prev => {
       const current = prev[studentId] || {
+        ct1: '',
         halfYearly: '',
+        ct2: '',
         annual: '',
-        ct: '',
         remarks: '',
       };
 
@@ -215,13 +237,22 @@ export default function MarksEntryView({
     }
 
     const existingRows = { ...(excelStore[sheetKey]?.rows || {}), ...rows };
-    const hyScores: Record<string, number> = {};
-    const anScores: Record<string, number> = {};
-    const ctScores: Record<string, number> = {};
+    const scoresByExam: Record<SchoolExamKey, Record<string, number>> = {
+      ct1: {},
+      halfYearly: {},
+      ct2: {},
+      annual: {},
+    };
     const remarksMap: Record<string, string> = {};
 
     for (const sid of targetStudentIds) {
-      const r = existingRows[sid] || { halfYearly: '', annual: '', ct: '', remarks: '' };
+      const r = existingRows[sid] || {
+        ct1: '',
+        halfYearly: '',
+        ct2: '',
+        annual: '',
+        remarks: '',
+      };
       const calc = calculateNormalizedOutOf100(r, maxMarks);
       const autoRemark =
         calc.totalOutOf100 !== null ? getGradeEvaluation(calc.totalOutOf100).defaultRemark : '';
@@ -234,14 +265,11 @@ export default function MarksEntryView({
       };
       remarksMap[sid] = finalRemark;
 
-      if (String(r.halfYearly).trim() !== '' && !Number.isNaN(Number(r.halfYearly))) {
-        hyScores[sid] = Math.min(Math.max(0, Number(r.halfYearly)), maxMarks.halfYearly);
-      }
-      if (String(r.annual).trim() !== '' && !Number.isNaN(Number(r.annual))) {
-        anScores[sid] = Math.min(Math.max(0, Number(r.annual)), maxMarks.annual);
-      }
-      if (String(r.ct).trim() !== '' && !Number.isNaN(Number(r.ct))) {
-        ctScores[sid] = Math.min(Math.max(0, Number(r.ct)), maxMarks.ct);
+      for (const def of SCHOOL_EXAMS) {
+        const rawVal = String(r[def.key] ?? '').trim();
+        if (rawVal !== '' && !Number.isNaN(Number(rawVal))) {
+          scoresByExam[def.key][sid] = Math.min(Math.max(0, Number(rawVal)), maxMarks[def.key]);
+        }
       }
     }
 
@@ -251,65 +279,35 @@ export default function MarksEntryView({
     };
     setRows(existingRows);
 
-    // Sync legacy store keys for /results page compatibility
-    const syncLegacyKey = (examType: string, maxVal: number, scores: Record<string, number>) => {
-      if (Object.keys(scores).length === 0) return;
-      const legacyKey = `${classId}-${section}__${selectedSubject}__${examType}`;
+    // Sync legacy store keys for /results page & Merit Roll compatibility
+    const requests: Promise<any>[] = [];
+    for (const def of SCHOOL_EXAMS) {
+      const scores = scoresByExam[def.key];
+      if (Object.keys(scores).length === 0) continue;
+
+      const legacyKey = `${classId}-${section}__${selectedSubject}__${def.examType}`;
       legacyStore[legacyKey] = {
-        maxMarks: maxVal,
+        maxMarks: maxMarks[def.key],
         scores: { ...(legacyStore[legacyKey]?.scores || {}), ...scores },
         savedAt: timestamp,
       };
-    };
-    syncLegacyKey('Half-Yearly', maxMarks.halfYearly, hyScores);
-    syncLegacyKey('Annual', maxMarks.annual, anScores);
-    syncLegacyKey('Class Test', maxMarks.ct, ctScores);
+
+      requests.push(
+        api.createResultSecure({
+          class: classId,
+          section,
+          subject: selectedSubject,
+          examType: def.examType,
+          maxMarks: maxMarks[def.key],
+          scores,
+          remarks: remarksMap,
+        })
+      );
+    }
 
     if (typeof window !== 'undefined') {
       localStorage.setItem(EXCEL_STORAGE_KEY, JSON.stringify(excelStore));
       localStorage.setItem(LEGACY_STORAGE_KEY, JSON.stringify(legacyStore));
-    }
-
-    // 2. Persist each populated exam component to MongoDB backend
-    const requests: Promise<any>[] = [];
-    if (Object.keys(hyScores).length > 0) {
-      requests.push(
-        api.createResultSecure({
-          class: classId,
-          section,
-          subject: selectedSubject,
-          examType: 'Half-Yearly',
-          maxMarks: maxMarks.halfYearly,
-          scores: hyScores,
-          remarks: remarksMap,
-        })
-      );
-    }
-    if (Object.keys(anScores).length > 0) {
-      requests.push(
-        api.createResultSecure({
-          class: classId,
-          section,
-          subject: selectedSubject,
-          examType: 'Annual',
-          maxMarks: maxMarks.annual,
-          scores: anScores,
-          remarks: remarksMap,
-        })
-      );
-    }
-    if (Object.keys(ctScores).length > 0) {
-      requests.push(
-        api.createResultSecure({
-          class: classId,
-          section,
-          subject: selectedSubject,
-          examType: 'Class Test',
-          maxMarks: maxMarks.ct,
-          scores: ctScores,
-          remarks: remarksMap,
-        })
-      );
     }
 
     const responses = await Promise.all(requests);
@@ -346,7 +344,7 @@ export default function MarksEntryView({
 
     const tableRows = sectionStudents
       .map(st => {
-        const row = rows[st.id] || { halfYearly: '', annual: '', ct: '', remarks: '' };
+        const row = rows[st.id] || { ct1: '', halfYearly: '', ct2: '', annual: '', remarks: '' };
         const calc = calculateNormalizedOutOf100(row, maxMarks);
         const evalRes = calc.totalOutOf100 !== null ? getGradeEvaluation(calc.totalOutOf100) : null;
         const remarkText = row.remarks?.trim() || evalRes?.defaultRemark || '-';
@@ -354,9 +352,10 @@ export default function MarksEntryView({
           <tr>
             <td class="mono">${st.roll}</td>
             <td><strong>${st.name}</strong></td>
+            <td class="num">${row.ct1 !== '' ? row.ct1 : '-'}</td>
             <td class="num">${row.halfYearly !== '' ? row.halfYearly : '-'}</td>
+            <td class="num">${row.ct2 !== '' ? row.ct2 : '-'}</td>
             <td class="num">${row.annual !== '' ? row.annual : '-'}</td>
-            <td class="num">${row.ct !== '' ? row.ct : '-'}</td>
             <td class="num"><strong>${calc.totalOutOf100 !== null ? `${calc.totalOutOf100.toFixed(2)} / 100` : '-'}</strong></td>
             <td class="center"><strong>${evalRes ? evalRes.grade : '-'}</strong></td>
             <td class="center mono">${evalRes ? evalRes.point : '-'}</td>
@@ -372,7 +371,7 @@ export default function MarksEntryView({
       <head>
         <title>Bornomala Ideal School — Marks Sheet (Class ${classId}-${section})</title>
         <style>
-          body { font-family: 'Segoe UI', Arial, sans-serif; padding: 28px; color: #0f172a; max-width: 980px; margin: 0 auto; }
+          body { font-family: 'Segoe UI', Arial, sans-serif; padding: 28px; color: #0f172a; max-width: 1020px; margin: 0 auto; }
           .header { text-align: center; border-bottom: 3px solid #1e3a8a; padding-bottom: 12px; margin-bottom: 16px; }
           .header h1 { margin: 0; font-size: 20px; color: #0f2e5a; }
           .header p { margin: 4px 0 0; font-size: 12px; color: #475569; }
@@ -396,7 +395,7 @@ export default function MarksEntryView({
         <div class="meta">
           <div><strong>Class:</strong> Class ${classId} - Section ${section}</div>
           <div><strong>Subject:</strong> ${selectedSubject}</div>
-          <div><strong>Max Scale:</strong> Half-Yearly (${maxMarks.halfYearly}) &bull; Annual (${maxMarks.annual}) &bull; CT (${maxMarks.ct}) &rarr; Normalized /100</div>
+          <div><strong>Scale:</strong> 1st CT (/${maxMarks.ct1}, Pass 7) &bull; Half Yearly (/${maxMarks.halfYearly}, Pass 40) &bull; 2nd CT (/${maxMarks.ct2}, Pass 7) &bull; Annual (/${maxMarks.annual}, Pass 40) &rarr; Final /100</div>
           <div><strong>Teacher:</strong> ${teacher.name}</div>
           <div><strong>Date:</strong> ${todayStr}</div>
         </div>
@@ -405,17 +404,18 @@ export default function MarksEntryView({
             <tr>
               <th>Roll</th>
               <th>Student Name</th>
+              <th class="num">1st CT (/${maxMarks.ct1})</th>
               <th class="num">Half Yearly (/${maxMarks.halfYearly})</th>
+              <th class="num">2nd CT (/${maxMarks.ct2})</th>
               <th class="num">Annual (/${maxMarks.annual})</th>
-              <th class="num">CT (/${maxMarks.ct})</th>
-              <th class="num">Total (/100)</th>
+              <th class="num">Final (/100)</th>
               <th class="center">Letter Grade</th>
               <th class="center">Grade Point</th>
               <th>Remarks</th>
             </tr>
           </thead>
           <tbody>
-            ${tableRows || '<tr><td colspan="9" class="center">No students found.</td></tr>'}
+            ${tableRows || '<tr><td colspan="10" class="center">No students found.</td></tr>'}
           </tbody>
         </table>
         <div class="footer">
@@ -501,34 +501,36 @@ export default function MarksEntryView({
         </div>
       </div>
 
-      {/* Flexible Max Marks Selector Bar (Teacher chooses out of 20 / 50 / 100 / 200 / any custom value) */}
-      <div className="px-5 sm:px-6 py-4 bg-indigo-50/60 dark:bg-indigo-950/20 border-b border-slate-200 dark:border-slate-800 space-y-2">
-        <div className="flex items-center gap-2 text-xs font-bold text-indigo-800 dark:text-indigo-300">
-          <Sliders className="w-4 h-4" aria-hidden="true" />
-          <span>Full Marks Configuration (Select preset or type any custom full mark — Total always converts to /100)</span>
+      {/* Flexible Max Marks Selector Bar (4 School Exams -> Final /100) */}
+      <div className="px-5 sm:px-6 py-4 bg-indigo-50/60 dark:bg-indigo-950/20 border-b border-slate-200 dark:border-slate-800 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-indigo-800 dark:text-indigo-300">
+          <div className="flex items-center gap-2">
+            <Sliders className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>4-Exam Configuration (1st CT: 7/20 • Half Yearly: 40/100 • 2nd CT: 7/20 • Annual: 40/100 → Final /100)</span>
+          </div>
+          <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+            Red text = Below pass mark
+          </span>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {(
-            [
-              { key: 'halfYearly', label: 'Half Yearly Full Mark' },
-              { key: 'annual', label: 'Annual Full Mark' },
-              { key: 'ct', label: 'CT Full Mark' },
-            ] as const
-          ).map(item => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+          {SCHOOL_EXAMS.map(item => (
             <div
               key={item.key}
               className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs"
             >
               <label htmlFor={`max-${item.key}`} className="font-bold text-slate-700 dark:text-slate-200">
-                {item.label}:
+                {item.shortLabel}
+                <span className="ml-1 text-[10px] font-normal text-slate-500">
+                  (Pass {item.passMarks}/{item.fullMarks})
+                </span>
               </label>
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="flex items-center gap-1 flex-wrap">
                 {MAX_MARK_PRESETS.map(preset => (
                   <button
                     key={preset}
                     type="button"
                     onClick={() => updateMaxMark(item.key, preset)}
-                    className={`px-2 py-1 rounded-lg font-mono text-[11px] font-bold transition ${
+                    className={`px-1.5 py-0.5 rounded-md font-mono text-[10px] font-bold transition ${
                       maxMarks[item.key] === preset
                         ? 'bg-indigo-600 text-white'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
@@ -544,8 +546,8 @@ export default function MarksEntryView({
                   step="any"
                   value={maxMarks[item.key]}
                   onChange={e => updateMaxMark(item.key, Number(e.target.value))}
-                  aria-label={`${item.label} custom value`}
-                  className="w-16 px-2 py-1 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-indigo-50/40 dark:bg-slate-800 font-mono font-bold text-center text-indigo-700 dark:text-indigo-300 outline-none focus:ring-2 focus:ring-indigo-500"
+                  aria-label={`${item.examType} full marks`}
+                  className="w-14 px-1.5 py-0.5 rounded-md border border-indigo-300 dark:border-indigo-700 bg-indigo-50/40 dark:bg-slate-800 font-mono font-bold text-center text-indigo-700 dark:text-indigo-300 outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             </div>
@@ -561,37 +563,31 @@ export default function MarksEntryView({
           aria-label={`Marks entry Excel sheet for Class ${classId} Section ${section}`}
           className="overflow-x-auto max-h-[68vh] rounded-xl border border-slate-300 dark:border-slate-700 shadow-inner"
         >
-          <table className="w-full border-collapse text-xs min-w-[1040px]">
+          <table className="w-full border-collapse text-xs min-w-[1180px]">
             <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
               <tr>
-                <th scope="col" className="border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-center w-16 font-bold">
+                <th scope="col" className="border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-center w-14 font-bold">
                   Roll
                 </th>
-                <th scope="col" className="border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-left min-w-[180px] font-bold">
+                <th scope="col" className="border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-left min-w-[175px] font-bold">
                   Name
                 </th>
-                <th scope="col" className="border border-slate-300 dark:border-slate-700 px-2.5 py-2.5 text-center w-32 font-bold">
-                  Half Yearly
-                  <span className="block text-[10px] font-mono font-normal text-slate-500">
-                    (/{maxMarks.halfYearly})
-                  </span>
-                </th>
-                <th scope="col" className="border border-slate-300 dark:border-slate-700 px-2.5 py-2.5 text-center w-32 font-bold">
-                  Annual
-                  <span className="block text-[10px] font-mono font-normal text-slate-500">
-                    (/{maxMarks.annual})
-                  </span>
-                </th>
-                <th scope="col" className="border border-slate-300 dark:border-slate-700 px-2.5 py-2.5 text-center w-28 font-bold">
-                  CT
-                  <span className="block text-[10px] font-mono font-normal text-slate-500">
-                    (/{maxMarks.ct})
-                  </span>
-                </th>
+                {SCHOOL_EXAMS.map(ex => (
+                  <th
+                    key={ex.key}
+                    scope="col"
+                    className="border border-slate-300 dark:border-slate-700 px-2 py-2.5 text-center w-28 font-bold"
+                  >
+                    {ex.shortLabel}
+                    <span className="block text-[10px] font-mono font-normal text-slate-500">
+                      /{maxMarks[ex.key]} (Pass {Math.round((ex.passMarks / ex.fullMarks) * maxMarks[ex.key] * 10) / 10})
+                    </span>
+                  </th>
+                ))}
                 <th scope="col" className="border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-center w-32 font-bold bg-indigo-50/70 dark:bg-indigo-950/40">
-                  Total Mark
+                  Final Mark
                   <span className="block text-[10px] font-mono font-normal text-indigo-600 dark:text-indigo-400">
-                    (Out of 100)
+                    Out of 100 (Pass 40)
                   </span>
                 </th>
                 <th scope="col" className="border border-slate-300 dark:border-slate-700 px-2.5 py-2.5 text-center w-24 font-bold">
@@ -600,10 +596,10 @@ export default function MarksEntryView({
                 <th scope="col" className="border border-slate-300 dark:border-slate-700 px-2.5 py-2.5 text-center w-24 font-bold">
                   Grade Point
                 </th>
-                <th scope="col" className="border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-left min-w-[160px] font-bold">
+                <th scope="col" className="border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-left min-w-[150px] font-bold">
                   Remarks
                 </th>
-                <th scope="col" className="border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-center w-28 font-bold">
+                <th scope="col" className="border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-center w-24 font-bold">
                   Save Mark
                 </th>
               </tr>
@@ -611,16 +607,17 @@ export default function MarksEntryView({
             <tbody>
               {sectionStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="border border-slate-300 dark:border-slate-700 px-4 py-12 text-center text-slate-400">
+                  <td colSpan={11} className="border border-slate-300 dark:border-slate-700 px-4 py-12 text-center text-slate-400">
                     No students enrolled in Class {classId} - Section {section}.
                   </td>
                 </tr>
               ) : (
                 sectionStudents.map((st, idx) => {
                   const row = rows[st.id] || {
+                    ct1: '',
                     halfYearly: '',
+                    ct2: '',
                     annual: '',
-                    ct: '',
                     remarks: '',
                   };
                   const calc = calculateNormalizedOutOf100(row, maxMarks);
@@ -647,52 +644,37 @@ export default function MarksEntryView({
                         <div className="text-[10px] font-mono text-slate-400">{st.id}</div>
                       </td>
 
-                      {/* Half Yearly float */}
-                      <td className="border border-slate-300 dark:border-slate-700 p-1">
-                        <input
-                          type="number"
-                          step="0.01"
-                          min={0}
-                          max={maxMarks.halfYearly}
-                          placeholder="0.0"
-                          aria-label={`Half Yearly marks for ${st.name}`}
-                          value={row.halfYearly}
-                          onChange={e => updateRowField(st.id, 'halfYearly', e.target.value)}
-                          className="w-full px-2 py-2 bg-transparent hover:bg-white dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 rounded font-mono font-bold text-center outline-none focus:ring-2 focus:ring-indigo-500"
-                        />
-                      </td>
+                      {SCHOOL_EXAMS.map(ex => {
+                        const rawStr = row[ex.key];
+                        const parsed = Number(rawStr);
+                        const hasVal = String(rawStr ?? '').trim() !== '' && !Number.isNaN(parsed);
+                        const isFail =
+                          hasVal &&
+                          !evaluateSubjectGrade({
+                            marks: parsed,
+                            total: maxMarks[ex.key],
+                            examType: ex.examType,
+                          }).passed;
+                        return (
+                          <td key={ex.key} className="border border-slate-300 dark:border-slate-700 p-1">
+                            <input
+                              type="number"
+                              step="0.01"
+                              min={0}
+                              max={maxMarks[ex.key]}
+                              placeholder="0.0"
+                              aria-label={`${ex.examType} marks for ${st.name}`}
+                              value={rawStr}
+                              onChange={e => updateRowField(st.id, ex.key, e.target.value)}
+                              className={`w-full px-2 py-2 bg-transparent hover:bg-white dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 rounded font-mono font-bold text-center outline-none focus:ring-2 focus:ring-indigo-500 ${
+                                isFail ? 'text-rose-600 dark:text-rose-400' : ''
+                              }`}
+                            />
+                          </td>
+                        );
+                      })}
 
-                      {/* Annual float */}
-                      <td className="border border-slate-300 dark:border-slate-700 p-1">
-                        <input
-                          type="number"
-                          step="0.01"
-                          min={0}
-                          max={maxMarks.annual}
-                          placeholder="0.0"
-                          aria-label={`Annual marks for ${st.name}`}
-                          value={row.annual}
-                          onChange={e => updateRowField(st.id, 'annual', e.target.value)}
-                          className="w-full px-2 py-2 bg-transparent hover:bg-white dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 rounded font-mono font-bold text-center outline-none focus:ring-2 focus:ring-indigo-500"
-                        />
-                      </td>
-
-                      {/* CT float */}
-                      <td className="border border-slate-300 dark:border-slate-700 p-1">
-                        <input
-                          type="number"
-                          step="0.01"
-                          min={0}
-                          max={maxMarks.ct}
-                          placeholder="0.0"
-                          aria-label={`CT marks for ${st.name}`}
-                          value={row.ct}
-                          onChange={e => updateRowField(st.id, 'ct', e.target.value)}
-                          className="w-full px-2 py-2 bg-transparent hover:bg-white dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 rounded font-mono font-bold text-center outline-none focus:ring-2 focus:ring-indigo-500"
-                        />
-                      </td>
-
-                      {/* Total / 100 */}
+                      {/* Final Mark / 100 */}
                       <td className="border border-slate-300 dark:border-slate-700 px-3 py-2 text-center font-mono font-extrabold bg-indigo-50/40 dark:bg-indigo-950/20 text-slate-900 dark:text-slate-100">
                         {calc.totalOutOf100 !== null ? `${calc.totalOutOf100.toFixed(2)} / 100` : '—'}
                       </td>

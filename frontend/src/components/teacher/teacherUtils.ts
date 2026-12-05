@@ -1,4 +1,8 @@
 import { RoutinePeriod } from '@/lib/api';
+import {
+  DEFAULT_EXAM_MAX_MARKS,
+  evaluateSubjectGrade,
+} from '@/lib/examGrading';
 
 export type RoutineDayKey = keyof Omit<RoutinePeriod, 'period' | 'time'>;
 
@@ -37,15 +41,17 @@ export interface TodayTeacherPeriod {
 }
 
 export interface ExamMaxMarks {
+  ct1: number;
   halfYearly: number;
+  ct2: number;
   annual: number;
-  ct: number;
 }
 
 export interface StudentExcelMarkRow {
+  ct1: string;
   halfYearly: string;
+  ct2: string;
   annual: string;
-  ct: string;
   remarks: string;
   remarksEdited?: boolean;
   savedAt?: string;
@@ -326,87 +332,44 @@ export function getTodaysTeacherPeriods(
   return results.sort((a, b) => a.period - b.period || Number(a.classId) - Number(b.classId));
 }
 
-export function getGradeEvaluation(pct: number): {
+export function getGradeEvaluation(
+  pct: number,
+  examType: string | null = 'Annual'
+): {
   grade: string;
   point: string;
   badgeClass: string;
   defaultRemark: string;
 } {
-  if (pct >= 80) {
-    return {
-      grade: 'A+',
-      point: '5.00',
-      badgeClass: 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800',
-      defaultRemark: 'Outstanding',
-    };
-  }
-  if (pct >= 70) {
-    return {
-      grade: 'A',
-      point: '4.00',
-      badgeClass: 'text-blue-700 bg-blue-50 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800',
-      defaultRemark: 'Very Good',
-    };
-  }
-  if (pct >= 60) {
-    return {
-      grade: 'A-',
-      point: '3.50',
-      badgeClass: 'text-teal-700 bg-teal-50 border-teal-200 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-800',
-      defaultRemark: 'Satisfactory',
-    };
-  }
-  if (pct >= 50) {
-    return {
-      grade: 'B',
-      point: '3.00',
-      badgeClass: 'text-amber-700 bg-amber-50 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800',
-      defaultRemark: 'Good Effort',
-    };
-  }
-  if (pct >= 40) {
-    return {
-      grade: 'C',
-      point: '2.00',
-      badgeClass: 'text-orange-700 bg-orange-50 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-800',
-      defaultRemark: 'Passed',
-    };
-  }
-  if (pct >= 33) {
-    return {
-      grade: 'D',
-      point: '1.00',
-      badgeClass: 'text-purple-700 bg-purple-50 border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800',
-      defaultRemark: 'Needs Practice',
-    };
-  }
+  const res = evaluateSubjectGrade({ marks: pct, total: 100, examType });
   return {
-    grade: 'F',
-    point: '0.00',
-    badgeClass: 'text-rose-700 bg-rose-50 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800',
-    defaultRemark: 'Needs Improvement',
+    grade: res.grade,
+    point: res.pointStr,
+    badgeClass: res.badgeClass,
+    defaultRemark: res.defaultRemark,
   };
 }
 
 export function calculateNormalizedOutOf100(
-  row: Pick<StudentExcelMarkRow, 'halfYearly' | 'annual' | 'ct'>,
+  row: Pick<StudentExcelMarkRow, 'ct1' | 'halfYearly' | 'ct2' | 'annual'>,
   maxMarks: ExamMaxMarks
 ): { totalOutOf100: number | null; hasAny: boolean } {
   let obtainedSum = 0;
   let maxSum = 0;
   let hasAny = false;
 
-  const entries: [string, number][] = [
-    [row.halfYearly, maxMarks.halfYearly],
-    [row.annual, maxMarks.annual],
-    [row.ct, maxMarks.ct],
+  const entries: [string, number, number][] = [
+    [row.ct1, maxMarks.ct1, DEFAULT_EXAM_MAX_MARKS.ct1],
+    [row.halfYearly, maxMarks.halfYearly, DEFAULT_EXAM_MAX_MARKS.halfYearly],
+    [row.ct2, maxMarks.ct2, DEFAULT_EXAM_MAX_MARKS.ct2],
+    [row.annual, maxMarks.annual, DEFAULT_EXAM_MAX_MARKS.annual],
   ];
 
-  for (const [rawVal, maxVal] of entries) {
+  for (const [rawVal, maxVal, fallbackMax] of entries) {
     const trimmed = String(rawVal ?? '').trim();
     if (trimmed === '') continue;
     const parsed = Number(trimmed);
-    const validMax = Number(maxVal) > 0 ? Number(maxVal) : 100;
+    const validMax = Number(maxVal) > 0 ? Number(maxVal) : fallbackMax;
     if (!Number.isNaN(parsed) && Number.isFinite(parsed)) {
       hasAny = true;
       obtainedSum += Math.min(Math.max(0, parsed), validMax);

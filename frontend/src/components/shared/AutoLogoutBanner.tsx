@@ -3,6 +3,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { ShieldAlert, LogOut, Shield, X } from 'lucide-react';
+import { clearStoredSession, getAuthSessionRaw } from '@/lib/authSession';
+
+export { clearStoredSession };
 
 export interface ActivePortalSession {
   role: string;
@@ -19,12 +22,6 @@ export function getPortalPathForRole(role?: string): string {
   if (role === 'Accountant') return '/accountant';
   if (role === 'Teacher') return '/teacher';
   return '/admin';
-}
-
-export function clearStoredSession(): void {
-  if (typeof window === 'undefined') return;
-  localStorage.removeItem('bornomala_auth_session');
-  localStorage.removeItem('bornomala_token');
 }
 
 interface AutoLogoutBannerProps {
@@ -54,7 +51,7 @@ export default function AutoLogoutBanner({
   const syncSessionFromStorage = useCallback(() => {
     if (typeof window === 'undefined') return;
     try {
-      const raw = localStorage.getItem('bornomala_auth_session');
+      const raw = getAuthSessionRaw();
       if (!raw) {
         setActiveSession(null);
         return;

@@ -34,11 +34,17 @@ const studentSchema = new mongoose.Schema({
   academicYear: { type: String, default: '2026' },
   enrolledFromAdmissionId: { type: String },
   status: { type: String, default: 'Active' },
+  nextRoll: { type: String, default: null },
+  nextRollExam: { type: String, default: null },
+  showNextRoll: { type: Boolean, default: false },
+  lastResultTotalObtained: { type: Number, default: 0 },
   promotionHistory: [{
     fromClass: String,
     fromSection: String,
     toClass: String,
     toSection: String,
+    assignedRoll: String,
+    rollMode: String,
     academicYear: String,
     promotedAt: String,
     promotedBy: String

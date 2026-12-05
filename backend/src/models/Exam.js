@@ -10,7 +10,7 @@ const examSchema = new mongoose.Schema({
   time: { type: String, default: '10:00 AM - 01:00 PM' },
   room: { type: String, default: 'Exam Hall 1' },
   totalMarks: { type: Number, default: 100 },
-  passMarks: { type: Number, default: 33 },
+  passMarks: { type: Number, default: 40 },
   invigilator: { type: String, default: '' },
   syllabus: { type: String, default: '' },
   status: {

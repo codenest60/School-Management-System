@@ -7,28 +7,19 @@ import {
   XCircle, FileText, GraduationCap
 } from 'lucide-react';
 import { api, INITIAL_CLASSES, INITIAL_STUDENTS, INITIAL_EXAMS } from '@/lib/api';
-
-function getGradeInfo(pct: number): { grade: string; point: number } {
-  if (pct >= 80) return { grade: 'A+', point: 5.0 };
-  if (pct >= 70) return { grade: 'A', point: 4.0 };
-  if (pct >= 60) return { grade: 'A-', point: 3.5 };
-  if (pct >= 50) return { grade: 'B', point: 3.0 };
-  if (pct >= 40) return { grade: 'C', point: 2.0 };
-  if (pct >= 33) return { grade: 'D', point: 1.0 };
-  return { grade: 'F', point: 0.0 };
-}
+import {
+  evaluateSubjectGrade,
+  matchesExamName,
+  SCHOOL_EXAMS,
+} from '@/lib/examGrading';
+import FolkSideBorders from '@/components/shared/FolkSideBorders';
 
 function normalizeRoll(val: string | number | undefined): string {
   const s = String(val || '').trim().replace(/^0+/, '');
   return s || '0';
 }
 
-const DEFAULT_EXAM_OPTIONS = [
-  'Half-Yearly',
-  'Annual',
-  'Class Test',
-  'First Term Examination'
-];
+const DEFAULT_EXAM_OPTIONS = SCHOOL_EXAMS.map(e => e.examType);
 
 export default function PublicResultsPage() {
   const [classes, setClasses] = useState<any[]>(INITIAL_CLASSES);
@@ -55,6 +46,8 @@ export default function PublicResultsPage() {
       subject: string;
       marks: number;
       total: number;
+      passMark: number;
+      passed: boolean;
       percentage: number;
       grade: string;
       point: number;
@@ -65,6 +58,9 @@ export default function PublicResultsPage() {
     gpa: number;
     overallGrade: string;
     passed: boolean;
+    nextRoll?: string | null;
+    nextRollExam?: string | null;
+    showNextRoll?: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -106,7 +102,13 @@ export default function PublicResultsPage() {
 
   const examOptions = useMemo(() => {
     const adminNames = examsList.map(e => e.examName).filter(Boolean);
-    return Array.from(new Set([...DEFAULT_EXAM_OPTIONS, ...adminNames]));
+    const merged = [...DEFAULT_EXAM_OPTIONS];
+    for (const name of adminNames) {
+      if (!merged.some(existing => matchesExamName(existing, name))) {
+        merged.push(name);
+      }
+    }
+    return merged;
   }, [examsList]);
 
   const executeLookup = async (cls: string, sec: string, exam: string, roll: string) => {
@@ -120,7 +122,6 @@ export default function PublicResultsPage() {
     setSearchedOnce(true);
 
     const targetRoll = normalizeRoll(roll);
-    const examLower = exam.toLowerCase();
 
     // 1. Find student in local/seed roster
     const matchedStudent = students.find(
@@ -138,12 +139,7 @@ export default function PublicResultsPage() {
     // 2. Gather from student's own marks array matching exam type
     if (matchedStudent && Array.isArray(matchedStudent.marks)) {
       for (const m of matchedStudent.marks) {
-        const mExam = String(m.examType || 'Half-Yearly').toLowerCase();
-        const matchesExam =
-          mExam === examLower ||
-          examLower.includes(mExam) ||
-          mExam.includes(examLower.replace(' examination', '').trim());
-        if (matchesExam) {
+        if (matchesExamName(m.examType || 'Half-Yearly', exam)) {
           subjectMap.set(m.subject, {
             subject: m.subject,
             marks: Number(m.marks) || 0,
@@ -161,12 +157,8 @@ export default function PublicResultsPage() {
         const parts = key.split('__');
         if (parts.length < 3) continue;
         const subj = parts[1];
-        const keyExam = parts[2].toLowerCase();
-        const matchesExam =
-          keyExam === examLower ||
-          examLower.includes(keyExam) ||
-          keyExam.includes(examLower.replace(' examination', '').trim());
-        if (matchesExam && entry?.scores && entry.scores[matchedStudent.id] !== undefined) {
+        const keyExam = parts[2];
+        if (matchesExamName(keyExam, exam) && entry?.scores && entry.scores[matchedStudent.id] !== undefined) {
           subjectMap.set(subj, {
             subject: subj,
             marks: Number(entry.scores[matchedStudent.id]) || 0,
@@ -204,13 +196,18 @@ export default function PublicResultsPage() {
     }
 
     const subjects = Array.from(subjectMap.values()).map(item => {
-      const pct = item.total > 0 ? parseFloat(((item.marks / item.total) * 100).toFixed(1)) : 0;
-      const gInfo = getGradeInfo(pct);
+      const gInfo = evaluateSubjectGrade({
+        marks: item.marks,
+        total: item.total,
+        examType: exam,
+      });
       return {
         subject: item.subject,
         marks: item.marks,
         total: item.total,
-        percentage: pct,
+        passMark: gInfo.passMark,
+        passed: gInfo.passed,
+        percentage: gInfo.percentage,
         grade: gInfo.grade,
         point: gInfo.point
       };
@@ -219,15 +216,24 @@ export default function PublicResultsPage() {
     const totalMarks = subjects.reduce((acc, s) => acc + s.total, 0);
     const totalObtained = subjects.reduce((acc, s) => acc + s.marks, 0);
     const overallPct = totalMarks > 0 ? parseFloat(((totalObtained / totalMarks) * 100).toFixed(1)) : 0;
-    const anyFailed = subjects.some(s => s.grade === 'F');
+    const anyFailed = subjects.some(s => !s.passed || s.grade === 'F');
     const avgGpa = anyFailed
       ? 0.0
       : parseFloat((subjects.reduce((acc, s) => acc + s.point, 0) / subjects.length).toFixed(2));
-    const overallGrade = anyFailed ? 'F' : getGradeInfo(overallPct).grade;
+    const overallGrade = anyFailed
+      ? 'F'
+      : evaluateSubjectGrade({ marks: overallPct, total: 100, examType: exam }).grade;
+
+    const showNextRoll = Boolean(
+      backendRes?.student?.showNextRoll || matchedStudent?.showNextRoll
+    );
+    const resolvedNextRoll = showNextRoll
+      ? (backendRes?.student?.nextRoll || matchedStudent?.nextRoll || null)
+      : null;
 
     setFoundTranscript({
-      studentName: matchedStudent?.name || backendRes?.studentName || `Student Roll ${roll}`,
-      studentId: matchedStudent?.id || backendRes?.studentId || `BIS-${cls}-${sec}-${roll}`,
+      studentName: matchedStudent?.name || backendRes?.student?.name || backendRes?.studentName || `Student Roll ${roll}`,
+      studentId: matchedStudent?.id || backendRes?.student?.id || backendRes?.studentId || `BIS-${cls}-${sec}-${roll}`,
       class: cls,
       section: sec,
       roll: matchedStudent?.roll || roll.trim().padStart(2, '0'),
@@ -238,7 +244,10 @@ export default function PublicResultsPage() {
       percentage: overallPct,
       gpa: avgGpa,
       overallGrade,
-      passed: !anyFailed
+      passed: !anyFailed,
+      nextRoll: resolvedNextRoll,
+      nextRollExam: backendRes?.student?.nextRollExam || matchedStudent?.nextRollExam || exam,
+      showNextRoll,
     });
   };
 
@@ -247,18 +256,12 @@ export default function PublicResultsPage() {
     executeLookup(selectedClass, selectedSection, selectedExam, rollNumber);
   };
 
-  const quickFillDemo = (cls: string, sec: string, exam: string, roll: string) => {
-    setSelectedClass(cls);
-    setSelectedSection(sec);
-    setSelectedExam(exam);
-    setRollNumber(roll);
-    executeLookup(cls, sec, exam, roll);
-  };
 
   return (
-    <div className="min-h-dvh bg-gradient-to-b from-emerald-50/60 via-slate-50 to-teal-50/40 dark:from-slate-950 dark:via-slate-950 dark:to-emerald-950/20 print:!bg-white print:!text-black text-slate-800 dark:text-slate-100 flex flex-col">
+    <div className="relative min-h-dvh bg-gradient-to-b from-emerald-50/60 via-slate-50 to-teal-50/40 dark:from-slate-950 dark:via-slate-950 dark:to-emerald-950/20 print:!bg-white print:!text-black text-slate-800 dark:text-slate-100 flex flex-col">
+      <FolkSideBorders variant="subpage" />
       {/* Top Gradient Green Header (Hidden on Print) */}
-      <header className="bg-gradient-to-r from-emerald-950 via-emerald-800 to-teal-700 text-white py-3.5 px-4 sm:px-6 shadow-md print:hidden">
+      <header className="relative z-20 bg-gradient-to-r from-emerald-950 via-emerald-800 to-teal-700 text-white py-3.5 px-4 sm:px-6 shadow-md print:hidden">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-3">
             <img src="/school_logo.jpeg" alt="Logo" className="w-10 h-10 object-contain bg-white rounded-full p-0.5 shadow" />
@@ -395,39 +398,6 @@ export default function PublicResultsPage() {
               </button>
             </div>
           </form>
-
-          {/* Quick Demo Lookup Chips */}
-          <div className="pt-3 border-t border-emerald-100 dark:border-slate-800 flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-500">
-            <span className="font-bold text-emerald-700 dark:text-emerald-400">Quick Sample Check:</span>
-            <button
-              type="button"
-              onClick={() => quickFillDemo('10', 'A', 'Half-Yearly', '01')}
-              className="px-2.5 py-1 rounded-lg bg-emerald-50/80 dark:bg-slate-800 hover:bg-emerald-100 dark:hover:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200/70 dark:border-slate-700 font-semibold transition"
-            >
-              Class 10-A • Roll 01 (Rahim)
-            </button>
-            <button
-              type="button"
-              onClick={() => quickFillDemo('10', 'A', 'Half-Yearly', '02')}
-              className="px-2.5 py-1 rounded-lg bg-emerald-50/80 dark:bg-slate-800 hover:bg-emerald-100 dark:hover:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200/70 dark:border-slate-700 font-semibold transition"
-            >
-              Class 10-A • Roll 02 (Fatima)
-            </button>
-            <button
-              type="button"
-              onClick={() => quickFillDemo('10', 'B', 'Half-Yearly', '03')}
-              className="px-2.5 py-1 rounded-lg bg-emerald-50/80 dark:bg-slate-800 hover:bg-emerald-100 dark:hover:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200/70 dark:border-slate-700 font-semibold transition"
-            >
-              Class 10-B • Roll 03 (Tanvir)
-            </button>
-            <button
-              type="button"
-              onClick={() => quickFillDemo('4', 'B', 'Half-Yearly', '07')}
-              className="px-2.5 py-1 rounded-lg bg-emerald-50/80 dark:bg-slate-800 hover:bg-emerald-100 dark:hover:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200/70 dark:border-slate-700 font-semibold transition"
-            >
-              Class 4-B • Roll 07 (Tasnim)
-            </button>
-          </div>
         </section>
 
         {/* Search Output Section */}
@@ -500,6 +470,11 @@ export default function PublicResultsPage() {
                 <div>
                   <span className="text-[10px] uppercase font-bold text-slate-400 block">Roll Number</span>
                   <span className="font-mono font-bold">{foundTranscript.roll}</span>
+                  {foundTranscript.showNextRoll && foundTranscript.nextRoll && (
+                    <span className="mt-1 inline-block px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
+                      New Class Roll: {foundTranscript.nextRoll} (Active on Upgrade)
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -555,7 +530,10 @@ export default function PublicResultsPage() {
                       <tr key={sub.subject} className="hover:bg-emerald-50/40 dark:hover:bg-slate-800/40">
                         <td data-label="Sl" className="px-4 py-3 text-center font-semibold text-slate-500">{i + 1}</td>
                         <td data-label="Subject Name" className="px-4 py-3 font-bold text-slate-800 dark:text-slate-100">{sub.subject}</td>
-                        <td data-label="Full Marks" className="px-4 py-3 text-center font-mono text-slate-500">{sub.total}</td>
+                        <td data-label="Full Marks" className="px-4 py-3 text-center font-mono text-slate-500">
+                          <div>{sub.total}</div>
+                          <div className="text-[10px] text-slate-400">Pass: {sub.passMark}</div>
+                        </td>
                         <td data-label="Obtained Marks" className="px-4 py-3 text-center font-mono font-bold text-slate-900 dark:text-slate-100">{sub.marks}</td>
                         <td data-label="Percentage" className="px-4 py-3 text-center font-mono">{sub.percentage}%</td>
                         <td data-label="Grade" className="px-4 py-3 text-center">

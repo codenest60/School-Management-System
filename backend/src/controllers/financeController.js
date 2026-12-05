@@ -5,10 +5,289 @@ const ExamFee = require('../models/ExamFee');
 const Payment = require('../models/Payment');
 const Expense = require('../models/Expense');
 const Student = require('../models/Student');
+const AcademicClass = require('../models/AcademicClass');
 const AuditLog = require('../models/AuditLog');
 const runtimeStore = require('../config/runtimeStore');
 
 const VALID_PAYMENT_METHODS = ['Cash', 'bKash', 'Nagad', 'Bank', 'Card'];
+const PUBLIC_PAYMENT_METHODS = ['bKash', 'Nagad', 'Card', 'Bank'];
+
+function computeFeeRowTotalServer(row) {
+  if (!row) return 0;
+  const baseTuition = Math.max(0, Number(row.tuition) || 0);
+  if (Array.isArray(row.customFees)) {
+    const customSum = row.customFees.reduce((sum, cf) => sum + Math.max(0, Number(cf?.amount) || 0), 0);
+    return baseTuition + customSum;
+  }
+  const legacyExtras =
+    (Number(row.transport) || 0) +
+    (Number(row.computer) || 0) +
+    (Number(row.lab) || 0) +
+    (Number(row.other) || 0);
+  return Math.max(Number(row.total) || 0, baseTuition + legacyExtras) || 2000;
+}
+
+function getStudentMonthlyFeeServer(studentClass, feeStructures) {
+  const clsStr = String(studentClass || '').trim();
+  const exact = feeStructures.find(
+    f =>
+      String(f.classId || '') === clsStr ||
+      String(f.key || '') === `class-${clsStr}` ||
+      String(f.classGroup || '').toLowerCase() === `class ${clsStr}`.toLowerCase()
+  );
+  if (exact) return computeFeeRowTotalServer(exact);
+
+  const num = parseInt(clsStr, 10);
+  if (!Number.isNaN(num)) {
+    const groupRow = feeStructures.find(f => {
+      const grp = String(f.classGroup || '').toLowerCase();
+      if (num >= 1 && num <= 5 && grp.includes('1 - 5')) return true;
+      if (num >= 6 && num <= 8 && grp.includes('6 - 8')) return true;
+      if (num >= 9 && num <= 10 && grp.includes('9 - 10')) return true;
+      return false;
+    });
+    if (groupRow) return computeFeeRowTotalServer(groupRow);
+  }
+  return 2000;
+}
+
+function collectStudentPaidState(payments, studentId, academicYear = '2026') {
+  const paidMonthsSet = new Set();
+  const paidExamsSet = new Set();
+  const matching = (payments || []).filter(p => {
+    const sameStu = String(p.studentId) === String(studentId);
+    const sameYear = String(p.academicYear || '2026') === String(academicYear || '2026');
+    const notVoid = p.status !== 'Voided';
+    return sameStu && sameYear && notVoid;
+  });
+
+  matching.forEach(p => {
+    if (Array.isArray(p.paidMonths)) {
+      p.paidMonths.forEach(m => paidMonthsSet.add(String(m).trim()));
+    }
+    if (Array.isArray(p.paidExams)) {
+      p.paidExams.forEach(e => paidExamsSet.add(String(e).trim()));
+    }
+  });
+
+  return {
+    paidMonths: Array.from(paidMonthsSet),
+    paidExams: Array.from(paidExamsSet),
+    receipts: matching.map(p => ({
+      receiptNo: p.receiptNo,
+      amount: p.amount,
+      method: p.method,
+      date: p.date,
+      paymentDateIso: p.paymentDateIso,
+      paidMonths: p.paidMonths || [],
+      paidExams: p.paidExams || [],
+      anyAmount: p.anyAmount || 0,
+      anyNote: p.anyNote || '',
+      securityCode: p.securityCode,
+      items: p.items || []
+    }))
+  };
+}
+
+async function persistPaymentRecord(req, params) {
+  const {
+    invoiceId,
+    studentId,
+    studentName,
+    cls,
+    roll,
+    parsedBase,
+    parsedFine = 0,
+    parsedDiscount = 0,
+    method,
+    trimmedTrxId = '',
+    remarks = '',
+    items,
+    paidMonths = [],
+    paidExams = [],
+    parsedAnyAmount = 0,
+    anyNote = '',
+    academicYear = '2026',
+    paymentDateIso,
+    receivedBy,
+    createdByUserId,
+    auditAction = 'PAYMENT_COLLECTED'
+  } = params;
+
+  const serverNetAmount = parsedBase + parsedFine - parsedDiscount;
+  if (serverNetAmount <= 0) {
+    return { status: 400, error: 'Net payable amount after discount must be greater than zero' };
+  }
+
+  const isBoxPayment =
+    (Array.isArray(paidMonths) && paidMonths.length > 0) ||
+    (Array.isArray(paidExams) && paidExams.length > 0) ||
+    parsedAnyAmount > 0;
+
+  if (!isBoxPayment && method !== 'Cash' && trimmedTrxId.length > 0 && trimmedTrxId.length < 4) {
+    return {
+      status: 400,
+      error: `Transaction ID must be at least 4 characters for ${method} payments`
+    };
+  }
+
+  const dbOk = runtimeStore.isDbConnected();
+
+  if (trimmedTrxId) {
+    const existingTrx = dbOk
+      ? await Payment.findOne({ trxId: trimmedTrxId }).lean()
+      : runtimeStore.payments.find(p => p.trxId && p.trxId.toLowerCase() === trimmedTrxId.toLowerCase());
+    if (existingTrx) {
+      return {
+        status: 409,
+        error: `Duplicate Transaction ID "${trimmedTrxId}" detected. This payment has already been recorded.`
+      };
+    }
+  }
+
+  let dbInv = null;
+  if (dbOk && !isBoxPayment) {
+    if (invoiceId) dbInv = await FeeInvoice.findOne({ invoiceId });
+    if (!dbInv) dbInv = await FeeInvoice.findOne({ studentId });
+  }
+  const runtimeInv = !isBoxPayment
+    ? runtimeStore.invoices.find(
+        i => (invoiceId && i.invoiceId === invoiceId) || i.studentId === studentId
+      )
+    : null;
+  const targetInv = dbOk ? dbInv : runtimeInv;
+
+  if (targetInv && !isBoxPayment) {
+    if ((targetInv.dueAmount || 0) <= 0) {
+      return { status: 400, error: `Invoice ${targetInv.invoiceId} has no remaining due balance` };
+    }
+    if (parsedBase > targetInv.dueAmount) {
+      return {
+        status: 400,
+        error: `Base payment (৳${parsedBase.toLocaleString()}) exceeds remaining due balance (৳${targetInv.dueAmount.toLocaleString()})`
+      };
+    }
+  }
+
+  const receiptNo = `REC-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}`;
+  const securityCode = String(crypto.randomInt(10000000, 100000000));
+  const dateStr = new Date().toLocaleString('en-US', {
+    timeZone: 'Asia/Dhaka',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+  const todayIso = paymentDateIso || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+  const finalTrxId = trimmedTrxId || `${method.toUpperCase()}-${securityCode}`;
+
+  const integrityHash = runtimeStore.computeIntegrityHash({
+    receiptNo,
+    securityCode,
+    invoiceId: invoiceId || targetInv?.invoiceId || 'DIRECT',
+    studentId,
+    baseAmount: parsedBase,
+    netAmount: serverNetAmount,
+    trxId: finalTrxId,
+    createdByUserId
+  });
+
+  const newDue = targetInv ? Math.max(0, (targetInv.dueAmount || 0) - parsedBase) : 0;
+  const resolvedInvoiceId = invoiceId || targetInv?.invoiceId || `INV-${academicYear}-${studentId.slice(-3)}`;
+
+  const paymentPayload = {
+    receiptNo,
+    securityCode,
+    invoiceId: resolvedInvoiceId,
+    studentId,
+    studentName,
+    class: cls || targetInv?.class || 'Class 10',
+    roll: roll || targetInv?.roll || '01',
+    baseAmount: parsedBase,
+    lateFine: parsedFine,
+    discount: parsedDiscount,
+    amount: serverNetAmount,
+    method,
+    trxId: finalTrxId,
+    date: dateStr,
+    paymentDateIso: todayIso,
+    academicYear: String(academicYear || '2026'),
+    paidMonths: Array.isArray(paidMonths) ? paidMonths.map(String) : [],
+    paidExams: Array.isArray(paidExams) ? paidExams.map(String) : [],
+    anyAmount: parsedAnyAmount,
+    anyNote: typeof anyNote === 'string' ? anyNote.trim().slice(0, 200) : '',
+    remarks: typeof remarks === 'string' ? remarks.slice(0, 300) : '',
+    receivedBy,
+    createdByUserId,
+    integrityHash,
+    status: 'Confirmed',
+    items: Array.isArray(items) && items.length > 0
+      ? items
+      : targetInv?.items || [{ name: 'Tuition Fee', amount: parsedBase }],
+    dueRemaining: newDue
+  };
+
+  if (dbOk) {
+    await Payment.create(paymentPayload);
+
+    if (dbInv) {
+      dbInv.paidAmount += parsedBase;
+      dbInv.dueAmount = Math.max(0, dbInv.totalAmount - dbInv.paidAmount);
+      dbInv.status = dbInv.dueAmount === 0 ? 'paid' : 'partial';
+      dbInv.lastPaymentDate = todayIso;
+      await dbInv.save();
+    } else {
+      const invTotal = Array.isArray(items) && items.length > 0
+        ? items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0)
+        : parsedBase;
+      const safeTotal = Math.max(invTotal, parsedBase);
+      const dueAmt = Math.max(0, safeTotal - parsedBase);
+      await FeeInvoice.create({
+        invoiceId: resolvedInvoiceId,
+        studentId,
+        studentName,
+        class: cls || 'Class 10',
+        section: 'A',
+        roll: roll || '01',
+        month: new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' }),
+        items: items || [{ name: 'Tuition Fee', amount: safeTotal }],
+        totalAmount: safeTotal,
+        paidAmount: parsedBase,
+        dueAmount: dueAmt,
+        status: dueAmt === 0 ? 'paid' : 'partial',
+        dueDate: todayIso,
+        lastPaymentDate: todayIso
+      }).catch(() => {});
+    }
+
+    if (newDue === 0) {
+      await Student.findOneAndUpdate({ id: studentId }, { $set: { feeStatus: 'paid' } });
+    }
+  }
+
+  runtimeStore.payments.unshift(paymentPayload);
+  if (runtimeInv) {
+    runtimeInv.paidAmount = (runtimeInv.paidAmount || 0) + parsedBase;
+    runtimeInv.dueAmount = Math.max(0, (runtimeInv.totalAmount || 0) - runtimeInv.paidAmount);
+    runtimeInv.status = runtimeInv.dueAmount === 0 ? 'paid' : 'partial';
+    runtimeInv.lastPaymentDate = todayIso;
+  }
+  if (newDue === 0) {
+    const st = runtimeStore.students.find(s => s.id === studentId);
+    if (st) st.feeStatus = 'paid';
+  }
+
+  await recordFinanceAudit(
+    req,
+    auditAction,
+    'Payment',
+    receiptNo,
+    `Collected ৳${serverNetAmount} (Base ৳${parsedBase}) from ${studentName} (${studentId}) via ${method} [${finalTrxId}]`
+  );
+
+  return { status: 201, data: paymentPayload };
+}
 const VALID_EXPENSE_CATEGORIES = [
   'Teacher Salaries',
   'Staff Salaries',
@@ -348,195 +627,256 @@ exports.createPayment = async (req, res) => {
       });
     }
 
-    const serverNetAmount = parsedBase + parsedFine - parsedDiscount;
-    if (serverNetAmount <= 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Net payable amount after discount must be greater than zero'
-      });
-    }
-
-    const trimmedTrxId = typeof trxId === 'string' ? trxId.trim() : '';
-    const isBoxPayment =
-      (Array.isArray(paidMonths) && paidMonths.length > 0) ||
-      (Array.isArray(paidExams) && paidExams.length > 0) ||
-      parsedAnyAmount > 0;
-
-    if (!isBoxPayment && method !== 'Cash' && trimmedTrxId.length > 0 && trimmedTrxId.length < 4) {
-      return res.status(400).json({
-        success: false,
-        message: `Transaction ID must be at least 4 characters for ${method} payments`
-      });
-    }
-
-    const dbOk = runtimeStore.isDbConnected();
-
-    if (trimmedTrxId) {
-      const existingTrx = dbOk
-        ? await Payment.findOne({ trxId: trimmedTrxId }).lean()
-        : runtimeStore.payments.find(p => p.trxId && p.trxId.toLowerCase() === trimmedTrxId.toLowerCase());
-      if (existingTrx) {
-        return res.status(409).json({
-          success: false,
-          message: `Duplicate Transaction ID "${trimmedTrxId}" detected. This payment has already been recorded.`
-        });
-      }
-    }
-
-    let dbInv = null;
-    if (dbOk && !isBoxPayment) {
-      if (invoiceId) {
-        dbInv = await FeeInvoice.findOne({ invoiceId });
-      }
-      if (!dbInv) {
-        dbInv = await FeeInvoice.findOne({ studentId });
-      }
-    }
-    const runtimeInv = !isBoxPayment
-      ? runtimeStore.invoices.find(
-          i => (invoiceId && i.invoiceId === invoiceId) || i.studentId === studentId
-        )
-      : null;
-    const targetInv = dbOk ? dbInv : runtimeInv;
-
-    if (targetInv && !isBoxPayment) {
-      if ((targetInv.dueAmount || 0) <= 0) {
-        return res.status(400).json({
-          success: false,
-          message: `Invoice ${targetInv.invoiceId} has no remaining due balance`
-        });
-      }
-      if (parsedBase > targetInv.dueAmount) {
-        return res.status(400).json({
-          success: false,
-          message: `Base payment (৳${parsedBase.toLocaleString()}) exceeds remaining due balance (৳${targetInv.dueAmount.toLocaleString()})`
-        });
-      }
-    }
-
-    const receiptNo = `REC-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}`;
-    const securityCode = String(crypto.randomInt(10000000, 100000000));
     const receivedBy = req.user?.name
       ? `${req.user.name} (${req.user.role})`
       : (req.body.receivedBy || 'Authorized Accountant');
     const createdByUserId = req.user?.userId || req.user?.id || 'system';
-    const dateStr = new Date().toLocaleString('en-US', {
-      timeZone: 'Asia/Dhaka',
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-    const todayIso = paymentDateIso || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
-    const finalTrxId =
-      trimmedTrxId || `${method.toUpperCase()}-${securityCode}`;
 
-    const integrityHash = runtimeStore.computeIntegrityHash({
-      receiptNo,
-      securityCode,
-      invoiceId: invoiceId || targetInv?.invoiceId || 'DIRECT',
-      studentId,
-      baseAmount: parsedBase,
-      netAmount: serverNetAmount,
-      trxId: finalTrxId,
-      createdByUserId
-    });
-
-    const newDue = targetInv ? Math.max(0, (targetInv.dueAmount || 0) - parsedBase) : 0;
-    const resolvedInvoiceId = invoiceId || targetInv?.invoiceId || `INV-${academicYear}-${studentId.slice(-3)}`;
-
-    const paymentPayload = {
-      receiptNo,
-      securityCode,
-      invoiceId: resolvedInvoiceId,
+    const outcome = await persistPaymentRecord(req, {
+      invoiceId,
       studentId,
       studentName,
-      class: cls || targetInv?.class || 'Class 10',
-      roll: roll || targetInv?.roll || '01',
-      baseAmount: parsedBase,
-      lateFine: parsedFine,
-      discount: parsedDiscount,
-      amount: serverNetAmount,
+      cls,
+      roll,
+      parsedBase,
+      parsedFine,
+      parsedDiscount,
       method,
-      trxId: finalTrxId,
-      date: dateStr,
-      paymentDateIso: todayIso,
-      academicYear: String(academicYear || '2026'),
-      paidMonths: Array.isArray(paidMonths) ? paidMonths.map(String) : [],
-      paidExams: Array.isArray(paidExams) ? paidExams.map(String) : [],
-      anyAmount: parsedAnyAmount,
-      anyNote: typeof anyNote === 'string' ? anyNote.trim().slice(0, 200) : '',
-      remarks: typeof remarks === 'string' ? remarks.slice(0, 300) : '',
+      trimmedTrxId: typeof trxId === 'string' ? trxId.trim() : '',
+      remarks,
+      items,
+      paidMonths,
+      paidExams,
+      parsedAnyAmount,
+      anyNote,
+      academicYear,
+      paymentDateIso,
       receivedBy,
       createdByUserId,
-      integrityHash,
-      status: 'Confirmed',
-      items: Array.isArray(items) && items.length > 0
-        ? items
-        : targetInv?.items || [{ name: 'Tuition Fee', amount: parsedBase }],
-      dueRemaining: newDue
-    };
+      auditAction: 'PAYMENT_COLLECTED'
+    });
 
-    if (dbOk) {
-      await Payment.create(paymentPayload);
+    if (outcome.error) {
+      return res.status(outcome.status).json({ success: false, message: outcome.error });
+    }
+    res.status(201).json({ success: true, data: outcome.data });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
 
-      if (dbInv) {
-        dbInv.paidAmount += parsedBase;
-        dbInv.dueAmount = Math.max(0, dbInv.totalAmount - dbInv.paidAmount);
-        dbInv.status = dbInv.dueAmount === 0 ? 'paid' : 'partial';
-        dbInv.lastPaymentDate = todayIso;
-        await dbInv.save();
-      } else {
-        const invTotal = Array.isArray(items) && items.length > 0
-          ? items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0)
-          : parsedBase;
-        const safeTotal = Math.max(invTotal, parsedBase);
-        const dueAmt = Math.max(0, safeTotal - parsedBase);
-        await FeeInvoice.create({
-          invoiceId: resolvedInvoiceId,
-          studentId,
-          studentName,
-          class: cls || 'Class 10',
-          section: 'A',
-          roll: roll || '01',
-          month: new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' }),
-          items: items || [{ name: 'Tuition Fee', amount: safeTotal }],
-          totalAmount: safeTotal,
-          paidAmount: parsedBase,
-          dueAmount: dueAmt,
-          status: dueAmt === 0 ? 'paid' : 'partial',
-          dueDate: todayIso,
-          lastPaymentDate: todayIso
-        }).catch(() => {});
+exports.getPublicFeeOptions = async (req, res) => {
+  try {
+    const dbOk = runtimeStore.isDbConnected();
+    const [rawStudents, rawStructures, rawExamFees, rawClasses] = dbOk
+      ? await Promise.all([
+          Student.find({ status: { $ne: 'Graduated' } }).select('id name class section roll academicYear feeStatus -_id').sort({ class: 1, section: 1, roll: 1 }).lean(),
+          FeeStructure.find().sort({ order: 1, createdAt: 1 }).lean(),
+          ExamFee.find({ isActive: { $ne: false } }).sort({ order: 1, createdAt: 1 }).lean(),
+          AcademicClass.find().sort({ order: 1, classId: 1 }).lean()
+        ])
+      : [
+          runtimeStore.students || [],
+          runtimeStore.feeStructures || [],
+          (runtimeStore.examFees || []).filter(e => e.isActive !== false),
+          runtimeStore.classes || []
+        ];
+
+    const safeStudents = (rawStudents || []).map(s => ({
+      id: s.id,
+      name: s.name,
+      class: String(s.class || ''),
+      section: String(s.section || ''),
+      roll: String(s.roll || ''),
+      academicYear: String(s.academicYear || '2026'),
+      feeStatus: s.feeStatus || 'pending'
+    }));
+
+    const classes = (rawClasses && rawClasses.length > 0)
+      ? rawClasses.map(c => ({ classId: String(c.classId), name: c.name, sections: c.sections || ['A', 'B'] }))
+      : Array.from({ length: 10 }, (_, idx) => ({
+          classId: String(idx + 1),
+          name: `Class ${idx + 1}`,
+          sections: ['A', 'B']
+        }));
+
+    res.json({
+      success: true,
+      data: {
+        students: safeStudents,
+        feeStructures: rawStructures || [],
+        examFees: rawExamFees || [],
+        classes
       }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
 
-      if (newDue === 0) {
-        await Student.findOneAndUpdate({ id: studentId }, { $set: { feeStatus: 'paid' } });
+exports.getPublicStudentFeeStatus = async (req, res) => {
+  try {
+    const studentId = String(req.query.studentId || '').trim();
+    const academicYear = String(req.query.academicYear || '2026').trim();
+    if (!studentId) {
+      return res.status(400).json({ success: false, message: 'studentId is required' });
+    }
+
+    const dbOk = runtimeStore.isDbConnected();
+    const payments = dbOk
+      ? await Payment.find({ studentId, status: { $ne: 'Voided' } }).sort({ createdAt: -1 }).lean()
+      : runtimeStore.payments || [];
+
+    const state = collectStudentPaidState(payments, studentId, academicYear);
+    res.json({
+      success: true,
+      data: {
+        studentId,
+        academicYear,
+        ...state
       }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+exports.createPublicPayment = async (req, res) => {
+  try {
+    const {
+      studentId,
+      academicYear = '2026',
+      paidMonths = [],
+      paidExams = [],
+      anyAmount = 0,
+      anyNote = '',
+      method = 'bKash',
+      trxId = '',
+      payerPhone = ''
+    } = req.body;
+
+    if (!studentId) {
+      return res.status(400).json({ success: false, message: 'Please select a student first.' });
     }
 
-    runtimeStore.payments.unshift(paymentPayload);
-    if (runtimeInv) {
-      runtimeInv.paidAmount = (runtimeInv.paidAmount || 0) + parsedBase;
-      runtimeInv.dueAmount = Math.max(0, (runtimeInv.totalAmount || 0) - runtimeInv.paidAmount);
-      runtimeInv.status = runtimeInv.dueAmount === 0 ? 'paid' : 'partial';
-      runtimeInv.lastPaymentDate = todayIso;
-    }
-    if (newDue === 0) {
-      const st = runtimeStore.students.find(s => s.id === studentId);
-      if (st) st.feeStatus = 'paid';
+    if (!PUBLIC_PAYMENT_METHODS.includes(method)) {
+      return res.status(400).json({
+        success: false,
+        message: `Online payment method must be one of: ${PUBLIC_PAYMENT_METHODS.join(', ')}`
+      });
     }
 
-    await recordFinanceAudit(
-      req,
-      'PAYMENT_COLLECTED',
-      'Payment',
-      receiptNo,
-      `Collected ৳${serverNetAmount} (Base ৳${parsedBase}) from ${studentName} (${studentId}) via ${method} [${finalTrxId}]`
+    const dbOk = runtimeStore.isDbConnected();
+    const student = dbOk
+      ? await Student.findOne({ id: studentId }).lean()
+      : (runtimeStore.students || []).find(s => String(s.id) === String(studentId));
+
+    if (!student) {
+      return res.status(404).json({ success: false, message: 'Selected student record not found.' });
+    }
+
+    const [feeStructures, examFees, existingPayments] = dbOk
+      ? await Promise.all([
+          FeeStructure.find().lean(),
+          ExamFee.find({ isActive: { $ne: false } }).lean(),
+          Payment.find({ studentId, status: { $ne: 'Voided' } }).lean()
+        ])
+      : [
+          runtimeStore.feeStructures || [],
+          (runtimeStore.examFees || []).filter(e => e.isActive !== false),
+          runtimeStore.payments || []
+        ];
+
+    const paidState = collectStudentPaidState(existingPayments, student.id, academicYear);
+    const alreadyPaidMonths = new Set(paidState.paidMonths.map(m => m.toLowerCase()));
+    const alreadyPaidExams = new Set(paidState.paidExams.map(e => e.toLowerCase()));
+
+    const cleanMonths = Array.isArray(paidMonths)
+      ? Array.from(new Set(paidMonths.map(m => String(m).trim()).filter(Boolean)))
+      : [];
+    const unpaidRequestedMonths = cleanMonths.filter(m => !alreadyPaidMonths.has(m.toLowerCase()));
+
+    const cleanExams = Array.isArray(paidExams)
+      ? Array.from(new Set(paidExams.map(e => String(e).trim()).filter(Boolean)))
+      : [];
+    const unpaidRequestedExams = cleanExams.filter(e => !alreadyPaidExams.has(e.toLowerCase()));
+
+    const monthlyRate = getStudentMonthlyFeeServer(student.class, feeStructures);
+    const monthTotal = unpaidRequestedMonths.length * monthlyRate;
+
+    const studentClassStr = String(student.class || '').trim();
+    const activeClassExamFees = (examFees || []).filter(
+      ex =>
+        ex.isActive !== false &&
+        (String(ex.classId || '') === studentClassStr || String(ex.classId || '').toLowerCase() === 'all')
     );
 
-    res.status(201).json({ success: true, data: paymentPayload });
+    const matchedExamItems = [];
+    for (const reqExamName of unpaidRequestedExams) {
+      const lowerReq = reqExamName.toLowerCase();
+      const matched =
+        activeClassExamFees.find(
+          ex =>
+            String(ex.examName || '').toLowerCase() === lowerReq ||
+            String(ex.examType || '').toLowerCase() === lowerReq
+        ) ||
+        activeClassExamFees.find(ex => {
+          const exName = String(ex.examName || '').toLowerCase();
+          return exName.includes('annual') ? lowerReq.includes('annual') : lowerReq.includes('half');
+        });
+      if (matched) {
+        matchedExamItems.push({
+          label: matched.examName || reqExamName,
+          amount: Math.max(0, Number(matched.amount) || 0)
+        });
+      }
+    }
+
+    const examTotal = matchedExamItems.reduce((sum, item) => sum + item.amount, 0);
+    const cleanAnyAmount = Math.max(0, Math.round(Number(anyAmount) || 0));
+    const parsedBase = monthTotal + examTotal + cleanAnyAmount;
+
+    if (parsedBase <= 0 || parsedBase > 5000000) {
+      return res.status(400).json({
+        success: false,
+        message: 'Select at least one unpaid month, exam fee, or enter an amount to pay.'
+      });
+    }
+
+    const items = [];
+    unpaidRequestedMonths.forEach(m => items.push({ name: `Monthly Fee — ${m} ${academicYear}`, amount: monthlyRate }));
+    matchedExamItems.forEach(ex => items.push({ name: `${ex.label} Exam Fee`, amount: ex.amount }));
+    if (cleanAnyAmount > 0) {
+      items.push({ name: String(anyNote || 'Other / Misc Fee').trim() || 'Other / Misc Fee', amount: cleanAnyAmount });
+    }
+
+    const sanitizedPhone = String(payerPhone || '').trim();
+    const outcome = await persistPaymentRecord(req, {
+      studentId: student.id,
+      studentName: student.name,
+      cls: `Class ${student.class}`,
+      roll: student.roll,
+      parsedBase,
+      parsedFine: 0,
+      parsedDiscount: 0,
+      method,
+      trimmedTrxId: typeof trxId === 'string' ? trxId.trim() : '',
+      remarks: sanitizedPhone ? `Online Payment (${sanitizedPhone})` : 'Online Guardian Fee Payment',
+      items,
+      paidMonths: unpaidRequestedMonths,
+      paidExams: matchedExamItems.map(i => i.label),
+      parsedAnyAmount: cleanAnyAmount,
+      anyNote,
+      academicYear,
+      receivedBy: 'Online Payment Portal',
+      createdByUserId: sanitizedPhone ? `ONLINE:${sanitizedPhone.slice(-11)}` : 'ONLINE-PORTAL',
+      auditAction: 'ONLINE_PAYMENT_COLLECTED'
+    });
+
+    if (outcome.error) {
+      return res.status(outcome.status).json({ success: false, message: outcome.error });
+    }
+    res.status(201).json({ success: true, data: outcome.data });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
   }

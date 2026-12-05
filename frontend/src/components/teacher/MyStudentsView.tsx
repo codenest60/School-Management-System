@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Award, Eye, Search, ShieldAlert, Users } from 'lucide-react';
 import { api } from '@/lib/api';
+import { DEFAULT_EXAM_MAX_MARKS, normalizeExamKey } from '@/lib/examGrading';
 import TeacherDialog from './TeacherDialog';
 import {
   calculateNormalizedOutOf100,
@@ -23,9 +24,10 @@ interface MyStudentsViewProps {
 
 interface ConsolidatedSubjectMark {
   subject: string;
+  ct1: string;
   halfYearly: string;
+  ct2: string;
   annual: string;
-  ct: string;
   totalOutOf100: number | null;
   grade: string;
   point: string;
@@ -102,10 +104,11 @@ export default function MyStudentsView({
     const subjectMap = new Map<
       string,
       {
+        ct1: string;
         halfYearly: string;
+        ct2: string;
         annual: string;
-        ct: string;
-        maxMarks: { halfYearly: number; annual: number; ct: number };
+        maxMarks: { ct1: number; halfYearly: number; ct2: number; annual: number };
         remarks: string;
       }
     >();
@@ -113,53 +116,48 @@ export default function MyStudentsView({
     const ensureSubject = (subject: string) => {
       if (!subjectMap.has(subject)) {
         subjectMap.set(subject, {
+          ct1: '',
           halfYearly: '',
+          ct2: '',
           annual: '',
-          ct: '',
-          maxMarks: { halfYearly: 100, annual: 100, ct: 20 },
+          maxMarks: { ...DEFAULT_EXAM_MAX_MARKS },
           remarks: '',
         });
       }
       return subjectMap.get(subject)!;
     };
 
+    const assignExamEntry = (
+      subject: string,
+      examType: string | undefined,
+      marksVal: unknown,
+      totalVal: unknown,
+      remarksVal?: string
+    ) => {
+      const entry = ensureSubject(subject);
+      const key = normalizeExamKey(examType);
+      if (key) {
+        entry[key] = String(marksVal ?? '');
+        if (totalVal) {
+          entry.maxMarks[key] = Number(totalVal) || DEFAULT_EXAM_MAX_MARKS[key];
+        }
+      }
+      if (remarksVal) entry.remarks = remarksVal;
+    };
+
     // 1. Seed marks from student.marks array
     if (Array.isArray(st.marks)) {
       for (const m of st.marks) {
         if (!m?.subject) continue;
-        const entry = ensureSubject(m.subject);
-        const typeLower = String(m.examType || '').toLowerCase();
-        if (typeLower.includes('half')) {
-          entry.halfYearly = String(m.marks ?? '');
-          if (m.total) entry.maxMarks.halfYearly = Number(m.total) || 100;
-        } else if (typeLower.includes('annual')) {
-          entry.annual = String(m.marks ?? '');
-          if (m.total) entry.maxMarks.annual = Number(m.total) || 100;
-        } else if (typeLower.includes('class test') || typeLower === 'ct') {
-          entry.ct = String(m.marks ?? '');
-          if (m.total) entry.maxMarks.ct = Number(m.total) || 20;
-        }
-        if (m.remarks) entry.remarks = m.remarks;
+        assignExamEntry(m.subject, m.examType, m.marks, m.total, m.remarks);
       }
     }
 
     // 2. Merge remote ExamResult docs from MongoDB
     for (const doc of studentRemoteResults) {
-      const typeLower = String(doc.examType || '').toLowerCase();
       for (const sub of doc.subjects || []) {
         if (!sub?.name) continue;
-        const entry = ensureSubject(sub.name);
-        if (typeLower.includes('half')) {
-          entry.halfYearly = String(sub.marks ?? '');
-          if (sub.total) entry.maxMarks.halfYearly = Number(sub.total) || 100;
-        } else if (typeLower.includes('annual')) {
-          entry.annual = String(sub.marks ?? '');
-          if (sub.total) entry.maxMarks.annual = Number(sub.total) || 100;
-        } else if (typeLower.includes('class test') || typeLower === 'ct') {
-          entry.ct = String(sub.marks ?? '');
-          if (sub.total) entry.maxMarks.ct = Number(sub.total) || 20;
-        }
-        if (sub.remarks) entry.remarks = sub.remarks;
+        assignExamEntry(sub.name, doc.examType, sub.marks, sub.total, sub.remarks);
       }
     }
 
@@ -168,21 +166,25 @@ export default function MyStudentsView({
       try {
         const raw = localStorage.getItem('bornomala_teacher_excel_marks');
         if (raw) {
-          const store: Record<string, StoredExcelSubjectSheet> = JSON.parse(raw);
+          const store: Record<string, StoredExcelSubjectSheet & { rows?: Record<string, any> }> = JSON.parse(raw);
           for (const [key, sheet] of Object.entries(store)) {
             if (!key.startsWith(clsSecPrefix)) continue;
             const subject = key.slice(clsSecPrefix.length);
             const row = sheet?.rows?.[st.id];
             if (!row) continue;
             const entry = ensureSubject(subject);
-            if (row.halfYearly !== '') entry.halfYearly = row.halfYearly;
-            if (row.annual !== '') entry.annual = row.annual;
-            if (row.ct !== '') entry.ct = row.ct;
+            const ct1Val = row.ct1 ?? row.ct ?? '';
+            if (ct1Val !== '') entry.ct1 = String(ct1Val);
+            if (row.halfYearly !== undefined && row.halfYearly !== '') entry.halfYearly = String(row.halfYearly);
+            if (row.ct2 !== undefined && row.ct2 !== '') entry.ct2 = String(row.ct2);
+            if (row.annual !== undefined && row.annual !== '') entry.annual = String(row.annual);
             if (sheet.maxMarks) {
+              const rawMax = sheet.maxMarks as any;
               entry.maxMarks = {
-                halfYearly: Number(sheet.maxMarks.halfYearly) || 100,
-                annual: Number(sheet.maxMarks.annual) || 100,
-                ct: Number(sheet.maxMarks.ct) || 20,
+                ct1: Number(rawMax.ct1 ?? rawMax.ct) || 20,
+                halfYearly: Number(rawMax.halfYearly) || 100,
+                ct2: Number(rawMax.ct2) || 20,
+                annual: Number(rawMax.annual) || 100,
               };
             }
             if (row.remarks) entry.remarks = row.remarks;
@@ -195,16 +197,22 @@ export default function MyStudentsView({
 
     return Array.from(subjectMap.entries()).map(([subject, data]) => {
       const calc = calculateNormalizedOutOf100(
-        { halfYearly: data.halfYearly, annual: data.annual, ct: data.ct },
+        {
+          ct1: data.ct1,
+          halfYearly: data.halfYearly,
+          ct2: data.ct2,
+          annual: data.annual,
+        },
         data.maxMarks
       );
       const evalRes =
         calc.totalOutOf100 !== null ? getGradeEvaluation(calc.totalOutOf100) : null;
       return {
         subject,
+        ct1: data.ct1 !== '' ? `${data.ct1} / ${data.maxMarks.ct1}` : '—',
         halfYearly: data.halfYearly !== '' ? `${data.halfYearly} / ${data.maxMarks.halfYearly}` : '—',
+        ct2: data.ct2 !== '' ? `${data.ct2} / ${data.maxMarks.ct2}` : '—',
         annual: data.annual !== '' ? `${data.annual} / ${data.maxMarks.annual}` : '—',
-        ct: data.ct !== '' ? `${data.ct} / ${data.maxMarks.ct}` : '—',
         totalOutOf100: calc.totalOutOf100,
         grade: evalRes?.grade || '—',
         point: evalRes?.point || '—',
@@ -559,23 +567,24 @@ export default function MyStudentsView({
               aria-label={`All marks for ${marksModalStudent.name}`}
               className="responsive-table-wrap rounded-2xl border border-slate-200 dark:border-slate-700"
             >
-              <table className="responsive-stack-table w-full text-left text-xs min-w-[680px]">
+              <table className="responsive-stack-table w-full text-left text-xs min-w-[780px]">
                 <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border-b border-slate-200 dark:border-slate-700">
                   <tr>
                     <th scope="col" className="px-3.5 py-3">Subject</th>
-                    <th scope="col" className="px-3.5 py-3 text-center">Half Yearly</th>
-                    <th scope="col" className="px-3.5 py-3 text-center">Annual</th>
-                    <th scope="col" className="px-3.5 py-3 text-center">CT</th>
-                    <th scope="col" className="px-3.5 py-3 text-center">Total (/100)</th>
-                    <th scope="col" className="px-3.5 py-3 text-center">Grade</th>
-                    <th scope="col" className="px-3.5 py-3 text-center">GPA</th>
+                    <th scope="col" className="px-3 py-3 text-center">1st CT</th>
+                    <th scope="col" className="px-3 py-3 text-center">Half Yearly</th>
+                    <th scope="col" className="px-3 py-3 text-center">2nd CT</th>
+                    <th scope="col" className="px-3 py-3 text-center">Annual</th>
+                    <th scope="col" className="px-3 py-3 text-center">Final (/100)</th>
+                    <th scope="col" className="px-3 py-3 text-center">Grade</th>
+                    <th scope="col" className="px-3 py-3 text-center">GPA</th>
                     <th scope="col" className="px-3.5 py-3">Remarks</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {consolidatedMarksForModal.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="px-4 py-10 text-center text-slate-400">
+                      <td colSpan={9} className="px-4 py-10 text-center text-slate-400">
                         No marks recorded yet for {marksModalStudent.name}.
                       </td>
                     </tr>
@@ -585,22 +594,25 @@ export default function MyStudentsView({
                         <td data-label="Subject" className="px-3.5 py-3 font-bold text-slate-800 dark:text-slate-100">
                           {item.subject}
                         </td>
-                        <td data-label="Half Yearly" className="px-3.5 py-3 text-center font-mono">
+                        <td data-label="1st CT" className="px-3 py-3 text-center font-mono">
+                          {item.ct1}
+                        </td>
+                        <td data-label="Half Yearly" className="px-3 py-3 text-center font-mono">
                           {item.halfYearly}
                         </td>
-                        <td data-label="Annual" className="px-3.5 py-3 text-center font-mono">
+                        <td data-label="2nd CT" className="px-3 py-3 text-center font-mono">
+                          {item.ct2}
+                        </td>
+                        <td data-label="Annual" className="px-3 py-3 text-center font-mono">
                           {item.annual}
                         </td>
-                        <td data-label="CT" className="px-3.5 py-3 text-center font-mono">
-                          {item.ct}
-                        </td>
-                        <td data-label="Total (/100)" className="px-3.5 py-3 text-center font-mono font-extrabold text-indigo-700 dark:text-indigo-300">
+                        <td data-label="Final (/100)" className="px-3 py-3 text-center font-mono font-extrabold text-indigo-700 dark:text-indigo-300">
                           {item.totalOutOf100 !== null ? `${item.totalOutOf100.toFixed(2)} / 100` : '—'}
                         </td>
-                        <td data-label="Grade" className="px-3.5 py-3 text-center font-bold">
+                        <td data-label="Grade" className="px-3 py-3 text-center font-bold">
                           {item.grade}
                         </td>
-                        <td data-label="GPA" className="px-3.5 py-3 text-center font-mono font-bold">
+                        <td data-label="GPA" className="px-3 py-3 text-center font-mono font-bold">
                           {item.point}
                         </td>
                         <td data-label="Remarks" className="px-3.5 py-3 text-slate-600 dark:text-slate-300">

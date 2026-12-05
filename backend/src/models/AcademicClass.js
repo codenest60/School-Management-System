@@ -7,7 +7,8 @@ const academicClassSchema = new mongoose.Schema({
   totalStudents: { type: Number, default: 0 },
   classTeacher: { type: String },
   sectionTeachers: { type: mongoose.Schema.Types.Mixed, default: {} },
-  room: { type: String }
+  room: { type: String },
+  order: { type: Number, default: 100 }
 }, { timestamps: true });
 
 module.exports = mongoose.model('AcademicClass', academicClassSchema);
