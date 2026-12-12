@@ -170,7 +170,7 @@ export default function ExamRoutinePage() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         {/* Filter Bar (Gradient Green Theme) */}
         <section className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-emerald-200/80 dark:border-slate-800 border-b-4 border-b-emerald-600 p-4 sm:p-6 print:hidden">
           <form
@@ -187,11 +187,14 @@ export default function ExamRoutinePage() {
                 className="w-full px-3.5 py-2.5 rounded-xl border-2 border-emerald-500/80 dark:border-emerald-500 bg-white dark:bg-slate-800 text-sm font-medium text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-400"
               >
                 <option value="">-- ক্লাস নির্বাচন করুন --</option>
-                {classes.map(c => (
-                  <option key={c.classId} value={c.name}>
-                    {BN_CLASS_LABELS[String(c.classId)] || c.name}
-                  </option>
-                ))}
+                {classes.map(c => {
+                  const isDefaultNumeric = !c.name || c.name === `Class ${c.classId}`;
+                  return (
+                    <option key={c.classId} value={c.name}>
+                      {isDefaultNumeric ? (BN_CLASS_LABELS[String(c.classId)] || c.name) : c.name}
+                    </option>
+                  );
+                })}
               </select>
             </div>
 
@@ -247,34 +250,38 @@ export default function ExamRoutinePage() {
           <section className="bg-white dark:bg-slate-900 rounded-3xl border border-emerald-200 dark:border-slate-800 shadow-md overflow-hidden print:border-0 print:shadow-none print:rounded-none print:!bg-white print:!text-black">
             {/* Toolbar above Printable Sheet (Hidden on Print) */}
             <div className="px-5 sm:px-8 py-4 bg-gradient-to-r from-emerald-50 via-green-50/70 to-teal-50 dark:from-slate-800/90 dark:to-slate-800/70 border-b border-emerald-200/70 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 print:hidden">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 mr-1 font-bengali">সেকশন ফিল্টার:</span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedSection('all')}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                    selectedSection === 'all'
-                      ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm'
-                      : 'bg-white dark:bg-slate-900 border border-emerald-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-emerald-400'
-                  }`}
-                >
-                  All Sections
-                </button>
-                {availableSections.map(sec => (
+              {availableSections.length > 1 ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 mr-1 font-bengali">সেকশন ফিল্টার:</span>
                   <button
-                    key={sec}
                     type="button"
-                    onClick={() => setSelectedSection(sec)}
+                    onClick={() => setSelectedSection('all')}
                     className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                      selectedSection === sec
+                      selectedSection === 'all'
                         ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm'
                         : 'bg-white dark:bg-slate-900 border border-emerald-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-emerald-400'
                     }`}
                   >
-                    Section {sec}
+                    All Sections
                   </button>
-                ))}
-              </div>
+                  {availableSections.map(sec => (
+                    <button
+                      key={sec}
+                      type="button"
+                      onClick={() => setSelectedSection(sec)}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
+                        selectedSection === sec
+                          ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm'
+                          : 'bg-white dark:bg-slate-900 border border-emerald-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-emerald-400'
+                      }`}
+                    >
+                      Section {sec}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div />
+              )}
 
               <button
                 type="button"
@@ -307,7 +314,13 @@ export default function ExamRoutinePage() {
                   </span>
                   <span className="px-3.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 font-bold text-xs sm:text-sm">
                     {appliedFilter.className}
-                    {selectedSection !== 'all' ? ` • Section ${selectedSection}` : ' • All Sections'}
+                    {availableSections.length > 1
+                      ? selectedSection !== 'all'
+                        ? ` • Section ${selectedSection}`
+                        : ' • All Sections'
+                      : availableSections[0]
+                      ? ` • Section ${availableSections[0]}`
+                      : ''}
                   </span>
                 </div>
               </div>

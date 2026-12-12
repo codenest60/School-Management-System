@@ -22,11 +22,13 @@ import {
 } from '@/lib/api';
 import {
   MONTHS_OF_YEAR,
-  getClassExamFees,
+  getClassPeriodicFees,
   getDhakaCurrentDateParts,
+  getExpandedClassExamFees,
   getStudentMonthlyFee,
   getStudentPaidState,
   isExamFeePaidForStudent,
+  isPeriodicFeePaidForStudent,
   sortStudentsByClassAndRoll,
 } from '@/components/accountant/accountantUtils';
 import FolkSideBorders from '@/components/shared/FolkSideBorders';
@@ -54,6 +56,7 @@ export default function FeeStatusAndHistoryPage() {
   const [searchedStudent, setSearchedStudent] = useState<any | null>(null);
   const [remotePaidMonths, setRemotePaidMonths] = useState<string[]>([]);
   const [remotePaidExams, setRemotePaidExams] = useState<string[]>([]);
+  const [remotePaidCustomFees, setRemotePaidCustomFees] = useState<string[]>([]);
   const [remoteReceipts, setRemoteReceipts] = useState<any[]>([]);
   const [isSearching, setIsSearching] = useState<boolean>(false);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -171,12 +174,16 @@ export default function FeeStatusAndHistoryPage() {
       setRemotePaidExams(
         Array.isArray(statusRes.data.paidExams) ? statusRes.data.paidExams : []
       );
+      setRemotePaidCustomFees(
+        Array.isArray(statusRes.data.paidCustomFees) ? statusRes.data.paidCustomFees : []
+      );
       setRemoteReceipts(
         Array.isArray(statusRes.data.receipts) ? statusRes.data.receipts : []
       );
     } else {
       setRemotePaidMonths([]);
       setRemotePaidExams([]);
+      setRemotePaidCustomFees([]);
       setRemoteReceipts([]);
     }
 
@@ -189,16 +196,18 @@ export default function FeeStatusAndHistoryPage() {
         paidMonths: new Set<string>(),
         paidExams: new Set<string>(),
         paidExamKeys: new Set<string>(),
+        paidCustomFees: new Set<string>(),
       };
     }
     const syntheticPayment =
-      remotePaidMonths.length > 0 || remotePaidExams.length > 0
+      remotePaidMonths.length > 0 || remotePaidExams.length > 0 || remotePaidCustomFees.length > 0
         ? [
             {
               studentId: searchedStudent.id,
               academicYear,
               paidMonths: remotePaidMonths,
               paidExams: remotePaidExams,
+              paidCustomFees: remotePaidCustomFees,
             },
           ]
         : [];
@@ -207,7 +216,7 @@ export default function FeeStatusAndHistoryPage() {
       [...syntheticPayment, ...localPayments],
       academicYear
     );
-  }, [searchedStudent, remotePaidMonths, remotePaidExams, localPayments, academicYear]);
+  }, [searchedStudent, remotePaidMonths, remotePaidExams, remotePaidCustomFees, localPayments, academicYear]);
 
   // Combine unique payment receipts for history display
   const paymentHistoryList = useMemo(() => {
@@ -233,8 +242,13 @@ export default function FeeStatusAndHistoryPage() {
 
   const activeClassExams = useMemo(() => {
     if (!searchedStudent) return [];
-    return getClassExamFees(searchedStudent.class, examFees, false);
+    return getExpandedClassExamFees(searchedStudent.class, examFees);
   }, [searchedStudent, examFees]);
+
+  const activeClassPeriodic = useMemo(() => {
+    if (!searchedStudent) return [];
+    return getClassPeriodicFees(searchedStudent.class, feeStructures);
+  }, [searchedStudent, feeStructures]);
 
   const paidCount = MONTHS_OF_YEAR.filter(m => mergedPaidState.paidMonths.has(m)).length;
 
@@ -275,7 +289,7 @@ export default function FeeStatusAndHistoryPage() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
+      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
         {/* Search Filter Card */}
         <section className="bg-white dark:bg-slate-900 rounded-3xl border border-emerald-200 dark:border-emerald-900/60 border-t-4 border-t-emerald-600 shadow-lg shadow-emerald-950/5 p-5 sm:p-6 print:hidden">
           <div className="flex items-center gap-2.5 mb-4">
@@ -323,28 +337,30 @@ export default function FeeStatusAndHistoryPage() {
                 </select>
               </div>
 
-              <div>
-                <label
-                  htmlFor="fee-section-select"
-                  className="block text-xs font-bold text-emerald-900 dark:text-emerald-300 mb-1.5"
-                >
-                  Select Section (if any)
-                </label>
-                <select
-                  id="fee-section-select"
-                  name="section"
-                  value={selectedSection}
-                  onChange={e => setSelectedSection(e.target.value)}
-                  className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-emerald-200 dark:border-slate-700 bg-emerald-50/40 dark:bg-slate-800 text-sm font-semibold text-slate-800 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none"
-                >
-                  <option value="all">All Sections</option>
-                  {availableSections.map(sec => (
-                    <option key={sec} value={sec}>
-                      Section {sec}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {availableSections.length > 1 && (
+                <div>
+                  <label
+                    htmlFor="fee-section-select"
+                    className="block text-xs font-bold text-emerald-900 dark:text-emerald-300 mb-1.5"
+                  >
+                    Select Section (if any)
+                  </label>
+                  <select
+                    id="fee-section-select"
+                    name="section"
+                    value={selectedSection}
+                    onChange={e => setSelectedSection(e.target.value)}
+                    className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-emerald-200 dark:border-slate-700 bg-emerald-50/40 dark:bg-slate-800 text-sm font-semibold text-slate-800 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none"
+                  >
+                    <option value="all">All Sections</option>
+                    {availableSections.map(sec => (
+                      <option key={sec} value={sec}>
+                        Section {sec}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div>
                 <label
@@ -519,11 +535,11 @@ export default function FeeStatusAndHistoryPage() {
               </div>
             </section>
 
-            {/* Other Fee Boxes (Admin-Configured Exam Fees — Read-Only) */}
-            {activeClassExams.length > 0 && (
+            {/* Other Fee Boxes (Admin-Configured Exam & Periodic Fees — Read-Only) */}
+            {(activeClassExams.length > 0 || activeClassPeriodic.length > 0) && (
               <section className="bg-white dark:bg-slate-900 rounded-3xl border border-emerald-200 dark:border-emerald-900/60 p-5 sm:p-6 shadow-sm space-y-4">
                 <h2 className="text-sm sm:text-base font-extrabold text-emerald-900 dark:text-emerald-300 font-bengali">
-                  অন্যান্য ফি বক্স (Other Fee Boxes — Exam Fees)
+                  অন্যান্য ফি বক্স (Exam &amp; Periodic Fees)
                 </h2>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -559,6 +575,52 @@ export default function FeeStatusAndHistoryPage() {
                             }`}
                           >
                             ৳{examAmt.toLocaleString()}
+                          </p>
+                        </div>
+
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase inline-flex items-center gap-1 ${
+                            alreadyPaid
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-rose-100 text-rose-700 dark:bg-rose-900/60 dark:text-rose-300'
+                          }`}
+                        >
+                          {alreadyPaid && <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />}
+                          {alreadyPaid ? 'Paid' : 'Unpaid'}
+                        </span>
+                      </div>
+                    );
+                  })}
+
+                  {activeClassPeriodic.map((pf: any) => {
+                    const alreadyPaid = isPeriodicFeePaidForStudent(pf, mergedPaidState);
+                    return (
+                      <div
+                        key={pf.key}
+                        className={`p-4 rounded-2xl border-2 flex items-center justify-between gap-3 ${
+                          alreadyPaid
+                            ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500/80'
+                            : 'bg-rose-50/50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/60'
+                        }`}
+                      >
+                        <div>
+                          <p
+                            className={`text-sm font-extrabold ${
+                              alreadyPaid
+                                ? 'text-emerald-900 dark:text-emerald-200'
+                                : 'text-slate-800 dark:text-slate-100'
+                            }`}
+                          >
+                            {pf.label} <span className="text-[11px] font-semibold opacity-75">({pf.frequencyLabel})</span>
+                          </p>
+                          <p
+                            className={`text-xs font-bold ${
+                              alreadyPaid
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            ৳{Number(pf.amount || 0).toLocaleString()}
                           </p>
                         </div>
 

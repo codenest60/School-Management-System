@@ -13,8 +13,8 @@ interface FolkSideBordersProps {
 export default function FolkSideBorders({ variant = 'subpage' }: FolkSideBordersProps) {
   const gutterWidth =
     variant === 'home'
-      ? 'max(0px, max(7vw, calc((100vw - 1220px) / 2)))'
-      : 'max(0px, calc((100vw - 1152px) / 2))';
+      ? 'max(0px, calc((100% - min(86%, 1220px)) / 2))'
+      : 'max(0px, calc((100% - 1152px) / 2))';
 
   const patternStyle: React.CSSProperties = {
     width: gutterWidth,
@@ -28,12 +28,12 @@ export default function FolkSideBorders({ variant = 'subpage' }: FolkSideBorders
       <div
         aria-hidden="true"
         style={patternStyle}
-        className="pointer-events-none select-none fixed inset-y-0 left-0 z-[5] hidden lg:block print:hidden bg-white/75 dark:bg-slate-950/75 border-r border-slate-200/70 dark:border-slate-800/70 opacity-65 dark:opacity-25 bg-right-top"
+        className="pointer-events-none select-none fixed inset-y-0 left-0 z-0 hidden lg:block print:hidden bg-white/75 dark:bg-slate-950/75 border-r border-slate-200/70 dark:border-slate-800/70 opacity-65 dark:opacity-25 bg-right-top"
       />
       <div
         aria-hidden="true"
         style={patternStyle}
-        className="pointer-events-none select-none fixed inset-y-0 right-0 z-[5] hidden lg:block print:hidden bg-white/75 dark:bg-slate-950/75 border-l border-slate-200/70 dark:border-slate-800/70 opacity-65 dark:opacity-25 bg-left-top"
+        className="pointer-events-none select-none fixed inset-y-0 right-0 z-0 hidden lg:block print:hidden bg-white/75 dark:bg-slate-950/75 border-l border-slate-200/70 dark:border-slate-800/70 opacity-65 dark:opacity-25 bg-left-top"
       />
     </>
   );

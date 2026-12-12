@@ -5,7 +5,7 @@ import {
   UserPlus, Trash2, Search, School, Mail, Phone, Briefcase,
   DollarSign, Users, X, Check, Edit3
 } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, getSubjectsForClass } from '@/lib/api';
 import AppDialog from '@/components/shared/AppDialog';
 
 const STAFF_ROLE_PRESETS = [
@@ -26,13 +26,15 @@ interface TeachersStaffTabProps {
   setTeachers: React.Dispatch<React.SetStateAction<any[]>>;
   staff: any[];
   setStaff: React.Dispatch<React.SetStateAction<any[]>>;
+  subjects?: any[];
 }
 
 export default function TeachersStaffTab({
   teachers,
   setTeachers,
   staff,
-  setStaff
+  setStaff,
+  subjects = [],
 }: TeachersStaffTabProps) {
   const [filterType, setFilterType] = useState<'all' | 'teacher' | 'staff'>('all');
   const [search, setSearch] = useState('');
@@ -52,8 +54,11 @@ export default function TeachersStaffTab({
     experience: '3 Years',
     qualification: '',
     salary: '40000',
-    status: 'Active'
+    status: 'Active',
+    subjects: [] as string[],
   });
+
+  const allSchoolSubjectNames = getSubjectsForClass(subjects);
 
   const resetMemberForm = () => {
     setEditingTarget(null);
@@ -67,7 +72,8 @@ export default function TeachersStaffTab({
       experience: '3 Years',
       qualification: '',
       salary: '40000',
-      status: 'Active'
+      status: 'Active',
+      subjects: [],
     });
   };
 
@@ -91,7 +97,8 @@ export default function TeachersStaffTab({
       experience: member.experience || '3 Years',
       qualification: member.qualification || '',
       salary: String(member.salary ?? (category === 'Teacher' ? '40000' : '30000')),
-      status: member.status || 'Active'
+      status: member.status || 'Active',
+      subjects: Array.isArray(member.subjects) ? member.subjects : [],
     });
     setShowAddModal(true);
   };
@@ -163,7 +170,8 @@ export default function TeachersStaffTab({
           experience: newMember.experience.trim() || '2 Years',
           qualification: newMember.qualification.trim() || 'Masters',
           salary: Number(newMember.salary) || 40000,
-          status: newMember.status || 'Active'
+          status: newMember.status || 'Active',
+          subjects: newMember.subjects,
         };
         const res = await api.updateTeacherSecure(editingTarget.id, updatePayload);
         setIsSaving(false);
@@ -225,7 +233,7 @@ export default function TeachersStaffTab({
         avatarBg,
         salary: Number(newMember.salary) || 40000,
         joiningDate: new Date().toISOString().split('T')[0],
-        subjects: []
+        subjects: newMember.subjects
       };
       const res = await api.createTeacherSecure(payload);
       setIsSaving(false);
@@ -622,6 +630,41 @@ export default function TeachersStaffTab({
               </div>
             )}
           </div>
+
+          {newMember.memberType === 'Teacher' && allSchoolSubjectNames.length > 0 && (
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+              <label className="text-xs font-bold text-gray-600 dark:text-slate-300 block">
+                Teaching Subjects (Select from School Subjects)
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {allSchoolSubjectNames.map(subName => {
+                  const selected = newMember.subjects.includes(subName);
+                  return (
+                    <button
+                      key={subName}
+                      type="button"
+                      onClick={() =>
+                        setNewMember(prev => ({
+                          ...prev,
+                          subjects: selected
+                            ? prev.subjects.filter(s => s !== subName)
+                            : [...prev.subjects, subName],
+                        }))
+                      }
+                      className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1 transition ${
+                        selected
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                          : 'bg-white dark:bg-slate-900 text-gray-600 dark:text-slate-300 border-gray-200 dark:border-slate-700'
+                      }`}
+                    >
+                      {selected && <Check size={11} />}
+                      <span>{subName}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <button

@@ -23,15 +23,19 @@ import {
 } from 'lucide-react';
 import {
   api,
+  getClassDisplayName,
+  getSubjectsForClass,
   INITIAL_CLASSES,
   INITIAL_NOTICES,
   INITIAL_ROUTINE,
   INITIAL_STUDENTS,
+  INITIAL_SUBJECTS,
   INITIAL_TEACHERS,
   RoutinePeriod,
 } from '@/lib/api';
 import { getPortalPathForRole, clearStoredSession } from '@/components/shared/AutoLogoutBanner';
 import { getAuthSessionRaw } from '@/lib/authSession';
+import { useHistoryBackClose } from '@/lib/useUrlTab';
 import AttendanceView from '@/components/teacher/AttendanceView';
 import MarksEntryView from '@/components/teacher/MarksEntryView';
 import MyStudentsView from '@/components/teacher/MyStudentsView';
@@ -80,6 +84,7 @@ function TeacherPortalContent() {
   const [teachers, setTeachers] = useState<any[]>(INITIAL_TEACHERS);
   const [students, setStudents] = useState<any[]>(INITIAL_STUDENTS);
   const [classes, setClasses] = useState<any[]>(INITIAL_CLASSES);
+  const [subjects, setSubjects] = useState<any[]>(INITIAL_SUBJECTS);
   const [notices, setNotices] = useState<any[]>(INITIAL_NOTICES);
   const [routines, setRoutines] = useState<Record<string, RoutinePeriod[]>>(INITIAL_ROUTINE);
   const [savedAttendanceSheets, setSavedAttendanceSheets] = useState<
@@ -90,6 +95,22 @@ function TeacherPortalContent() {
   const [studentsInfoTarget, setStudentsInfoTarget] = useState<{ classId: string; section: string } | null>(null);
   const [meritRollTarget, setMeritRollTarget] = useState<{ classId: string; section: string } | null>(null);
   const [selectedNotice, setSelectedNotice] = useState<any | null>(null);
+
+  useHistoryBackClose(
+    Boolean(studentsInfoTarget),
+    () => setStudentsInfoTarget(null),
+    'teacher-students-info'
+  );
+  useHistoryBackClose(
+    Boolean(meritRollTarget),
+    () => setMeritRollTarget(null),
+    'teacher-merit-roll'
+  );
+  useHistoryBackClose(
+    Boolean(selectedNotice),
+    () => setSelectedNotice(null),
+    'teacher-notice-detail'
+  );
 
   // Routine tab sub-mode
   const [routineMode, setRoutineMode] = useState<'personal' | 'class'>('personal');
@@ -132,6 +153,8 @@ function TeacherPortalContent() {
         if (savedStudents) setStudents(JSON.parse(savedStudents));
         const savedClasses = localStorage.getItem('bornomala_classes');
         if (savedClasses) setClasses(JSON.parse(savedClasses));
+        const savedSubjects = localStorage.getItem('bornomala_subjects');
+        if (savedSubjects) setSubjects(JSON.parse(savedSubjects));
         const savedNotices = localStorage.getItem('bornomala_notices');
         if (savedNotices) setNotices(JSON.parse(savedNotices));
         const savedRoutines = localStorage.getItem('bornomala_routines');
@@ -144,10 +167,11 @@ function TeacherPortalContent() {
     }
 
     const syncTeacherData = async () => {
-      const [tchRes, stuRes, clsRes, ntcRes, rtnRes] = await Promise.all([
+      const [tchRes, stuRes, clsRes, subRes, ntcRes, rtnRes] = await Promise.all([
         api.getTeachersSecure(),
         api.getStudentsSecure(),
         api.getClassesSecure(),
+        api.getSubjectsSecure(),
         api.getNoticesSecure(),
         api.getRoutinesSecure(),
       ]);
@@ -160,6 +184,10 @@ function TeacherPortalContent() {
       }
       if (clsRes.ok && Array.isArray(clsRes.data) && clsRes.data.length > 0) {
         setClasses(clsRes.data);
+      }
+      if (subRes.ok && Array.isArray(subRes.data) && subRes.data.length > 0) {
+        setSubjects(subRes.data);
+        localStorage.setItem('bornomala_subjects', JSON.stringify(subRes.data));
       }
       if (ntcRes.ok && Array.isArray(ntcRes.data)) {
         setNotices(ntcRes.data);
@@ -502,7 +530,7 @@ function TeacherPortalContent() {
                         </div>
                         <div className="font-bold text-sm text-white">{item.subject}</div>
                         <div className="text-xs text-slate-300">
-                          Class {item.classId} - Section {item.section} &bull; {item.room}
+                          {item.className || getClassDisplayName(classes, item.classId)} - Section {item.section} &bull; {item.room}
                         </div>
                       </div>
                     ))}
@@ -655,6 +683,7 @@ function TeacherPortalContent() {
               classId={viewClassId}
               section={viewSection}
               defaultSubjects={activeCardForView?.subjects || teacher.subjects}
+              classSubjects={getSubjectsForClass(subjects, viewClassId)}
               isClassTeacher={Boolean(activeCardForView?.isClassTeacher)}
               teacher={teacher}
               students={students}
@@ -718,7 +747,7 @@ function TeacherPortalContent() {
                             )}
 
                             <h3 className="text-lg font-black text-slate-900 dark:text-slate-100 mt-2.5">
-                              Class {card.classId} - Section {card.section}
+                              {card.className || getClassDisplayName(classes, card.classId)} - Section {card.section}
                             </h3>
                             <p className="text-xs text-slate-500 dark:text-slate-400">
                               {card.room} &bull; {card.weeklyPeriods} Period{card.weeklyPeriods === 1 ? '' : 's'}/Week
@@ -863,11 +892,14 @@ function TeacherPortalContent() {
                           const [cb, sb = ''] = b.split('-');
                           return Number(ca) - Number(cb) || sa.localeCompare(sb);
                         })
-                        .map(k => (
-                          <option key={k} value={k}>
-                            Class {k.replace('-', ' - Section ')}
-                          </option>
-                        ))}
+                        .map(k => {
+                          const [cid, sec = 'A'] = k.split('-');
+                          return (
+                            <option key={k} value={k}>
+                              {getClassDisplayName(classes, cid)} - Section {sec}
+                            </option>
+                          );
+                        })}
                     </select>
                   )}
                 </div>
@@ -883,11 +915,15 @@ function TeacherPortalContent() {
                   <table className="responsive-stack-table w-full text-left text-xs min-w-[780px]">
                     <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-800">
                       <tr>
-                        <th scope="col" className="p-3.5 w-20">Period</th>
-                        <th scope="col" className="p-3.5 w-28">Time</th>
-                        {ROUTINE_DAYS.map(d => (
-                          <th scope="col" key={d.key} className="p-3.5">
-                            {d.short}
+                        <th scope="col" className="p-3.5 w-28">Day</th>
+                        {personalRoutineMatrix.map(row => (
+                          <th scope="col" key={row.period} className="p-3.5 min-w-[130px]">
+                            <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 block whitespace-nowrap">
+                              {row.time}
+                            </span>
+                            <span className="text-[10px] font-semibold text-slate-400 block mt-0.5">
+                              P-{row.period}
+                            </span>
                           </th>
                         ))}
                       </tr>
@@ -895,23 +931,20 @@ function TeacherPortalContent() {
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {personalRoutineMatrix.length === 0 ? (
                         <tr>
-                          <td colSpan={8} className="p-10 text-center text-slate-400">
+                          <td colSpan={personalRoutineMatrix.length + 1} className="p-10 text-center text-slate-400">
                             No teaching slots assigned to {teacher.name} in the Admin routine yet.
                           </td>
                         </tr>
                       ) : (
-                        personalRoutineMatrix.map(row => (
-                          <tr key={row.period} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
-                            <td data-label="Period" className="p-3.5 font-mono font-bold text-indigo-600 align-top">
-                              P-{row.period}
+                        ROUTINE_DAYS.map(d => (
+                          <tr key={d.key} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
+                            <td data-label="Day" className="p-3.5 font-bold text-slate-700 dark:text-slate-200 align-middle whitespace-nowrap">
+                              {d.label}
                             </td>
-                            <td data-label="Time" className="p-3.5 font-mono text-[11px] text-slate-500 align-top">
-                              {row.time}
-                            </td>
-                            {ROUTINE_DAYS.map(d => {
+                            {personalRoutineMatrix.map(row => {
                               const entries = row.slots[d.key] || [];
                               return (
-                                <td key={d.key} data-label={d.label} className="stack-cell p-2.5 align-top">
+                                <td key={row.period} data-label={`P-${row.period} (${row.time})`} className="stack-cell p-2.5 align-top">
                                   {entries.length === 0 ? (
                                     <span className="text-[11px] text-slate-300 dark:text-slate-600">—</span>
                                   ) : (
@@ -925,7 +958,7 @@ function TeacherPortalContent() {
                                             {e.subject}
                                           </div>
                                           <div className="text-[10px] font-semibold text-indigo-700 dark:text-indigo-300 mt-0.5">
-                                            Class {e.classId}-{e.section} &bull; {e.room}
+                                            {getClassDisplayName(classes, e.classId)}-{e.section} &bull; {e.room}
                                           </div>
                                         </div>
                                       ))}
@@ -950,31 +983,32 @@ function TeacherPortalContent() {
                   <table className="responsive-stack-table w-full text-left text-xs min-w-[780px]">
                     <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-800">
                       <tr>
-                        <th scope="col" className="p-3.5 w-20">Period</th>
-                        <th scope="col" className="p-3.5 w-28">Time</th>
-                        {ROUTINE_DAYS.map(d => (
-                          <th scope="col" key={d.key} className="p-3.5">
-                            {d.short}
+                        <th scope="col" className="p-3.5 w-28">Day</th>
+                        {selectedClassRoutinePeriods.map(r => (
+                          <th scope="col" key={r.period} className="p-3.5 min-w-[130px]">
+                            <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 block whitespace-nowrap">
+                              {r.time}
+                            </span>
+                            <span className="text-[10px] font-semibold text-slate-400 block mt-0.5">
+                              P-{r.period}
+                            </span>
                           </th>
                         ))}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {selectedClassRoutinePeriods.map(r => (
-                        <tr key={r.period} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
-                          <td data-label="Period" className="p-3.5 font-mono font-bold text-indigo-600 align-top">
-                            P-{r.period}
+                      {ROUTINE_DAYS.map(d => (
+                        <tr key={d.key} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
+                          <td data-label="Day" className="p-3.5 font-bold text-slate-700 dark:text-slate-200 align-middle whitespace-nowrap">
+                            {d.label}
                           </td>
-                          <td data-label="Time" className="p-3.5 font-mono text-[11px] text-slate-500 align-top">
-                            {r.time}
-                          </td>
-                          {ROUTINE_DAYS.map(d => {
+                          {selectedClassRoutinePeriods.map(r => {
                             const slot = r[d.key] as any;
                             const subject = typeof slot === 'string' ? slot : slot?.subject || '-';
                             const slotTeacher = typeof slot === 'string' ? '' : slot?.teacher || '';
                             const isMine = slotTeacher && isSameTeacher(slotTeacher, teacher.name);
                             return (
-                              <td key={d.key} data-label={d.label} className="stack-cell p-2.5 align-top">
+                              <td key={r.period} data-label={`P-${r.period} (${r.time})`} className="stack-cell p-2.5 align-top">
                                 <div
                                   className={`p-2 rounded-xl border ${
                                     isMine

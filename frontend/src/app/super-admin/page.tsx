@@ -13,6 +13,7 @@ import { api } from '@/lib/api';
 import AppDialog from '@/components/shared/AppDialog';
 import { clearStoredSession } from '@/components/shared/AutoLogoutBanner';
 import { getAuthSessionRaw, getAuthToken, setAuthSession, setAuthToken } from '@/lib/authSession';
+import { useHistoryBackClose, useUrlTab } from '@/lib/useUrlTab';
 
 type UserDraft = {
   userId: string;
@@ -49,12 +50,15 @@ function matchTeacherProfile(user: any, teacher: any): boolean {
   return Boolean(uNorm && tNorm && uNorm === tNorm);
 }
 
+const SUPER_ADMIN_VIEWS = ['all', 'teachers', 'admin', 'root', 'audit'] as const;
+type SuperAdminView = (typeof SUPER_ADMIN_VIEWS)[number];
+
 export default function SuperAdminPortalPage() {
   const router = useRouter();
   const [authorized, setAuthorized] = useState(false);
   const [loading, setLoading] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
-  const [activeView, setActiveView] = useState<'all' | 'teachers' | 'admin' | 'root' | 'audit'>('all');
+  const [activeView, setActiveView] = useUrlTab<SuperAdminView>('all', SUPER_ADMIN_VIEWS, 'view');
 
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [users, setUsers] = useState<any[]>([]);

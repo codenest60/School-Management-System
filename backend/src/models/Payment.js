@@ -18,6 +18,7 @@ const paymentSchema = new mongoose.Schema({
   academicYear: { type: String, default: '2026' },
   paidMonths: [{ type: String }],
   paidExams: [{ type: String }],
+  paidCustomFees: [{ type: String }],
   anyAmount: { type: Number, default: 0, min: 0 },
   anyNote: { type: String, default: '' },
   items: [{

@@ -5,7 +5,7 @@ import {
   Award, Plus, Trash2, Edit3, Eye, Search, Calendar, Clock,
   MapPin, UserCheck, BookOpen, X, Check, Save, School
 } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, getSubjectsForClass } from '@/lib/api';
 import { getExamDefaults, normalizeExamKey, SCHOOL_EXAMS } from '@/lib/examGrading';
 import AppDialog from '@/components/shared/AppDialog';
 
@@ -14,6 +14,7 @@ interface ExamsTabProps {
   setExams: React.Dispatch<React.SetStateAction<any[]>>;
   classes: any[];
   teachers: any[];
+  subjects?: any[];
 }
 
 const EMPTY_EXAM = {
@@ -31,7 +32,7 @@ const EMPTY_EXAM = {
   status: 'Upcoming'
 };
 
-export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTabProps) {
+export default function ExamsTab({ exams, setExams, classes, teachers, subjects = [] }: ExamsTabProps) {
   const [search, setSearch] = useState('');
   const [classFilter, setClassFilter] = useState('all');
   const [sectionTabsByClass, setSectionTabsByClass] = useState<Record<string, string>>({});
@@ -69,10 +70,14 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
 
   const openAddModal = (presetClassName?: string, presetSection?: string) => {
     setIsAddMode(true);
+    const targetCls =
+      presetClassName || (classFilter !== 'all' ? classFilter : classes[classes.length - 1]?.name || 'Class 10');
+    const clsSubjects = getSubjectsForClass(subjects, targetCls);
     setEditingExam({
       ...EMPTY_EXAM,
-      className: presetClassName || (classFilter !== 'all' ? classFilter : classes[classes.length - 1]?.name || 'Class 10'),
+      className: targetCls,
       section: presetSection || 'All',
+      subject: clsSubjects[0] || '',
       invigilator: teachers[0]?.name || ''
     });
   };
@@ -173,31 +178,13 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
           </div>
 
           <select
-            value={classFilter}
-            onChange={e => setClassFilter(e.target.value)}
-            className="border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-xl px-3 py-2 text-xs sm:text-sm outline-none font-semibold"
-          >
-            <option value="all">All Classes ({filtered.length})</option>
-            {classes.map(c => {
-              const cnt = exams.filter(ex => ex.className === c.name).length;
-              return (
-                <option key={c.classId} value={c.name}>
-                  {c.name} ({cnt})
-                </option>
-              );
-            })}
-          </select>
-
-          <select
             value={statusFilter}
             onChange={e => setStatusFilter(e.target.value)}
+            aria-label="Filter exams by status"
             className="border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-xl px-3 py-2 text-xs sm:text-sm outline-none"
           >
             <option value="all">All Status</option>
             <option value="Upcoming">Upcoming</option>
-            <option value="Ongoing">Ongoing</option>
-            <option value="Completed">Completed</option>
-            <option value="Published">Published</option>
           </select>
         </div>
 
@@ -284,36 +271,41 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  {/* Section Tabs Inside Class */}
-                  <div className="flex flex-wrap items-center bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl p-1 text-xs font-bold gap-1">
-                    <button
-                      onClick={() => setSectionTabsByClass(prev => ({ ...prev, [clsObj.name]: 'all' }))}
-                      className={`px-2.5 py-1 rounded-lg transition ${
-                        activeSecTab === 'all'
-                          ? 'bg-indigo-600 text-white'
-                          : 'text-gray-500 hover:text-gray-800 dark:hover:text-slate-200'
-                      }`}
-                    >
-                      All Sections
-                    </button>
-                    {classSections.map(sec => (
+                  {/* Section Tabs Inside Class (only when more than 1 section exists) */}
+                  {classSections.length > 1 && (
+                    <div className="flex flex-wrap items-center bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl p-1 text-xs font-bold gap-1">
                       <button
-                        key={sec}
-                        onClick={() => setSectionTabsByClass(prev => ({ ...prev, [clsObj.name]: sec }))}
+                        onClick={() => setSectionTabsByClass(prev => ({ ...prev, [clsObj.name]: 'all' }))}
                         className={`px-2.5 py-1 rounded-lg transition ${
-                          activeSecTab === sec
+                          activeSecTab === 'all'
                             ? 'bg-indigo-600 text-white'
                             : 'text-gray-500 hover:text-gray-800 dark:hover:text-slate-200'
                         }`}
                       >
-                        Section {sec}
+                        All Sections
                       </button>
-                    ))}
-                  </div>
+                      {classSections.map(sec => (
+                        <button
+                          key={sec}
+                          onClick={() => setSectionTabsByClass(prev => ({ ...prev, [clsObj.name]: sec }))}
+                          className={`px-2.5 py-1 rounded-lg transition ${
+                            activeSecTab === sec
+                              ? 'bg-indigo-600 text-white'
+                              : 'text-gray-500 hover:text-gray-800 dark:hover:text-slate-200'
+                          }`}
+                        >
+                          Section {sec}
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
                   <button
                     onClick={() =>
-                      openAddModal(clsObj.name, activeSecTab === 'all' ? 'All' : activeSecTab)
+                      openAddModal(
+                        clsObj.name,
+                        classSections.length <= 1 ? 'All' : activeSecTab === 'all' ? 'All' : activeSecTab
+                      )
                     }
                     className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1 shadow-sm transition"
                   >
@@ -561,29 +553,52 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
                   ))}
                 </select>
               </div>
-                <div>
-                  <label className="text-xs text-gray-500 block mb-1">Subject *</label>
-                  <input
-                    required
-                    value={editingExam.subject}
-                    onChange={e => setEditingExam({ ...editingExam, subject: e.target.value })}
-                    placeholder="e.g. Mathematics"
-                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-gray-500 block mb-1">Class *</label>
-                  <select
-                    value={editingExam.className}
-                    onChange={e => {
-                      const nextCls = e.target.value;
-                      const secs = classes.find(c => c.name === nextCls)?.sections || ['A', 'B'];
-                      setEditingExam({
-                        ...editingExam,
-                        className: nextCls,
-                        section: editingExam.section === 'All' || secs.includes(editingExam.section) ? editingExam.section : 'All'
-                      });
-                    }}
+              <div>
+                <label className="text-xs text-gray-500 block mb-1">Subject *</label>
+                {(() => {
+                  const classSubOptions = getSubjectsForClass(subjects, editingExam.className);
+                  const allOpts = Array.from(
+                    new Set([
+                      ...classSubOptions,
+                      ...(editingExam.subject ? [String(editingExam.subject)] : []),
+                      'All Subjects',
+                    ])
+                  );
+                  return (
+                    <select
+                      required
+                      value={editingExam.subject || ''}
+                      onChange={e => setEditingExam({ ...editingExam, subject: e.target.value })}
+                      className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none font-semibold"
+                    >
+                      <option value="">-- Select Subject --</option>
+                      {allOpts.map(subName => (
+                        <option key={subName} value={subName}>
+                          {subName}
+                        </option>
+                      ))}
+                    </select>
+                  );
+                })()}
+              </div>
+              <div>
+                <label className="text-xs text-gray-500 block mb-1">Class *</label>
+                <select
+                  value={editingExam.className}
+                  onChange={e => {
+                    const nextCls = e.target.value;
+                    const secs = classes.find(c => c.name === nextCls)?.sections || ['A', 'B'];
+                    const nextSubOpts = getSubjectsForClass(subjects, nextCls);
+                    setEditingExam({
+                      ...editingExam,
+                      className: nextCls,
+                      section: editingExam.section === 'All' || secs.includes(editingExam.section) ? editingExam.section : 'All',
+                      subject:
+                        nextSubOpts.includes(editingExam.subject) || editingExam.subject === 'All Subjects'
+                          ? editingExam.subject
+                          : nextSubOpts[0] || editingExam.subject || '',
+                    });
+                  }}
                     className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
                   >
                     {classes.map(c => (
@@ -593,21 +608,23 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
                     ))}
                   </select>
                 </div>
-                <div>
-                  <label className="text-xs text-gray-500 block mb-1">Section</label>
-                  <select
-                    value={editingExam.section}
-                    onChange={e => setEditingExam({ ...editingExam, section: e.target.value })}
-                    className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
-                  >
-                    <option value="All">All Sections</option>
-                    {(classes.find(c => c.name === editingExam.className)?.sections || ['A', 'B']).map((sec: string) => (
-                      <option key={sec} value={sec}>
-                        Section {sec}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {(classes.find(c => c.name === editingExam.className)?.sections || ['A', 'B']).length > 1 && (
+                  <div>
+                    <label className="text-xs text-gray-500 block mb-1">Section</label>
+                    <select
+                      value={editingExam.section}
+                      onChange={e => setEditingExam({ ...editingExam, section: e.target.value })}
+                      className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+                    >
+                      <option value="All">All Sections</option>
+                      {(classes.find(c => c.name === editingExam.className)?.sections || ['A', 'B']).map((sec: string) => (
+                        <option key={sec} value={sec}>
+                          Section {sec}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 <div>
                   <label className="text-xs text-gray-500 block mb-1">Exam Date *</label>
                   <input
@@ -675,14 +692,18 @@ export default function ExamsTab({ exams, setExams, classes, teachers }: ExamsTa
                 <div className="sm:col-span-2">
                   <label className="text-xs text-gray-500 block mb-1">Status</label>
                   <select
-                    value={editingExam.status}
+                    value={isAddMode ? 'Upcoming' : editingExam.status}
                     onChange={e => setEditingExam({ ...editingExam, status: e.target.value })}
                     className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
                   >
                     <option value="Upcoming">Upcoming</option>
-                    <option value="Ongoing">Ongoing</option>
-                    <option value="Completed">Completed</option>
-                    <option value="Published">Published</option>
+                    {!isAddMode && (
+                      <>
+                        <option value="Ongoing">Ongoing</option>
+                        <option value="Completed">Completed</option>
+                        <option value="Published">Published</option>
+                      </>
+                    )}
                   </select>
                 </div>
                 <div className="sm:col-span-2">

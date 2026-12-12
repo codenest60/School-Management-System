@@ -16,8 +16,12 @@ function computeFeeRowTotalServer(row) {
   if (!row) return 0;
   const baseTuition = Math.max(0, Number(row.tuition) || 0);
   if (Array.isArray(row.customFees)) {
-    const customSum = row.customFees.reduce((sum, cf) => sum + Math.max(0, Number(cf?.amount) || 0), 0);
-    return baseTuition + customSum;
+    const monthlyCustomSum = row.customFees.reduce((sum, cf) => {
+      const freq = cf?.frequency || 'monthly';
+      if (freq !== 'monthly') return sum;
+      return sum + Math.max(0, Number(cf?.amount) || 0);
+    }, 0);
+    return baseTuition + monthlyCustomSum;
   }
   const legacyExtras =
     (Number(row.transport) || 0) +
@@ -54,6 +58,7 @@ function getStudentMonthlyFeeServer(studentClass, feeStructures) {
 function collectStudentPaidState(payments, studentId, academicYear = '2026') {
   const paidMonthsSet = new Set();
   const paidExamsSet = new Set();
+  const paidCustomFeesSet = new Set();
   const matching = (payments || []).filter(p => {
     const sameStu = String(p.studentId) === String(studentId);
     const sameYear = String(p.academicYear || '2026') === String(academicYear || '2026');
@@ -68,11 +73,15 @@ function collectStudentPaidState(payments, studentId, academicYear = '2026') {
     if (Array.isArray(p.paidExams)) {
       p.paidExams.forEach(e => paidExamsSet.add(String(e).trim()));
     }
+    if (Array.isArray(p.paidCustomFees)) {
+      p.paidCustomFees.forEach(cf => paidCustomFeesSet.add(String(cf).trim()));
+    }
   });
 
   return {
     paidMonths: Array.from(paidMonthsSet),
     paidExams: Array.from(paidExamsSet),
+    paidCustomFees: Array.from(paidCustomFeesSet),
     receipts: matching.map(p => ({
       receiptNo: p.receiptNo,
       amount: p.amount,
@@ -81,6 +90,7 @@ function collectStudentPaidState(payments, studentId, academicYear = '2026') {
       paymentDateIso: p.paymentDateIso,
       paidMonths: p.paidMonths || [],
       paidExams: p.paidExams || [],
+      paidCustomFees: p.paidCustomFees || [],
       anyAmount: p.anyAmount || 0,
       anyNote: p.anyNote || '',
       securityCode: p.securityCode,
@@ -105,6 +115,7 @@ async function persistPaymentRecord(req, params) {
     items,
     paidMonths = [],
     paidExams = [],
+    paidCustomFees = [],
     parsedAnyAmount = 0,
     anyNote = '',
     academicYear = '2026',
@@ -122,6 +133,7 @@ async function persistPaymentRecord(req, params) {
   const isBoxPayment =
     (Array.isArray(paidMonths) && paidMonths.length > 0) ||
     (Array.isArray(paidExams) && paidExams.length > 0) ||
+    (Array.isArray(paidCustomFees) && paidCustomFees.length > 0) ||
     parsedAnyAmount > 0;
 
   if (!isBoxPayment && method !== 'Cash' && trimmedTrxId.length > 0 && trimmedTrxId.length < 4) {
@@ -215,6 +227,7 @@ async function persistPaymentRecord(req, params) {
     academicYear: String(academicYear || '2026'),
     paidMonths: Array.isArray(paidMonths) ? paidMonths.map(String) : [],
     paidExams: Array.isArray(paidExams) ? paidExams.map(String) : [],
+    paidCustomFees: Array.isArray(paidCustomFees) ? paidCustomFees.map(String) : [],
     anyAmount: parsedAnyAmount,
     anyNote: typeof anyNote === 'string' ? anyNote.trim().slice(0, 200) : '',
     remarks: typeof remarks === 'string' ? remarks.slice(0, 300) : '',
@@ -449,13 +462,32 @@ exports.updateFeeStructures = async (req, res) => {
       const customFees = hasCustomList
         ? s.customFees
             .filter(cf => String(cf?.name || '').trim().length > 0)
-            .map((cf, cIdx) => ({
-              id: String(cf.id || `cf-${idx + 1}-${cIdx + 1}-${Date.now().toString().slice(-4)}`),
-              name: String(cf.name).trim(),
-              amount: Math.max(0, Number(cf.amount) || 0)
-            }))
+            .map((cf, cIdx) => {
+              const rawFreq = String(cf.frequency || 'monthly');
+              const frequency = ['monthly', 'one_time', 'twice_yearly', 'custom'].includes(rawFreq)
+                ? rawFreq
+                : 'monthly';
+              const timesPerYear =
+                frequency === 'monthly'
+                  ? 12
+                  : frequency === 'one_time'
+                  ? 1
+                  : frequency === 'twice_yearly'
+                  ? 2
+                  : Math.max(1, Math.min(12, Number(cf.timesPerYear) || 1));
+              return {
+                id: String(cf.id || `cf-${idx + 1}-${cIdx + 1}-${Date.now().toString().slice(-4)}`),
+                name: String(cf.name).trim(),
+                amount: Math.max(0, Number(cf.amount) || 0),
+                frequency,
+                timesPerYear
+              };
+            })
         : [];
-      const customTotal = customFees.reduce((sum, cf) => sum + cf.amount, 0);
+      const customTotal = customFees.reduce(
+        (sum, cf) => (cf.frequency === 'monthly' ? sum + cf.amount : sum),
+        0
+      );
       const exam = Math.max(0, Number(s.exam) || 0);
       const transport = hasCustomList ? 0 : Math.max(0, Number(s.transport) || 0);
       const computer = hasCustomList ? 0 : Math.max(0, Number(s.computer) || 0);
@@ -535,6 +567,14 @@ exports.updateExamFees = async (req, res) => {
           : classId === 'all'
           ? 'All Classes'
           : `Class ${classId}`;
+        const rawFreq = String(ex.frequency || 'one_time');
+        const frequency = ['one_time', 'twice_yearly', 'custom'].includes(rawFreq) ? rawFreq : 'one_time';
+        const timesPerYear =
+          frequency === 'one_time'
+            ? 1
+            : frequency === 'twice_yearly'
+            ? 2
+            : Math.max(1, Math.min(12, Number(ex.timesPerYear) || 1));
         return {
           id: String(ex.id || `EXMF-${classId}-${examType === 'Annual' ? 'AN' : 'HY'}-${idx + 1}`),
           classId,
@@ -542,6 +582,8 @@ exports.updateExamFees = async (req, res) => {
           examType,
           examName: String(ex.examName || examType).trim(),
           amount: Math.max(0, Number(ex.amount) || 0),
+          frequency,
+          timesPerYear,
           order: idx + 1,
           academicYear: String(ex.academicYear || '2026'),
           isActive: ex.isActive !== false
@@ -589,6 +631,7 @@ exports.createPayment = async (req, res) => {
       items,
       paidMonths = [],
       paidExams = [],
+      paidCustomFees = [],
       anyAmount = 0,
       anyNote = '',
       academicYear = '2026',
@@ -647,6 +690,7 @@ exports.createPayment = async (req, res) => {
       items,
       paidMonths,
       paidExams,
+      paidCustomFees,
       parsedAnyAmount,
       anyNote,
       academicYear,
@@ -748,6 +792,7 @@ exports.createPublicPayment = async (req, res) => {
       academicYear = '2026',
       paidMonths = [],
       paidExams = [],
+      paidCustomFees = [],
       anyAmount = 0,
       anyNote = '',
       method = 'bKash',

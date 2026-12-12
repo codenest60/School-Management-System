@@ -9,7 +9,10 @@ const schoolSettingsSchema = new mongoose.Schema({
   academicYear: { type: String, default: '2026' },
   address: { type: String, default: 'Mehedibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400' },
   phone: { type: String, default: '+880 2-9876543' },
-  email: { type: String, default: 'info@bornomala.edu.bd' }
+  emergencyPhone: { type: String, default: '+880 1711-234567' },
+  accountsPhone: { type: String, default: '+880 1819-876543' },
+  email: { type: String, default: 'info@bornomalaschool.edu.bd' },
+  tickerSpeed: { type: Number, default: 45, min: 10, max: 120 }
 }, { timestamps: true });
 
 module.exports = mongoose.model('SchoolSettings', schoolSettingsSchema);

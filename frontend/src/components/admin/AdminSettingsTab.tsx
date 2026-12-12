@@ -92,11 +92,40 @@ export default function AdminSettingsTab({
             />
           </div>
           <div>
-            <label className="text-gray-500 text-xs block mb-1">Phone</label>
+            <label className="text-gray-500 text-xs block mb-1">School Email</label>
+            <input
+              type="email"
+              value={form.email || ''}
+              onChange={e => setForm({ ...form, email: e.target.value })}
+              placeholder="info@bornomalaschool.edu.bd"
+              className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+            />
+          </div>
+          <div>
+            <label className="text-gray-500 text-xs block mb-1">Office Phone / Telephone</label>
             <input
               value={form.phone || ''}
               onChange={e => setForm({ ...form, phone: e.target.value })}
-              className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+              placeholder="+880 2-9876543"
+              className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none font-mono"
+            />
+          </div>
+          <div>
+            <label className="text-gray-500 text-xs block mb-1">Emergency Helpline Mobile</label>
+            <input
+              value={form.emergencyPhone || ''}
+              onChange={e => setForm({ ...form, emergencyPhone: e.target.value })}
+              placeholder="+880 1711-234567"
+              className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none font-mono"
+            />
+          </div>
+          <div>
+            <label className="text-gray-500 text-xs block mb-1">Accounts Dept. Phone</label>
+            <input
+              value={form.accountsPhone || ''}
+              onChange={e => setForm({ ...form, accountsPhone: e.target.value })}
+              placeholder="+880 1819-876543"
+              className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none font-mono"
             />
           </div>
           <div className="sm:col-span-2">
@@ -108,6 +137,9 @@ export default function AdminSettingsTab({
             />
           </div>
         </div>
+        <p className="text-[11px] text-indigo-600 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/60 px-3 py-2 rounded-xl">
+          Phone numbers, email, EIIN, and school code saved here update the public Homepage Top Bar, Helpline Box, Contact Section, and Footer automatically.
+        </p>
         <button
           type="submit"
           disabled={savingSettings}

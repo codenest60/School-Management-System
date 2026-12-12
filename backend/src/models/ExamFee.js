@@ -7,6 +7,8 @@ const examFeeSchema = new mongoose.Schema({
   examType: { type: String, enum: ['Half Yearly', 'Annual'], default: 'Half Yearly' },
   examName: { type: String, required: true, trim: true },
   amount: { type: Number, required: true, min: 0 },
+  frequency: { type: String, enum: ['one_time', 'twice_yearly', 'custom'], default: 'one_time' },
+  timesPerYear: { type: Number, default: 1, min: 1, max: 12 },
   order: { type: Number, default: 1 },
   academicYear: { type: String, default: '2026' },
   isActive: { type: Boolean, default: true }

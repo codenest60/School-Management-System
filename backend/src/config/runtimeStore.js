@@ -229,14 +229,33 @@ const seedSettings = {
   academicYear: '2026',
   address: 'Mehedibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400',
   phone: '+880 2-9876543',
-  email: 'info@bornomala.edu.bd'
+  emergencyPhone: '+880 1711-234567',
+  accountsPhone: '+880 1819-876543',
+  email: 'info@bornomalaschool.edu.bd',
+  tickerSpeed: 45
 };
+
+const ALL_CLASS_IDS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
+const seedSubjects = [
+  { id: 'SUB-BNG', name: 'Bangla', code: 'BNG-101', classIds: ALL_CLASS_IDS, type: 'Core', status: 'Active' },
+  { id: 'SUB-ENG', name: 'English', code: 'ENG-102', classIds: ALL_CLASS_IDS, type: 'Core', status: 'Active' },
+  { id: 'SUB-MATH', name: 'Mathematics', code: 'MATH-103', classIds: ALL_CLASS_IDS, type: 'Core', status: 'Active' },
+  { id: 'SUB-SCI', name: 'General Science', code: 'SCI-104', classIds: ['1', '2', '3', '4', '5', '6', '7', '8'], type: 'Core', status: 'Active' },
+  { id: 'SUB-BGS', name: 'Bangladesh & Global Studies', code: 'BGS-105', classIds: ALL_CLASS_IDS, type: 'Core', status: 'Active' },
+  { id: 'SUB-REL', name: 'Religion & Moral Ed.', code: 'REL-106', classIds: ALL_CLASS_IDS, type: 'Core', status: 'Active' },
+  { id: 'SUB-ICT', name: 'ICT', code: 'ICT-107', classIds: ['6', '7', '8', '9', '10'], type: 'Lab', status: 'Active' },
+  { id: 'SUB-PHY', name: 'Physics', code: 'PHY-201', classIds: ['9', '10'], type: 'Core', status: 'Active' },
+  { id: 'SUB-CHEM', name: 'Chemistry', code: 'CHEM-202', classIds: ['9', '10'], type: 'Core', status: 'Active' },
+  { id: 'SUB-BIO', name: 'Biology', code: 'BIO-203', classIds: ['9', '10'], type: 'Core', status: 'Active' },
+  { id: 'SUB-HMATH', name: 'Higher Mathematics', code: 'HMATH-204', classIds: ['9', '10'], type: 'Elective', status: 'Active' }
+];
 
 module.exports = {
   users: seedUsers,
   students: seedStudents,
   teachers: seedTeachers,
   staff: seedStaff,
+  subjects: seedSubjects,
   classes: [],
   exams: [],
   routines: {},

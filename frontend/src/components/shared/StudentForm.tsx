@@ -286,26 +286,28 @@ export default function StudentForm({
           >
             {classes.map((c: any) => (
               <option key={c.classId} value={String(c.classId)}>
-                Class {c.classId}
+                {c.name || `Class ${c.classId}`}
               </option>
             ))}
           </select>
         </div>
 
-        <div>
-          <label className={labelClass}>{isAdmission ? 'সেকশন (Section)' : 'Section *'}</label>
-          <select
-            value={form.section}
-            onChange={e => handleSectionChange(e.target.value)}
-            className={inputClass}
-          >
-            {availableSections.map(sec => (
-              <option key={sec} value={sec}>
-                Section {sec}
-              </option>
-            ))}
-          </select>
-        </div>
+        {availableSections.length > 1 && (
+          <div>
+            <label className={labelClass}>{isAdmission ? 'সেকশন (Section)' : 'Section *'}</label>
+            <select
+              value={form.section}
+              onChange={e => handleSectionChange(e.target.value)}
+              className={inputClass}
+            >
+              {availableSections.map(sec => (
+                <option key={sec} value={sec}>
+                  Section {sec}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {!isAdmission && (
           <div>

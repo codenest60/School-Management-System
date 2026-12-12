@@ -32,11 +32,17 @@ import {
 } from '@/lib/api';
 import { getPortalPathForRole, clearStoredSession } from '@/components/shared/AutoLogoutBanner';
 import { getAuthSessionRaw } from '@/lib/authSession';
+import { useHistoryBackClose, useUrlTab } from '@/lib/useUrlTab';
 import {
   computeFeeRowTotal,
   computeMonthlyCollectionHistory,
+  computeStudentFeeStatus,
+  getClassPeriodicFees,
   getDhakaCurrentDateParts,
+  getExpandedClassExamFees,
   getStudentPaidState,
+  isExamFeePaidForStudent,
+  isPeriodicFeePaidForStudent,
   resolveAccountOfficer,
   sortStudentsByClassAndRoll,
 } from '@/components/accountant/accountantUtils';
@@ -45,6 +51,7 @@ import ReceiptModal from '@/components/accountant/ReceiptModal';
 import ExpensesView from '@/components/accountant/ExpensesView';
 
 type Tab = 'dashboard' | 'collection' | 'expenses' | 'structure';
+const VALID_TABS: readonly Tab[] = ['dashboard', 'collection', 'expenses', 'structure'];
 
 const SIDEBAR_ITEMS: { key: Tab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { key: 'dashboard', label: 'Dashboard', icon: Layers },
@@ -55,7 +62,7 @@ const SIDEBAR_ITEMS: { key: Tab; label: string; icon: React.ComponentType<{ clas
 
 export default function AccountantPortalPage() {
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>('dashboard');
+  const [tab, setTab] = useUrlTab<Tab>('dashboard', VALID_TABS);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [sessionUser, setSessionUser] = useState<{ name?: string; email?: string; role?: string } | null>(null);
@@ -84,6 +91,17 @@ export default function AccountantPortalPage() {
   // Modals
   const [activeStudentForPayment, setActiveStudentForPayment] = useState<any | null>(null);
   const [activeReceipt, setActiveReceipt] = useState<any | null>(null);
+
+  useHistoryBackClose(
+    Boolean(activeStudentForPayment),
+    () => setActiveStudentForPayment(null),
+    'accountant-payment-modal'
+  );
+  useHistoryBackClose(
+    Boolean(activeReceipt),
+    () => setActiveReceipt(null),
+    'accountant-receipt-modal'
+  );
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -710,34 +728,36 @@ export default function AccountantPortalPage() {
                       <option value="all">All Classes</option>
                       {classes.map((c: any) => (
                         <option key={c.classId} value={String(c.classId)}>
-                          Class {c.classId}
+                          {c.name || `Class ${c.classId}`}
                         </option>
                       ))}
                     </select>
                   </div>
 
-                  <div className="sm:col-span-3">
-                    <label htmlFor="fc-section" className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
-                      Select Section (Optional)
-                    </label>
-                    <select
-                      id="fc-section"
-                      value={draftSection}
-                      onChange={e => {
-                        const val = e.target.value;
-                        setDraftSection(val);
-                        setAppliedFilter(prev => ({ ...prev, section: val }));
-                      }}
-                      className="w-full px-3 py-2.5 min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500"
-                    >
-                      <option value="all">All Sections</option>
-                      {availableSections.map((sec: string) => (
-                        <option key={sec} value={sec}>
-                          Section {sec}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  {availableSections.length > 1 && (
+                    <div className="sm:col-span-3">
+                      <label htmlFor="fc-section" className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+                        Select Section (Optional)
+                      </label>
+                      <select
+                        id="fc-section"
+                        value={draftSection}
+                        onChange={e => {
+                          const val = e.target.value;
+                          setDraftSection(val);
+                          setAppliedFilter(prev => ({ ...prev, section: val }));
+                        }}
+                        className="w-full px-3 py-2.5 min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500"
+                      >
+                        <option value="all">All Sections</option>
+                        {availableSections.map((sec: string) => (
+                          <option key={sec} value={sec}>
+                            Section {sec}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
                   <div className="sm:col-span-4">
                     <label htmlFor="fc-search" className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
@@ -792,7 +812,7 @@ export default function AccountantPortalPage() {
                         <th scope="col" className="px-4 py-3">Student Name</th>
                         <th scope="col" className="px-4 py-3">Student ID</th>
                         <th scope="col" className="px-4 py-3">Class &amp; Section</th>
-                        <th scope="col" className="px-4 py-3">Paid Months ({academicYear})</th>
+                        <th scope="col" className="px-4 py-3">Paid Status ({academicYear})</th>
                         <th scope="col" className="px-4 py-3 text-right">Collect</th>
                       </tr>
                     </thead>
@@ -805,11 +825,20 @@ export default function AccountantPortalPage() {
                         </tr>
                       ) : (
                         filteredCollectionStudents.map(st => {
-                          const { paidMonths, paidExams } = getStudentPaidState(
-                            st.id,
+                          const paidState = getStudentPaidState(st.id, payments, academicYear);
+                          const { paidMonths } = paidState;
+                          const clsExams = getExpandedClassExamFees(st.class, examFees);
+                          const paidExamsList = clsExams.filter(ex => isExamFeePaidForStudent(ex, paidState));
+                          const clsPeriodic = getClassPeriodicFees(st.class, feeStructures);
+                          const paidPeriodicList = clsPeriodic.filter(pf => isPeriodicFeePaidForStudent(pf, paidState));
+                          const feeStatusSummary = computeStudentFeeStatus(
+                            st,
                             payments,
-                            academicYear
+                            examFees,
+                            academicYear,
+                            feeStructures
                           );
+
                           return (
                             <tr
                               key={st.id}
@@ -837,10 +866,35 @@ export default function AccountantPortalPage() {
                               <td data-label="Class & Section" className="px-4 py-3.5 font-semibold">
                                 Class {st.class} - Section {st.section}
                               </td>
-                              <td data-label="Paid Months" className="px-4 py-3.5">
-                                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                                  {paidMonths.size}/12 Months &bull; {paidExams.size} Exams
-                                </span>
+                              <td data-label="Paid Status" className="px-4 py-3.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                                    {paidMonths.size}/12 Mo
+                                  </span>
+                                  {paidExamsList.map(ex => (
+                                    <span
+                                      key={ex.id || ex.examName}
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-600 text-white"
+                                    >
+                                      <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                                      <span>{ex.displayName || ex.examName}: Paid</span>
+                                    </span>
+                                  ))}
+                                  {paidPeriodicList.map(pf => (
+                                    <span
+                                      key={pf.key}
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-teal-600 text-white"
+                                    >
+                                      <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                                      <span>{pf.label}: Paid</span>
+                                    </span>
+                                  ))}
+                                  {feeStatusSummary.isPaid && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700">
+                                      All Paid
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                               <td data-label="Collect" className="px-4 py-3.5 text-right">
                                 <button
@@ -936,11 +990,18 @@ export default function AccountantPortalPage() {
                                   {customBoxes.map((cf: any, cIdx: number) => (
                                     <span
                                       key={cf.id || cIdx}
-                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold"
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold ${
+                                        !cf.frequency || cf.frequency === 'monthly'
+                                          ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                                          : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800/50'
+                                      }`}
                                     >
                                       <span>{cf.name}:</span>
                                       <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
                                         ৳{Number(cf.amount || 0).toLocaleString()}
+                                      </span>
+                                      <span className="text-[10px] opacity-75">
+                                        ({!cf.frequency || cf.frequency === 'monthly' ? 'Monthly' : `${cf.timesPerYear || 1}x/Yr`})
                                       </span>
                                     </span>
                                   ))}

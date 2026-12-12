@@ -6,7 +6,7 @@ import {
   Search, Printer, ArrowLeft, Award, AlertCircle, CheckCircle2,
   XCircle, FileText, GraduationCap
 } from 'lucide-react';
-import { api, INITIAL_CLASSES, INITIAL_STUDENTS, INITIAL_EXAMS } from '@/lib/api';
+import { api, getClassDisplayName, INITIAL_CLASSES, INITIAL_STUDENTS, INITIAL_EXAMS } from '@/lib/api';
 import {
   evaluateSubjectGrade,
   matchesExamName,
@@ -253,7 +253,9 @@ export default function PublicResultsPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    executeLookup(selectedClass, selectedSection, selectedExam, rollNumber);
+    const effectiveSection =
+      availableSections.length <= 1 ? availableSections[0] || '' : selectedSection;
+    executeLookup(selectedClass, effectiveSection, selectedExam, rollNumber);
   };
 
 
@@ -285,7 +287,7 @@ export default function PublicResultsPage() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
         {/* Search Student Result Box (Gradient Green Theme) */}
         <section className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-emerald-200/80 dark:border-slate-800 border-b-4 border-b-emerald-600 p-6 sm:p-8 space-y-6 print:hidden">
           <h2 className="text-xl sm:text-2xl font-extrabold text-center text-emerald-950 dark:text-slate-100 flex items-center justify-center gap-2.5">
@@ -305,7 +307,9 @@ export default function PublicResultsPage() {
                     const cls = e.target.value;
                     setSelectedClass(cls);
                     const secs = classes.find(c => String(c.classId) === cls)?.sections || ['A', 'B'];
-                    if (selectedSection && !secs.includes(selectedSection)) {
+                    if (secs.length <= 1) {
+                      setSelectedSection(secs[0] || '');
+                    } else if (selectedSection && !secs.includes(selectedSection)) {
                       setSelectedSection('');
                     }
                     setFormError(null);
@@ -321,26 +325,28 @@ export default function PublicResultsPage() {
                 </select>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Section <span className="text-rose-600">*</span>
-                </label>
-                <select
-                  value={selectedSection}
-                  onChange={e => {
-                    setSelectedSection(e.target.value);
-                    setFormError(null);
-                  }}
-                  className="w-full px-3.5 py-2.5 rounded-xl border-2 border-teal-500/80 dark:border-teal-500 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-100 outline-none focus:ring-2 focus:ring-teal-400"
-                >
-                  <option value="">Select Section</option>
-                  {availableSections.map((sec: string) => (
-                    <option key={sec} value={sec}>
-                      Section {sec}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {availableSections.length > 1 && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                    Section <span className="text-rose-600">*</span>
+                  </label>
+                  <select
+                    value={selectedSection}
+                    onChange={e => {
+                      setSelectedSection(e.target.value);
+                      setFormError(null);
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl border-2 border-teal-500/80 dark:border-teal-500 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-100 outline-none focus:ring-2 focus:ring-teal-400"
+                  >
+                    <option value="">Select Section</option>
+                    {availableSections.map((sec: string) => (
+                      <option key={sec} value={sec}>
+                        Section {sec}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
@@ -408,7 +414,7 @@ export default function PublicResultsPage() {
               No Published Result Found
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              No marksheet record matched Class {selectedClass}-{selectedSection}, {selectedExam}, Roll {rollNumber}. Please verify details or check after Teacher publishes marks.
+              No marksheet record matched {getClassDisplayName(classes, selectedClass)}-{selectedSection}, {selectedExam}, Roll {rollNumber}. Please verify details or check after Teacher publishes marks.
             </p>
           </section>
         )}
@@ -465,7 +471,7 @@ export default function PublicResultsPage() {
                 </div>
                 <div>
                   <span className="text-[10px] uppercase font-bold text-slate-400 block">Class &amp; Section</span>
-                  <span className="font-bold">Class {foundTranscript.class} - Section {foundTranscript.section}</span>
+                  <span className="font-bold">{getClassDisplayName(classes, foundTranscript.class)} - Section {foundTranscript.section}</span>
                 </div>
                 <div>
                   <span className="text-[10px] uppercase font-bold text-slate-400 block">Roll Number</span>

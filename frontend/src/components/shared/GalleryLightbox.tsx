@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { GalleryPhoto } from '@/lib/galleryData';
+import { useHistoryBackClose } from '@/lib/useUrlTab';
 
 interface GalleryLightboxProps {
   images: GalleryPhoto[];
@@ -18,6 +19,7 @@ export default function GalleryLightbox({
   onChangeIndex,
 }: GalleryLightboxProps) {
   const isOpen = activeIndex !== null && activeIndex >= 0 && activeIndex < images.length;
+  useHistoryBackClose(isOpen, onClose, 'gallery-lightbox');
 
   useEffect(() => {
     if (!isOpen || activeIndex === null) return;

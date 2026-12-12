@@ -23,6 +23,7 @@ interface MarksEntryViewProps {
   classId: string;
   section: string;
   defaultSubjects: string[];
+  classSubjects?: string[];
   isClassTeacher?: boolean;
   teacher: TeacherProfile;
   students: any[];
@@ -58,6 +59,7 @@ export default function MarksEntryView({
   classId,
   section,
   defaultSubjects,
+  classSubjects = [],
   isClassTeacher = false,
   teacher,
   students,
@@ -65,6 +67,7 @@ export default function MarksEntryView({
   onToast,
 }: MarksEntryViewProps) {
   const subjectOptions = useMemo(() => {
+    const classConfigured = classSubjects.map(s => String(s || '').trim()).filter(Boolean);
     const assigned = Array.from(
       new Set([
         ...defaultSubjects.map(s => String(s || '').trim()).filter(s => s && s !== 'Class Teacher'),
@@ -72,10 +75,13 @@ export default function MarksEntryView({
       ])
     );
     if (isClassTeacher) {
-      return Array.from(new Set([...assigned, ...ALL_SUBJECT_OPTIONS]));
+      return Array.from(
+        new Set([...assigned, ...(classConfigured.length > 0 ? classConfigured : ALL_SUBJECT_OPTIONS)])
+      );
     }
-    return assigned.length > 0 ? assigned : ALL_SUBJECT_OPTIONS;
-  }, [defaultSubjects, teacher.subjects, isClassTeacher]);
+    if (assigned.length > 0) return assigned;
+    return classConfigured.length > 0 ? classConfigured : ALL_SUBJECT_OPTIONS;
+  }, [defaultSubjects, classSubjects, teacher.subjects, isClassTeacher]);
 
   const [selectedSubject, setSelectedSubject] = useState<string>(
     defaultSubjects.find(s => s && s !== 'Class Teacher') || subjectOptions[0] || 'Mathematics'

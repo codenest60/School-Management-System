@@ -15,12 +15,15 @@ import { api } from '@/lib/api';
 import {
   AccountOfficerProfile,
   generate8DigitSecurityCode,
-  getClassExamFees,
+  getClassPeriodicFees,
   getDhakaCurrentDateParts,
+  getExpandedClassExamFees,
   getStudentMonthlyFee,
   getStudentPaidState,
   isExamFeePaidForStudent,
+  isPeriodicFeePaidForStudent,
   MONTHS_OF_YEAR,
+  PeriodicFeeItem,
 } from './accountantUtils';
 
 type PaymentMethod = 'Cash' | 'bKash' | 'Nagad' | 'Bank';
@@ -54,6 +57,7 @@ export default function StudentPaymentModal({
 
   const [selectedMonths, setSelectedMonths] = useState<string[]>([]);
   const [selectedExams, setSelectedExams] = useState<string[]>([]);
+  const [selectedPeriodicKeys, setSelectedPeriodicKeys] = useState<string[]>([]);
   const [anyAmount, setAnyAmount] = useState<string>('');
   const [anyNote, setAnyNote] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null);
@@ -77,6 +81,7 @@ export default function StudentPaymentModal({
     if (open && student) {
       setSelectedMonths([]);
       setSelectedExams([]);
+      setSelectedPeriodicKeys([]);
       setAnyAmount('');
       setAnyNote('');
       setPaymentMethod(null);
@@ -92,8 +97,13 @@ export default function StudentPaymentModal({
   );
 
   const classExamFees = useMemo(
-    () => (student ? getClassExamFees(student.class, examFees, false) : []),
+    () => (student ? getExpandedClassExamFees(student.class, examFees) : []),
     [student, examFees]
+  );
+
+  const classPeriodicFees = useMemo(
+    () => (student ? getClassPeriodicFees(student.class, feeStructures) : []),
+    [student, feeStructures]
   );
 
   const paidState = useMemo(
@@ -104,6 +114,7 @@ export default function StudentPaymentModal({
             paidMonths: new Set<string>(),
             paidExams: new Set<string>(),
             paidExamKeys: new Set<string>(),
+            paidCustomFees: new Set<string>(),
           },
     [student, payments, academicYear]
   );
@@ -167,6 +178,14 @@ export default function StudentPaymentModal({
     setSelectedExams(prev => [...prev, examName]);
   };
 
+  const handleTogglePeriodic = (item: PeriodicFeeItem) => {
+    setErrorMsg(null);
+    if (isPeriodicFeePaidForStudent(item, paidState)) return;
+    setSelectedPeriodicKeys(prev =>
+      prev.includes(item.key) ? prev.filter(k => k !== item.key) : [...prev, item.key]
+    );
+  };
+
   const parsedAnyAmount = Math.max(0, Number(anyAmount) || 0);
   const monthlySubtotal = selectedMonths.length * monthlyFee;
   const examSubtotal = selectedExams.reduce((sum, name) => {
@@ -175,14 +194,18 @@ export default function StudentPaymentModal({
       examFees.find(e => String(e.examName || e.examType) === name);
     return sum + (Number(ex?.amount) || 0);
   }, 0);
-  const grandTotal = monthlySubtotal + examSubtotal + parsedAnyAmount;
+  const periodicSubtotal = selectedPeriodicKeys.reduce((sum, key) => {
+    const pf = classPeriodicFees.find(p => p.key === key);
+    return sum + (Number(pf?.amount) || 0);
+  }, 0);
+  const grandTotal = monthlySubtotal + examSubtotal + periodicSubtotal + parsedAnyAmount;
 
   const handleApprovePayment = async () => {
     if (!student) return;
     setErrorMsg(null);
 
     if (grandTotal <= 0) {
-      setErrorMsg('Please select at least one Monthly box, Exam box, or enter an amount in Any Section.');
+      setErrorMsg('Please select at least one Monthly box, Exam/Periodic box, or enter an amount in Any Section.');
       return;
     }
     if (!paymentMethod) {
@@ -199,6 +222,12 @@ export default function StudentPaymentModal({
         classExamFees.find(e => String(e.examName || e.examType) === exName) ||
         examFees.find(e => String(e.examName || e.examType) === exName);
       items.push({ name: `Exam Fee (${exName})`, amount: Number(exObj?.amount) || 0 });
+    }
+    for (const key of selectedPeriodicKeys) {
+      const pf = classPeriodicFees.find(p => p.key === key);
+      if (pf) {
+        items.push({ name: `${pf.label} (${pf.frequencyLabel})`, amount: pf.amount });
+      }
     }
     if (parsedAnyAmount > 0) {
       items.push({
@@ -221,6 +250,7 @@ export default function StudentPaymentModal({
       receivedBy: `${officer.name} (${officer.roleLabel})`,
       paidMonths: selectedMonths,
       paidExams: selectedExams,
+      paidCustomFees: selectedPeriodicKeys,
       anyAmount: parsedAnyAmount,
       anyNote: anyNote.trim(),
       academicYear,
@@ -381,20 +411,20 @@ export default function StudentPaymentModal({
           </div>
         </section>
 
-        {/* ─── SECTION ii: EXAM FEE SECTION (ADMIN CLASS-WISE RUNNING EXAMS) ─── */}
+        {/* ─── SECTION ii: EXAM & PERIODIC NON-MONTHLY FEES (ADMIN CLASS-WISE) ─── */}
         <section aria-labelledby="exam-fee-heading" className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div>
             <h2 id="exam-fee-heading" className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
-              ii. Exam Fee Section (Class {student.class})
+              ii. Exam &amp; Periodic Fees Section (Class {student.class})
             </h2>
             <p className="text-[11px] text-slate-500">
-              Synced from Admin Fees Management &bull; Sequential selection applies
+              Exam fees &amp; non-monthly class fees (e.g. 1x/Year, 2x/Year) &bull; Paid items turn green automatically
             </p>
           </div>
 
-          {classExamFees.length === 0 ? (
+          {classExamFees.length === 0 && classPeriodicFees.length === 0 ? (
             <div className="p-4 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-400 text-center">
-              No active exam fees configured by Admin for Class {student.class} yet.
+              No active exam or periodic fees configured by Admin for Class {student.class} yet.
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
@@ -419,10 +449,38 @@ export default function StudentPaymentModal({
                     }`}
                   >
                     <span className="text-xs font-extrabold">{examName}</span>
-                    {ex.examType && (
-                      <span className="text-[10px] font-semibold opacity-75">{ex.examType}</span>
-                    )}
+                    <span className="text-[10px] font-semibold opacity-75">
+                      Exam Fee &bull; {ex.frequencyLabel || '1x / Year'}
+                    </span>
                     <span className="text-sm font-mono font-black">৳{amt.toLocaleString()}</span>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider">
+                      {isPaid ? 'Paid' : isSelected ? 'Selected' : 'Unpaid'}
+                    </span>
+                  </button>
+                );
+              })}
+
+              {classPeriodicFees.map(pf => {
+                const isPaid = isPeriodicFeePaidForStudent(pf, paidState);
+                const isSelected = selectedPeriodicKeys.includes(pf.key);
+
+                return (
+                  <button
+                    key={pf.key}
+                    type="button"
+                    disabled={isPaid}
+                    onClick={() => handleTogglePeriodic(pf)}
+                    className={`p-3.5 rounded-2xl border-2 text-center transition flex flex-col items-center justify-between min-h-[92px] ${
+                      isPaid
+                        ? 'bg-emerald-500/15 border-emerald-500 text-emerald-900 dark:bg-emerald-950/60 dark:border-emerald-600 dark:text-emerald-200 cursor-default'
+                        : isSelected
+                        ? 'bg-amber-300/35 border-amber-500 text-amber-950 dark:bg-amber-900/40 dark:border-amber-400 dark:text-amber-100 shadow-md scale-[1.02]'
+                        : 'bg-rose-500/10 hover:bg-rose-500/20 border-rose-400 text-rose-900 dark:bg-rose-950/40 dark:border-rose-700 dark:text-rose-200'
+                    }`}
+                  >
+                    <span className="text-xs font-extrabold">{pf.label}</span>
+                    <span className="text-[10px] font-semibold opacity-75">{pf.frequencyLabel}</span>
+                    <span className="text-sm font-mono font-black">৳{pf.amount.toLocaleString()}</span>
                     <span className="text-[10px] font-extrabold uppercase tracking-wider">
                       {isPaid ? 'Paid' : isSelected ? 'Selected' : 'Unpaid'}
                     </span>
@@ -542,7 +600,7 @@ export default function StudentPaymentModal({
               Total Payable: ৳{grandTotal.toLocaleString()}
             </div>
             <div className="text-[11px] text-slate-300">
-              Monthly ({selectedMonths.length}): ৳{monthlySubtotal.toLocaleString()} &bull; Exam ({selectedExams.length}): ৳{examSubtotal.toLocaleString()} &bull; Any: ৳{parsedAnyAmount.toLocaleString()}
+              Monthly ({selectedMonths.length}): ৳{monthlySubtotal.toLocaleString()} &bull; Exam ({selectedExams.length}): ৳{examSubtotal.toLocaleString()} &bull; Periodic ({selectedPeriodicKeys.length}): ৳{periodicSubtotal.toLocaleString()} &bull; Any: ৳{parsedAnyAmount.toLocaleString()}
             </div>
           </div>
 

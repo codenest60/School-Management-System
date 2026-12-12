@@ -95,7 +95,14 @@ function buildUserLookupFilter(paramId) {
 exports.getSubjects = async (req, res) => {
   try {
     if (!runtimeStore.isDbConnected()) {
-      return res.json({ success: true, count: 0, data: [] });
+      const list = (runtimeStore.subjects || []).filter(s => {
+        if (req.query.classId && !(s.classIds || []).includes(String(req.query.classId))) return false;
+        if (req.query.type && s.type !== req.query.type) return false;
+        if (req.query.status && s.status !== req.query.status) return false;
+        if (req.query.teacherId && s.teacherId !== req.query.teacherId) return false;
+        return true;
+      }).sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+      return res.json({ success: true, count: list.length, data: list });
     }
     const filter = {};
     if (req.query.classId) filter.classIds = req.query.classId;
@@ -103,7 +110,14 @@ exports.getSubjects = async (req, res) => {
     if (req.query.status) filter.status = req.query.status;
     if (req.query.teacherId) filter.teacherId = req.query.teacherId;
 
-    const subjects = await Subject.find(filter).sort({ name: 1 }).lean();
+    let subjects = await Subject.find(filter).sort({ name: 1 }).lean();
+    if (subjects.length === 0 && !req.query.classId && !req.query.type && !req.query.status) {
+      const defaults = runtimeStore.subjects || [];
+      if (defaults.length > 0) {
+        await Subject.insertMany(defaults, { ordered: false }).catch(() => {});
+        subjects = await Subject.find(filter).sort({ name: 1 }).lean();
+      }
+    }
     res.json({ success: true, count: subjects.length, data: subjects });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -112,16 +126,46 @@ exports.getSubjects = async (req, res) => {
 
 exports.createSubject = async (req, res) => {
   try {
-    const { id, name, code, classIds, teacherId, type, status } = req.body;
-    if (!id || !name || !code) {
-      return res.status(400).json({ success: false, message: 'id, name and code are required' });
+    const cleanName = String(req.body.name || '').trim();
+    if (!cleanName) {
+      return res.status(400).json({ success: false, message: 'Subject name is required' });
     }
-    const existing = await Subject.findOne({ $or: [{ id }, { code: code.toUpperCase() }] });
+    const rawCode = String(req.body.code || '').trim().toUpperCase();
+    const generatedCode =
+      rawCode ||
+      `${cleanName.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase() || 'SUB'}-${Date.now().toString().slice(-4)}`;
+    const id = String(req.body.id || `SUB-${Date.now().toString().slice(-6)}`).trim();
+    const classIds = Array.isArray(req.body.classIds)
+      ? req.body.classIds.map(c => String(c).replace(/^Class\s+/i, '').trim()).filter(Boolean)
+      : [];
+    const payload = {
+      id,
+      name: cleanName,
+      code: generatedCode,
+      classIds,
+      teacherId: req.body.teacherId || null,
+      type: ['Core', 'Elective', 'Lab'].includes(req.body.type) ? req.body.type : 'Core',
+      status: req.body.status === 'Inactive' ? 'Inactive' : 'Active'
+    };
+
+    if (!runtimeStore.isDbConnected()) {
+      const list = runtimeStore.subjects || [];
+      const dup = list.find(s => s.id === payload.id || s.code === payload.code);
+      if (dup) {
+        return res.status(409).json({ success: false, message: 'Subject with this code already exists' });
+      }
+      list.push(payload);
+      runtimeStore.subjects = list;
+      return res.status(201).json({ success: true, data: payload });
+    }
+
+    const existing = await Subject.findOne({ $or: [{ id: payload.id }, { code: payload.code }] });
     if (existing) {
       return res.status(409).json({ success: false, message: 'Subject with this id or code already exists' });
     }
-    const subject = await Subject.create({ id, name, code, classIds: classIds || [], teacherId, type, status });
-    await audit(req, 'CREATE', 'Subject', subject.id, `Created subject ${name}`);
+    const subject = await Subject.create(payload);
+    runtimeStore.subjects = [...(runtimeStore.subjects || []), subject.toObject()];
+    await audit(req, 'CREATE', 'Subject', subject.id, `Created subject ${cleanName}`);
     res.status(201).json({ success: true, data: subject });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -130,12 +174,32 @@ exports.createSubject = async (req, res) => {
 
 exports.updateSubject = async (req, res) => {
   try {
+    const updateBody = { ...req.body };
+    delete updateBody._id;
+    if (Array.isArray(updateBody.classIds)) {
+      updateBody.classIds = updateBody.classIds
+        .map(c => String(c).replace(/^Class\s+/i, '').trim())
+        .filter(Boolean);
+    }
+    if (updateBody.code) updateBody.code = String(updateBody.code).trim().toUpperCase();
+
+    if (!runtimeStore.isDbConnected()) {
+      const list = runtimeStore.subjects || [];
+      const idx = list.findIndex(s => s.id === req.params.id);
+      if (idx === -1) return res.status(404).json({ success: false, message: 'Subject not found' });
+      list[idx] = { ...list[idx], ...updateBody };
+      return res.json({ success: true, data: list[idx] });
+    }
+
     const subject = await Subject.findOneAndUpdate(
       { id: req.params.id },
-      { $set: req.body },
+      { $set: updateBody },
       { new: true, runValidators: true }
     );
     if (!subject) return res.status(404).json({ success: false, message: 'Subject not found' });
+    runtimeStore.subjects = (runtimeStore.subjects || []).map(s =>
+      s.id === req.params.id ? subject.toObject() : s
+    );
     await audit(req, 'UPDATE', 'Subject', req.params.id, `Updated subject ${subject.name}`);
     res.json({ success: true, data: subject });
   } catch (err) {
@@ -145,7 +209,17 @@ exports.updateSubject = async (req, res) => {
 
 exports.deleteSubject = async (req, res) => {
   try {
+    if (!runtimeStore.isDbConnected()) {
+      const prev = (runtimeStore.subjects || []).length;
+      runtimeStore.subjects = (runtimeStore.subjects || []).filter(s => s.id !== req.params.id);
+      if (runtimeStore.subjects.length === prev) {
+        return res.status(404).json({ success: false, message: 'Subject not found' });
+      }
+      return res.json({ success: true, message: 'Subject deleted successfully' });
+    }
+
     const subject = await Subject.findOneAndDelete({ id: req.params.id });
+    runtimeStore.subjects = (runtimeStore.subjects || []).filter(s => s.id !== req.params.id);
     if (!subject) return res.status(404).json({ success: false, message: 'Subject not found' });
     await audit(req, 'DELETE', 'Subject', req.params.id, `Deleted subject ${subject.name}`);
     res.json({ success: true, message: 'Subject deleted successfully' });

@@ -6,16 +6,17 @@ import { useRouter } from 'next/navigation';
 import {
   Users, BarChart3, Calendar, Bell, DollarSign, CheckCircle, AlertCircle,
   X, GraduationCap, School, LayoutDashboard, Settings, LogOut, Menu, Home,
-  Clipboard, UserCheck, Award, Banknote, PanelLeft, ArrowUpCircle, Mail, Edit3
+  Clipboard, UserCheck, Award, Banknote, PanelLeft, ArrowUpCircle, Mail, Edit3, BookOpen
 } from 'lucide-react';
 import {
   api, INITIAL_STUDENTS, INITIAL_TEACHERS, INITIAL_STAFF, INITIAL_INVOICES,
   INITIAL_NOTICES, INITIAL_URGENT_NOTICES, INITIAL_ADMISSIONS, INITIAL_CLASSES,
-  INITIAL_PAYMENTS, INITIAL_FEE_STRUCTURES, INITIAL_EXAM_FEES, INITIAL_EXAMS,
+  INITIAL_SUBJECTS, INITIAL_PAYMENTS, INITIAL_FEE_STRUCTURES, INITIAL_EXAM_FEES, INITIAL_EXAMS,
   INITIAL_ROUTINE, INITIAL_EXPENSES, INITIAL_SCHOOL_SETTINGS, RoutinePeriod
 } from '@/lib/api';
 import TeachersStaffTab from '@/components/admin/TeachersStaffTab';
 import ClassesTab from '@/components/admin/ClassesTab';
+import SubjectsTab from '@/components/admin/SubjectsTab';
 import ExamsTab from '@/components/admin/ExamsTab';
 import FeesManagementTab from '@/components/admin/FeesManagementTab';
 import RoutineTab from '@/components/admin/RoutineTab';
@@ -34,6 +35,7 @@ import AppDialog from '@/components/shared/AppDialog';
 import { getPortalPathForRole, clearStoredSession } from '@/components/shared/AutoLogoutBanner';
 import { getAuthSessionRaw, getAuthToken } from '@/lib/authSession';
 import { computeMeritRanking } from '@/lib/meritRollUtils';
+import { useUrlTab, useHistoryBackClose } from '@/lib/useUrlTab';
 
 type Tab =
   | 'dashboard'
@@ -41,6 +43,7 @@ type Tab =
   | 'admissions'
   | 'teachers'
   | 'classes'
+  | 'subjects'
   | 'routine'
   | 'attendance'
   | 'exams'
@@ -51,12 +54,19 @@ type Tab =
   | 'analytics'
   | 'settings';
 
+const VALID_TABS: readonly Tab[] = [
+  'dashboard', 'students', 'admissions', 'teachers', 'classes', 'subjects',
+  'routine', 'attendance', 'exams', 'fees', 'income', 'notices', 'messages',
+  'analytics', 'settings',
+];
+
 const SIDEBAR_ITEMS: { key: Tab; label: string; icon: any }[] = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { key: 'students', label: 'Students', icon: GraduationCap },
   { key: 'admissions', label: 'Admissions', icon: Clipboard },
   { key: 'teachers', label: 'Teachers & Staff', icon: Users },
   { key: 'classes', label: 'Classes & Sections', icon: School },
+  { key: 'subjects', label: 'Class Subjects', icon: BookOpen },
   { key: 'routine', label: 'Class Routine', icon: Calendar },
   { key: 'attendance', label: 'Attendance', icon: UserCheck },
   { key: 'exams', label: 'Exams & Results', icon: Award },
@@ -252,7 +262,7 @@ function AdminHeader({
 
 export default function AdminPortalPage() {
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>('dashboard');
+  const [tab, setTab] = useUrlTab<Tab>('dashboard', VALID_TABS);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [adminDisplayName, setAdminDisplayName] = useState('School Admin');
@@ -261,6 +271,7 @@ export default function AdminPortalPage() {
   const [teachers, setTeachers] = useState<any[]>(INITIAL_TEACHERS);
   const [staff, setStaff] = useState<any[]>(INITIAL_STAFF);
   const [classes, setClasses] = useState<any[]>(INITIAL_CLASSES);
+  const [subjects, setSubjects] = useState<any[]>(INITIAL_SUBJECTS);
   const [exams, setExams] = useState<any[]>(INITIAL_EXAMS);
   const [routines, setRoutines] = useState<Record<string, RoutinePeriod[]>>(INITIAL_ROUTINE);
   const [feeStructures, setFeeStructures] = useState<any[]>(INITIAL_FEE_STRUCTURES);
@@ -287,6 +298,10 @@ export default function AdminPortalPage() {
   const [selectedStudent, setSelectedStudent] = useState<any>(null);
   const [editingStudent, setEditingStudent] = useState<any>(null);
   const [drawerTab, setDrawerTab] = useState<'overview' | 'attendance' | 'marks'>('overview');
+
+  useHistoryBackClose(Boolean(modal), () => setModal(null), 'admin-modal');
+  useHistoryBackClose(Boolean(selectedStudent), () => setSelectedStudent(null), 'admin-student-drawer');
+  useHistoryBackClose(Boolean(editingStudent), () => setEditingStudent(null), 'admin-edit-student');
 
   // Class Upgrade / Promotion State
   const [promoSourceClass, setPromoSourceClass] = useState('9');
@@ -350,6 +365,11 @@ export default function AdminPortalPage() {
         if (savedStaff) setStaff(JSON.parse(savedStaff));
         const savedClasses = localStorage.getItem('bornomala_classes');
         if (savedClasses) setClasses(JSON.parse(savedClasses));
+        const savedSubjects = localStorage.getItem('bornomala_subjects');
+        if (savedSubjects) {
+          const parsedSubjects = JSON.parse(savedSubjects);
+          if (Array.isArray(parsedSubjects) && parsedSubjects.length > 0) setSubjects(parsedSubjects);
+        }
         const savedExams = localStorage.getItem('bornomala_exams');
         if (savedExams) setExams(JSON.parse(savedExams));
         const savedRoutines = localStorage.getItem('bornomala_routines');
@@ -392,7 +412,7 @@ export default function AdminPortalPage() {
 
     const syncFromMongoDB = async () => {
       const [
-        stuRes, admRes, tchRes, stfRes, clsRes, exmRes,
+        stuRes, admRes, tchRes, stfRes, clsRes, subRes, exmRes,
         rtnRes, invRes, payRes, expRes, ntcRes, urgRes,
         msgRes, feeRes, exmFeeRes, setRes, statRes
       ] = await Promise.all([
@@ -401,6 +421,7 @@ export default function AdminPortalPage() {
         api.getTeachersSecure(),
         api.getStaffSecure(),
         api.getClassesSecure(),
+        api.getSubjectsSecure(),
         api.getExamsSecure(),
         api.getRoutinesSecure(),
         api.getInvoicesSecure(),
@@ -441,6 +462,10 @@ export default function AdminPortalPage() {
       if (clsRes.ok && Array.isArray(clsRes.data) && clsRes.data.length > 0) {
         setClasses(clsRes.data);
         localStorage.setItem('bornomala_classes', JSON.stringify(clsRes.data));
+      }
+      if (subRes.ok && Array.isArray(subRes.data) && subRes.data.length > 0) {
+        setSubjects(subRes.data);
+        localStorage.setItem('bornomala_subjects', JSON.stringify(subRes.data));
       }
       if (exmRes.ok && Array.isArray(exmRes.data)) {
         setExams(exmRes.data);
@@ -909,6 +934,24 @@ export default function AdminPortalPage() {
     showAdminToast('Joruri Notice removed from Homepage ticker.');
   };
 
+  const handleUpdateTickerSpeed = async (seconds: number): Promise<boolean> => {
+    setAdminError(null);
+    const clamped = Math.max(10, Math.min(120, Math.round(Number(seconds) || 45)));
+    const nextSettings = { ...schoolSettings, tickerSpeed: clamped };
+    const res = await api.updateSettingsSecure(nextSettings);
+    if (!res.ok && !res.networkError) {
+      setAdminError(res.message || 'Failed to update Joruri ticker speed.');
+      return false;
+    }
+    const saved = res.ok && res.data ? { ...nextSettings, ...res.data } : nextSettings;
+    setSchoolSettings(saved);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('bornomala_settings', JSON.stringify(saved));
+    }
+    showAdminToast(`Joruri Notice speed updated to ${clamped}s.`);
+    return true;
+  };
+
   const deleteInvoice = async (invoiceId: string) => {
     setAdminError(null);
     const res = await api.deleteInvoiceSecure(invoiceId);
@@ -1099,6 +1142,7 @@ export default function AdminPortalPage() {
               setTeachers={setTeachers}
               staff={staff}
               setStaff={setStaff}
+              subjects={subjects}
             />
           )}
 
@@ -1111,12 +1155,23 @@ export default function AdminPortalPage() {
             />
           )}
 
+          {tab === 'subjects' && (
+            <SubjectsTab
+              subjects={subjects}
+              setSubjects={setSubjects}
+              classes={classes}
+              onToast={showAdminToast}
+              onError={setAdminError}
+            />
+          )}
+
           {tab === 'routine' && (
             <RoutineTab
               routines={routines}
               setRoutines={setRoutines}
               classes={classes}
               teachers={teachers}
+              subjects={subjects}
             />
           )}
 
@@ -1133,6 +1188,7 @@ export default function AdminPortalPage() {
               setExams={setExams}
               classes={classes}
               teachers={teachers}
+              subjects={subjects}
             />
           )}
 
@@ -1167,6 +1223,8 @@ export default function AdminPortalPage() {
               onDeleteNotice={deleteNotice}
               onPublishUrgent={handlePublishUrgentNotice}
               onDeleteUrgent={deleteUrgentNotice}
+              tickerSpeed={schoolSettings?.tickerSpeed}
+              onUpdateTickerSpeed={handleUpdateTickerSpeed}
             />
           )}
 

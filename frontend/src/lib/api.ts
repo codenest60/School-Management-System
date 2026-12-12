@@ -164,6 +164,16 @@ export const INITIAL_STAFF = [
   { id: "S-04", name: "Md. Tariqul Haque", type: "Staff", designation: "Science & ICT Lab Assistant", department: "Laboratories", email: "lab@bornomala.edu.bd", phone: "+880 1722-332211", experience: "5 Years", qualification: "B.Sc in Physics, NU", status: "Active", avatarBg: "#0284c7", salary: 28000, joiningDate: "2021-04-15" }
 ];
 
+export function getClassDisplayName(classes: any[], classIdOrName: string | number | undefined | null): string {
+  const raw = String(classIdOrName ?? '').trim();
+  if (!raw) return '';
+  const found = (classes || []).find(
+    c => String(c.classId) === raw || String(c.name || '').toLowerCase() === raw.toLowerCase()
+  );
+  if (found?.name) return String(found.name);
+  return /^class\s+/i.test(raw) ? raw : `Class ${raw}`;
+}
+
 export const INITIAL_CLASSES = [
   { classId: "1", name: "Class 1", sections: ["A", "B"], totalStudents: 140, classTeacher: "Ms. Shahana Sultana", sectionTeachers: { A: "Ms. Shahana Sultana", B: "Ms. Dilruba Begum" }, room: "Room 101" },
   { classId: "2", name: "Class 2", sections: ["A", "B"], totalStudents: 145, classTeacher: "Ms. Yasmin Ara", sectionTeachers: { A: "Ms. Yasmin Ara", B: "Ms. Farzana Yeasmin" }, room: "Room 102" },
@@ -475,8 +485,37 @@ export const INITIAL_SCHOOL_SETTINGS = {
   academicYear: "2026",
   address: "Mehedibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400",
   phone: "+880 2-9876543",
-  email: "info@bornomala.edu.bd"
+  emergencyPhone: "+880 1711-234567",
+  accountsPhone: "+880 1819-876543",
+  email: "info@bornomalaschool.edu.bd",
+  tickerSpeed: 45
 };
+
+const ALL_DEFAULT_CLASS_IDS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
+export const INITIAL_SUBJECTS = [
+  { id: "SUB-BNG", name: "Bangla", code: "BNG-101", classIds: ALL_DEFAULT_CLASS_IDS, type: "Core", status: "Active" },
+  { id: "SUB-ENG", name: "English", code: "ENG-102", classIds: ALL_DEFAULT_CLASS_IDS, type: "Core", status: "Active" },
+  { id: "SUB-MATH", name: "Mathematics", code: "MATH-103", classIds: ALL_DEFAULT_CLASS_IDS, type: "Core", status: "Active" },
+  { id: "SUB-SCI", name: "General Science", code: "SCI-104", classIds: ["1", "2", "3", "4", "5", "6", "7", "8"], type: "Core", status: "Active" },
+  { id: "SUB-BGS", name: "Bangladesh & Global Studies", code: "BGS-105", classIds: ALL_DEFAULT_CLASS_IDS, type: "Core", status: "Active" },
+  { id: "SUB-REL", name: "Religion & Moral Ed.", code: "REL-106", classIds: ALL_DEFAULT_CLASS_IDS, type: "Core", status: "Active" },
+  { id: "SUB-ICT", name: "ICT", code: "ICT-107", classIds: ["6", "7", "8", "9", "10"], type: "Lab", status: "Active" },
+  { id: "SUB-PHY", name: "Physics", code: "PHY-201", classIds: ["9", "10"], type: "Core", status: "Active" },
+  { id: "SUB-CHEM", name: "Chemistry", code: "CHEM-202", classIds: ["9", "10"], type: "Core", status: "Active" },
+  { id: "SUB-BIO", name: "Biology", code: "BIO-203", classIds: ["9", "10"], type: "Core", status: "Active" },
+  { id: "SUB-HMATH", name: "Higher Mathematics", code: "HMATH-204", classIds: ["9", "10"], type: "Elective", status: "Active" }
+];
+
+export function getSubjectsForClass(subjectsList: any[], classIdOrName?: string | number | null): string[] {
+  const pool = Array.isArray(subjectsList) && subjectsList.length > 0 ? subjectsList : INITIAL_SUBJECTS;
+  const activePool = pool.filter(s => s && s.status !== 'Inactive' && s.name);
+  const rawClass = String(classIdOrName || '').replace(/^Class\s+/i, '').trim();
+  const matched = rawClass
+    ? activePool.filter(s => Array.isArray(s.classIds) && s.classIds.map((c: any) => String(c)).includes(rawClass))
+    : activePool;
+  const source = matched.length > 0 ? matched : activePool;
+  return Array.from(new Set(source.map(s => String(s.name).trim()))).sort((a, b) => a.localeCompare(b));
+}
 
 /* ═══════════════════════════════════════════════════════════════
    GENERIC API FETCHER WITH FALLBACK + STRICT SECURE MUTATION HELPER
@@ -602,6 +641,12 @@ export const api = {
   updateClass: (classId: string, data: any) => apiFetch(`/classes/${classId}`, data, { method: 'PUT', body: JSON.stringify(data) }),
   updateClassSecure: (classId: string, data: any) => apiSecureRequest<any>(`/classes/${classId}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteClassSecure: (classId: string) => apiSecureRequest<any>(`/classes/${encodeURIComponent(classId)}`, { method: 'DELETE' }),
+
+  // Subjects
+  getSubjectsSecure: () => apiSecureRequest<any[]>('/subjects'),
+  createSubjectSecure: (data: any) => apiSecureRequest<any>('/subjects', { method: 'POST', body: JSON.stringify(data) }),
+  updateSubjectSecure: (id: string, data: any) => apiSecureRequest<any>(`/subjects/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteSubjectSecure: (id: string) => apiSecureRequest<any>(`/subjects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   // Exams
   getExams: () => apiFetch('/exams', INITIAL_EXAMS),

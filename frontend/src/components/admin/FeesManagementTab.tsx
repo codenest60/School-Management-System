@@ -14,11 +14,30 @@ import {
 import { api } from '@/lib/api';
 import AppDialog from '@/components/shared/AppDialog';
 import { computeFeeRowTotal } from '@/components/accountant/accountantUtils';
+import { useHistoryBackClose } from '@/lib/useUrlTab';
+
+type FeeFrequency = 'monthly' | 'one_time' | 'twice_yearly' | 'custom';
 
 interface CustomFeeBox {
   id: string;
   name: string;
   amount: number;
+  frequency: FeeFrequency;
+  timesPerYear: number;
+}
+
+function resolveFrequencyTimes(freq: FeeFrequency, rawTimes?: number): number {
+  if (freq === 'monthly') return 12;
+  if (freq === 'one_time') return 1;
+  if (freq === 'twice_yearly') return 2;
+  return Math.max(1, Math.min(12, Number(rawTimes) || 1));
+}
+
+function formatFrequencyShort(freq?: string, timesPerYear?: number): string {
+  const f = freq || 'monthly';
+  if (f === 'monthly') return 'Monthly';
+  const t = Number(timesPerYear) || (f === 'twice_yearly' ? 2 : 1);
+  return t === 1 ? '1x/Yr' : `${t}x/Yr`;
 }
 
 interface FeesManagementTabProps {
@@ -36,17 +55,26 @@ interface FeesManagementTabProps {
 
 function normalizeCustomFeesFromRow(row: any): CustomFeeBox[] {
   if (Array.isArray(row?.customFees)) {
-    return row.customFees.map((cf: any, idx: number) => ({
-      id: String(cf.id || `cf-${idx}-${Date.now()}`),
-      name: String(cf.name || ''),
-      amount: Math.max(0, Number(cf.amount) || 0),
-    }));
+    return row.customFees.map((cf: any, idx: number) => {
+      const rawFreq = String(cf.frequency || 'monthly');
+      const frequency: FeeFrequency =
+        rawFreq === 'one_time' || rawFreq === 'twice_yearly' || rawFreq === 'custom'
+          ? rawFreq
+          : 'monthly';
+      return {
+        id: String(cf.id || `cf-${idx}-${Date.now()}`),
+        name: String(cf.name || ''),
+        amount: Math.max(0, Number(cf.amount) || 0),
+        frequency,
+        timesPerYear: resolveFrequencyTimes(frequency, cf.timesPerYear),
+      };
+    });
   }
   const boxes: CustomFeeBox[] = [];
-  if (Number(row?.transport) > 0) boxes.push({ id: 'cf-tr', name: 'Transport Fee', amount: Number(row.transport) });
-  if (Number(row?.computer) > 0) boxes.push({ id: 'cf-cm', name: 'Computer Fee', amount: Number(row.computer) });
-  if (Number(row?.lab) > 0) boxes.push({ id: 'cf-lb', name: 'Lab Fee', amount: Number(row.lab) });
-  if (Number(row?.other) > 0) boxes.push({ id: 'cf-ot', name: 'Other Fee', amount: Number(row.other) });
+  if (Number(row?.transport) > 0) boxes.push({ id: 'cf-tr', name: 'Transport Fee', amount: Number(row.transport), frequency: 'monthly', timesPerYear: 12 });
+  if (Number(row?.computer) > 0) boxes.push({ id: 'cf-cm', name: 'Computer Fee', amount: Number(row.computer), frequency: 'monthly', timesPerYear: 12 });
+  if (Number(row?.lab) > 0) boxes.push({ id: 'cf-lb', name: 'Lab Fee', amount: Number(row.lab), frequency: 'monthly', timesPerYear: 12 });
+  if (Number(row?.other) > 0) boxes.push({ id: 'cf-ot', name: 'Other Fee', amount: Number(row.other), frequency: 'monthly', timesPerYear: 12 });
   return boxes;
 }
 
@@ -77,18 +105,23 @@ export default function FeesManagementTab({
   const [newExamClassId, setNewExamClassId] = useState<string>('1');
   const [newExamType, setNewExamType] = useState<'Half Yearly' | 'Annual'>('Half Yearly');
   const [newExamAmount, setNewExamAmount] = useState<string>('');
+  const [newExamTimesPerYear, setNewExamTimesPerYear] = useState<number>(1);
   const [examClassFilter, setExamClassFilter] = useState<string>('all');
   const [examTypeFilter, setExamTypeFilter] = useState<'all' | 'Half Yearly' | 'Annual'>('all');
+
+  useHistoryBackClose(Boolean(editingClassRow), () => setEditingClassRow(null), 'fees-edit-class-modal');
 
   const [editingExamIndex, setEditingExamIndex] = useState<number | null>(null);
   const [editingExamDraft, setEditingExamDraft] = useState<{
     classId: string;
     examType: 'Half Yearly' | 'Annual';
     amount: string;
+    timesPerYear: number;
   }>({
     classId: '1',
     examType: 'Half Yearly',
     amount: '',
+    timesPerYear: 1,
   });
   const [isSavingExamFees, setIsSavingExamFees] = useState(false);
 
@@ -114,7 +147,13 @@ export default function FeesManagementTab({
         ...editingClassRow.data,
         customFees: [
           ...editingClassRow.data.customFees,
-          { id: `cf-${Date.now()}-${editingClassRow.data.customFees.length}`, name: '', amount: 0 },
+          {
+            id: `cf-${Date.now()}-${editingClassRow.data.customFees.length}`,
+            name: '',
+            amount: 0,
+            frequency: 'monthly',
+            timesPerYear: 12,
+          },
         ],
       },
     });
@@ -131,17 +170,37 @@ export default function FeesManagementTab({
     });
   };
 
-  const handleUpdateCustomFeeBox = (boxId: string, field: 'name' | 'amount', val: string) => {
+  const handleUpdateCustomFeeBox = (
+    boxId: string,
+    field: 'name' | 'amount' | 'frequency' | 'timesPerYear',
+    val: string
+  ) => {
     if (!editingClassRow) return;
     setEditingClassRow({
       ...editingClassRow,
       data: {
         ...editingClassRow.data,
-        customFees: editingClassRow.data.customFees.map(cf =>
-          cf.id === boxId
-            ? { ...cf, [field]: field === 'amount' ? Math.max(0, Number(val) || 0) : val }
-            : cf
-        ),
+        customFees: editingClassRow.data.customFees.map(cf => {
+          if (cf.id !== boxId) return cf;
+          if (field === 'amount') {
+            return { ...cf, amount: Math.max(0, Number(val) || 0) };
+          }
+          if (field === 'frequency') {
+            const nextFreq = (['monthly', 'one_time', 'twice_yearly', 'custom'].includes(val)
+              ? val
+              : 'monthly') as FeeFrequency;
+            return {
+              ...cf,
+              frequency: nextFreq,
+              timesPerYear: resolveFrequencyTimes(nextFreq, cf.timesPerYear === 12 ? 3 : cf.timesPerYear),
+            };
+          }
+          if (field === 'timesPerYear') {
+            const nextTimes = Math.max(1, Math.min(12, Number(val) || 1));
+            return { ...cf, timesPerYear: nextTimes };
+          }
+          return { ...cf, name: val };
+        }),
       },
     });
   };
@@ -158,10 +217,16 @@ export default function FeesManagementTab({
         id: cf.id || `cf-${i}-${Date.now()}`,
         name: cf.name.trim(),
         amount: Math.max(0, Number(cf.amount) || 0),
+        frequency: cf.frequency || 'monthly',
+        timesPerYear: resolveFrequencyTimes(cf.frequency || 'monthly', cf.timesPerYear),
       }));
 
     const tuition = Math.max(0, Number(d.tuition) || 0);
-    const total = tuition + cleanCustomFees.reduce((s, c) => s + c.amount, 0);
+    const monthlyCustomSum = cleanCustomFees.reduce(
+      (s, c) => (c.frequency === 'monthly' ? s + c.amount : s),
+      0
+    );
+    const total = tuition + monthlyCustomSum;
 
     const updatedRow = {
       ...feeStructures[editingClassRow.index],
@@ -233,13 +298,26 @@ export default function FeesManagementTab({
       ex => String(ex.classId || '') === String(newExamClassId) && (ex.examType || ex.examName) === newExamType
     );
 
+    const times = Math.max(1, Math.min(12, Number(newExamTimesPerYear) || 1));
+    const freqVal = times === 1 ? 'one_time' : times === 2 ? 'twice_yearly' : 'custom';
+
     if (existingIdx !== -1) {
       const nextList = examFees.map((item, idx) =>
         idx === existingIdx
-          ? { ...item, classId: newExamClassId, className, examType: newExamType, examName: newExamType, amount: amt, isActive: true }
+          ? {
+              ...item,
+              classId: newExamClassId,
+              className,
+              examType: newExamType,
+              examName: newExamType,
+              amount: amt,
+              frequency: freqVal,
+              timesPerYear: times,
+              isActive: true,
+            }
           : item
       );
-      await persistExamFees(nextList, `Updated ${className} — ${newExamType} fee to ৳${amt.toLocaleString()}!`);
+      await persistExamFees(nextList, `Updated ${className} — ${newExamType} fee to ৳${amt.toLocaleString()} (${times}x/Yr)!`);
     } else {
       const nextItem = {
         id: `EXMF-${newExamClassId}-${newExamType === 'Annual' ? 'AN' : 'HY'}-${Date.now().toString().slice(-4)}`,
@@ -248,13 +326,16 @@ export default function FeesManagementTab({
         examType: newExamType,
         examName: newExamType,
         amount: amt,
+        frequency: freqVal,
+        timesPerYear: times,
         order: examFees.length + 1,
         academicYear: '2026',
         isActive: true,
       };
-      await persistExamFees([...examFees, nextItem], `Added ${className} — ${newExamType} (৳${amt.toLocaleString()})!`);
+      await persistExamFees([...examFees, nextItem], `Added ${className} — ${newExamType} (৳${amt.toLocaleString()}, ${times}x/Yr)!`);
     }
     setNewExamAmount('');
+    setNewExamTimesPerYear(1);
   };
 
   const handleSaveEditedExam = async (originalIdx: number) => {
@@ -263,6 +344,8 @@ export default function FeesManagementTab({
       onError('Valid non-negative exam amount is required.');
       return;
     }
+    const times = Math.max(1, Math.min(12, Number(editingExamDraft.timesPerYear) || 1));
+    const freqVal = times === 1 ? 'one_time' : times === 2 ? 'twice_yearly' : 'custom';
     const className = `Class ${editingExamDraft.classId}`;
     const nextList = examFees.map((item, i) =>
       i === originalIdx
@@ -273,6 +356,8 @@ export default function FeesManagementTab({
             examType: editingExamDraft.examType,
             examName: editingExamDraft.examType,
             amount: amt,
+            frequency: freqVal,
+            timesPerYear: times,
           }
         : item
     );
@@ -318,12 +403,18 @@ export default function FeesManagementTab({
       });
   }, [examFees, examClassFilter, examTypeFilter]);
 
-  const modalCustomTotal = editingClassRow
-    ? editingClassRow.data.customFees.reduce((s, c) => s + (Number(c.amount) || 0), 0)
+  const modalMonthlyCustomTotal = editingClassRow
+    ? editingClassRow.data.customFees.reduce(
+        (s, c) => (c.frequency === 'monthly' ? s + (Number(c.amount) || 0) : s),
+        0
+      )
     : 0;
   const modalGrandTotal = editingClassRow
-    ? (Number(editingClassRow.data.tuition) || 0) + modalCustomTotal
+    ? (Number(editingClassRow.data.tuition) || 0) + modalMonthlyCustomTotal
     : 0;
+  const modalPeriodicBoxes = editingClassRow
+    ? editingClassRow.data.customFees.filter(c => c.frequency !== 'monthly')
+    : [];
 
   return (
     <div className="space-y-6">
@@ -372,17 +463,26 @@ export default function FeesManagementTab({
                         <span className="text-[11px] text-gray-400 italic">No extra boxes</span>
                       ) : (
                         <div className="flex flex-wrap gap-1.5">
-                          {boxes.map(cf => (
-                            <span
-                              key={cf.id}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold"
-                            >
-                              <span>{cf.name}:</span>
-                              <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
-                                ৳{cf.amount.toLocaleString()}
+                          {boxes.map(cf => {
+                            const isMonthly = !cf.frequency || cf.frequency === 'monthly';
+                            const freqText = formatFrequencyShort(cf.frequency, cf.timesPerYear);
+                            return (
+                              <span
+                                key={cf.id}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold ${
+                                  isMonthly
+                                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                                    : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800/60'
+                                }`}
+                              >
+                                <span>{cf.name}:</span>
+                                <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                                  ৳{cf.amount.toLocaleString()}
+                                </span>
+                                <span className="text-[10px] opacity-80">({freqText})</span>
                               </span>
-                            </span>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
                     </td>
@@ -447,9 +547,9 @@ export default function FeesManagementTab({
             </select>
           </div>
 
-          <div className="sm:col-span-4">
+          <div className="sm:col-span-3">
             <label htmlFor="admin-exam-fee-type" className="block text-xs font-bold text-gray-600 dark:text-slate-300 mb-1">
-              Select Exam (Half Yearly / Annual) *
+              Select Exam *
             </label>
             <select
               id="admin-exam-fee-type"
@@ -463,8 +563,25 @@ export default function FeesManagementTab({
           </div>
 
           <div className="sm:col-span-2">
+            <label htmlFor="admin-exam-times" className="block text-xs font-bold text-gray-600 dark:text-slate-300 mb-1">
+              Times / Year
+            </label>
+            <select
+              id="admin-exam-times"
+              value={newExamTimesPerYear}
+              onChange={e => setNewExamTimesPerYear(Number(e.target.value) || 1)}
+              className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <option value={1}>1x / Year</option>
+              <option value={2}>2x / Year</option>
+              <option value={3}>3x / Year</option>
+              <option value={4}>4x / Year</option>
+            </select>
+          </div>
+
+          <div className="sm:col-span-2">
             <label htmlFor="admin-new-exam-amount" className="block text-xs font-bold text-gray-600 dark:text-slate-300 mb-1">
-              Exam Fee (৳) *
+              Fee (৳) *
             </label>
             <input
               id="admin-new-exam-amount"
@@ -478,7 +595,7 @@ export default function FeesManagementTab({
             />
           </div>
 
-          <div className="sm:col-span-3">
+          <div className="sm:col-span-2">
             <button
               type="submit"
               disabled={isSavingExamFees}
@@ -570,21 +687,44 @@ export default function FeesManagementTab({
 
                       <td data-label="Exam Type" className="px-4 py-3">
                         {isEditing ? (
-                          <select
-                            value={editingExamDraft.examType}
-                            onChange={e =>
-                              setEditingExamDraft({
-                                ...editingExamDraft,
-                                examType: e.target.value as 'Half Yearly' | 'Annual',
-                              })
-                            }
-                            className="px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 font-semibold outline-none"
-                          >
-                            <option value="Half Yearly">Half Yearly</option>
-                            <option value="Annual">Annual</option>
-                          </select>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <select
+                              value={editingExamDraft.examType}
+                              onChange={e =>
+                                setEditingExamDraft({
+                                  ...editingExamDraft,
+                                  examType: e.target.value as 'Half Yearly' | 'Annual',
+                                })
+                              }
+                              className="px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 font-semibold outline-none"
+                            >
+                              <option value="Half Yearly">Half Yearly</option>
+                              <option value="Annual">Annual</option>
+                            </select>
+                            <select
+                              value={editingExamDraft.timesPerYear}
+                              onChange={e =>
+                                setEditingExamDraft({
+                                  ...editingExamDraft,
+                                  timesPerYear: Number(e.target.value) || 1,
+                                })
+                              }
+                              aria-label="Exam times per year"
+                              className="px-2 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 font-semibold outline-none text-xs"
+                            >
+                              <option value={1}>1x/Yr</option>
+                              <option value={2}>2x/Yr</option>
+                              <option value={3}>3x/Yr</option>
+                              <option value={4}>4x/Yr</option>
+                            </select>
+                          </div>
                         ) : (
-                          <span className="font-bold text-gray-800 dark:text-slate-100">{resolvedType}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-gray-800 dark:text-slate-100">{resolvedType}</span>
+                            <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
+                              {Math.max(1, Number(ex.timesPerYear) || 1)}x/Yr (Not Monthly)
+                            </span>
+                          </div>
                         )}
                       </td>
 
@@ -667,6 +807,7 @@ export default function FeesManagementTab({
                                     classId: String(ex.classId && ex.classId !== 'all' ? ex.classId : '1'),
                                     examType: resolvedType,
                                     amount: String(ex.amount ?? 0),
+                                    timesPerYear: Math.max(1, Number(ex.timesPerYear) || 1),
                                   });
                                 }}
                                 aria-label={`Edit ${ex.className} ${ex.examName}`}
@@ -761,9 +902,9 @@ export default function FeesManagementTab({
         open={Boolean(editingClassRow)}
         onClose={() => setEditingClassRow(null)}
         titleId="edit-monthly-fee-dialog-title"
-        title={editingClassRow ? `Edit Monthly Fee — ${editingClassRow.data.classGroup}` : 'Edit Monthly Fee'}
-        subtitle="Fixed Monthly Fee + Add/Remove additional fee boxes"
-        maxWidthClass="max-w-lg"
+        title={editingClassRow ? `Edit Class Fees — ${editingClassRow.data.classGroup}` : 'Edit Class Fees'}
+        subtitle="Set Fixed Monthly Tuition + Additional Fee Frequency (Monthly vs 1x/2x/Nx per Year)"
+        maxWidthClass="max-w-2xl"
         allowBackdropClose={false}
         headerClassName="bg-indigo-700 text-white"
       >
@@ -792,13 +933,18 @@ export default function FeesManagementTab({
             {/* Dynamic Add/Remove Additional Fee Boxes */}
             <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-gray-700 dark:text-slate-200">
-                  Additional Fee Items (Name &amp; Amount)
-                </span>
+                <div>
+                  <span className="text-xs font-bold text-gray-700 dark:text-slate-200 block">
+                    Additional Fee Items (Name, Amount &amp; How Many Times/Year)
+                  </span>
+                  <span className="text-[11px] text-gray-400">
+                    Choose <strong>Monthly (12x)</strong> to include in monthly tuition, or <strong>1x / 2x / Custom</strong> for periodic &amp; exam-style fees.
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={handleAddCustomFeeBox}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shadow-xs transition"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shadow-xs transition shrink-0"
                 >
                   <Plus size={13} />
                   <span>Add Box</span>
@@ -807,20 +953,20 @@ export default function FeesManagementTab({
 
               {editingClassRow.data.customFees.length === 0 ? (
                 <p className="text-xs text-gray-400 italic text-center py-2">
-                  No additional fee items. Click <strong>Add Box</strong> to add Lab, Computer, Transport, etc.
+                  No additional fee items. Click <strong>Add Box</strong> to add Lab, Session, Exam, Transport, etc.
                 </p>
               ) : (
-                <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+                <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
                   {editingClassRow.data.customFees.map(cf => (
-                    <div key={cf.id} className="grid grid-cols-12 gap-2 items-center">
+                    <div key={cf.id} className="grid grid-cols-12 gap-2 items-center bg-white dark:bg-slate-900 p-2 rounded-xl border border-gray-200 dark:border-slate-700">
                       <input
                         type="text"
                         required
                         value={cf.name}
                         onChange={e => handleUpdateCustomFeeBox(cf.id, 'name', e.target.value)}
-                        placeholder="Fee Name (e.g. Lab Fee)"
+                        placeholder="Fee Name (e.g. Exam / Session / Lab)"
                         aria-label="Fee box name"
-                        className="col-span-7 px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold outline-none"
+                        className="col-span-12 sm:col-span-4 px-2.5 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold outline-none"
                       />
                       <input
                         type="number"
@@ -830,14 +976,39 @@ export default function FeesManagementTab({
                         onChange={e => handleUpdateCustomFeeBox(cf.id, 'amount', e.target.value)}
                         placeholder="৳"
                         aria-label="Fee box amount"
-                        className="col-span-4 px-2.5 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono font-bold text-right outline-none"
+                        className="col-span-5 sm:col-span-3 px-2.5 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-bold text-right outline-none"
                       />
+                      <select
+                        value={cf.frequency || 'monthly'}
+                        onChange={e => handleUpdateCustomFeeBox(cf.id, 'frequency', e.target.value)}
+                        aria-label="Fee frequency"
+                        className={`${
+                          cf.frequency === 'custom' ? 'col-span-4 sm:col-span-2' : 'col-span-6 sm:col-span-4'
+                        } px-2 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold outline-none`}
+                      >
+                        <option value="monthly">Monthly (12x)</option>
+                        <option value="one_time">1 Time / Yr</option>
+                        <option value="twice_yearly">2 Times / Yr</option>
+                        <option value="custom">Custom Nx / Yr</option>
+                      </select>
+                      {cf.frequency === 'custom' && (
+                        <input
+                          type="number"
+                          min="1"
+                          max="12"
+                          value={cf.timesPerYear}
+                          onChange={e => handleUpdateCustomFeeBox(cf.id, 'timesPerYear', e.target.value)}
+                          title="Times per year (1-12)"
+                          aria-label="Custom times per year"
+                          className="col-span-2 sm:col-span-2 px-2 py-2 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 text-xs font-mono font-bold text-center outline-none"
+                        />
+                      )}
                       <button
                         type="button"
                         onClick={() => handleRemoveCustomFeeBox(cf.id)}
                         aria-label={`Remove ${cf.name || 'fee box'}`}
                         title="Remove Box"
-                        className="col-span-1 p-2 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex justify-center"
+                        className="col-span-1 p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex justify-center"
                       >
                         <Trash2 size={14} />
                       </button>
@@ -847,9 +1018,21 @@ export default function FeesManagementTab({
               )}
             </div>
 
-            <div className="p-3 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl flex items-center justify-between font-bold text-indigo-700 dark:text-indigo-300">
-              <span>Total Monthly Fee (Accountant Box Amount):</span>
-              <span className="text-base font-mono">৳{modalGrandTotal.toLocaleString()}</span>
+            <div className="space-y-1.5">
+              <div className="p-3 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl flex items-center justify-between font-bold text-indigo-700 dark:text-indigo-300">
+                <span>Total Monthly Fee (Paid Every Month):</span>
+                <span className="text-base font-mono">৳{modalGrandTotal.toLocaleString()}</span>
+              </div>
+              {modalPeriodicBoxes.length > 0 && (
+                <div className="p-2.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-xl text-[11px] text-amber-800 dark:text-amber-200 flex items-center justify-between">
+                  <span>
+                    <strong>{modalPeriodicBoxes.length} Non-Monthly Periodic Fee(s)</strong> (collected separately per occurrence in Fees Collection)
+                  </span>
+                  <span className="font-mono font-bold">
+                    {modalPeriodicBoxes.map(b => `${b.name || 'Item'} (${b.timesPerYear}x)`).join(', ')}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end gap-2 pt-2">

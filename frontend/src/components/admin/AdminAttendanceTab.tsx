@@ -318,7 +318,7 @@ export default function AdminAttendanceTab({
           value={kpiSummary.total}
           icon={Users}
           color="bg-indigo-600"
-          sub={attClass === 'all' ? 'Across all classes' : `Class ${attClass}${attSec === 'all' ? '' : `-${attSec}`}`}
+          sub={attClass === 'all' ? 'Across all classes' : `${classOptions.find(c => c.id === attClass)?.name || `Class ${attClass}`}${attSec === 'all' ? '' : `-${attSec}`}`}
         />
         <AdminKPI
           label="Present"

@@ -7,7 +7,7 @@ import {
   Bell, Menu, X, Download, ExternalLink, GraduationCap, FileText, CreditCard,
   Shield, User, Images
 } from 'lucide-react';
-import { api, INITIAL_NOTICES, INITIAL_URGENT_NOTICES, INITIAL_CLASSES } from '@/lib/api';
+import { api, INITIAL_NOTICES, INITIAL_URGENT_NOTICES, INITIAL_CLASSES, INITIAL_SCHOOL_SETTINGS } from '@/lib/api';
 import { ALL_GALLERY_IMAGES, HOMEPAGE_GALLERY_IMAGES } from '@/lib/galleryData';
 import StudentForm, { StudentFormData } from '@/components/shared/StudentForm';
 import AutoLogoutBanner from '@/components/shared/AutoLogoutBanner';
@@ -37,9 +37,10 @@ export default function PublicHomePage() {
   const [currentSlide, setCurrentSlide] = useState<number>(0);
   const [isSliderPaused, setIsSliderPaused] = useState<boolean>(false);
 
-  // 3. Live Notices & Joruri Scrolling Ticker
+  // 3. Live Notices, Urgent Ticker & School Settings
   const [liveNotices, setLiveNotices] = useState<any[]>(INITIAL_NOTICES);
   const [urgentTickerItems, setUrgentTickerItems] = useState<any[]>(INITIAL_URGENT_NOTICES);
+  const [schoolSettings, setSchoolSettings] = useState<any>(INITIAL_SCHOOL_SETTINGS);
 
   useEffect(() => {
     try {
@@ -47,6 +48,10 @@ export default function PublicHomePage() {
       if (cachedNotices) setLiveNotices(JSON.parse(cachedNotices));
       const cachedUrgent = localStorage.getItem('bornomala_urgent_notices');
       if (cachedUrgent) setUrgentTickerItems(JSON.parse(cachedUrgent));
+      const cachedSettings = localStorage.getItem('bornomala_settings');
+      if (cachedSettings) {
+        setSchoolSettings((prev: any) => ({ ...prev, ...JSON.parse(cachedSettings) }));
+      }
     } catch {
       // Ignore invalid cached storage
     }
@@ -62,6 +67,20 @@ export default function PublicHomePage() {
       if (res.ok && Array.isArray(res.data)) {
         setUrgentTickerItems(res.data);
         localStorage.setItem('bornomala_urgent_notices', JSON.stringify(res.data));
+      }
+    });
+
+    api.getSettingsSecure().then(res => {
+      if (res.ok && res.data && typeof res.data === 'object') {
+        setSchoolSettings((prev: any) => {
+          const merged = { ...prev, ...res.data };
+          try {
+            localStorage.setItem('bornomala_settings', JSON.stringify(merged));
+          } catch {
+            // Ignore storage write error
+          }
+          return merged;
+        });
       }
     });
   }, []);
@@ -163,14 +182,14 @@ export default function PublicHomePage() {
   // Add member portrait image paths in `photo` (e.g. '/committee/1.jpg') when ready.
   const COMMITTEE_MEMBERS = [
     { id: 1, name: 'Mohammad Saifullah', role: 'President', photo: '/assets/President.jpeg' },
-    { id: 2, name: 'Khorshed Alam', role: 'Senior Vice-President', photo: '' },
-    { id: 3, name: 'Rabi Deb', role: 'Vice-President', photo: '' },
+    { id: 2, name: 'Khorshed Alam', role: 'Senior Vice-President', photo: '/assets/khorshed-alam.jpeg' },
+    { id: 3, name: 'Rabi Deb', role: 'Vice-President', photo: '/assets/rabi-deb.jpeg' },
     { id: 4, name: 'Swagatom Dewan', role: 'General Secretary', photo: '/assets/Headmaster.jpeg' },
-    { id: 5, name: 'Ratan Kumar Roy', role: 'Member', photo: '' },
-    { id: 6, name: 'Bhabatosh Saha', role: 'Member', photo: '' },
+    { id: 5, name: 'Ratan Kumar Roy', role: 'Member', photo: '/assets/ratan-kumar-roy.png' },
+    { id: 6, name: 'Bhabatosh Saha', role: 'Member', photo: '/assets/bhabatosh-saha.jpeg' },
     { id: 7, name: 'Abul Kalam', role: 'Member', photo: '' },
     { id: 8, name: 'Rowshan Ara', role: 'Member', photo: '' },
-    { id: 9, name: 'Saifuddin Abu Ansari', role: 'Member', photo: '' },
+    { id: 9, name: 'Saifuddin Abu Ansari', role: 'Member', photo: '/assets/saifuddin-abu-ansari.jpeg' },
     { id: 10, name: 'Raihan Akter', role: 'Member', photo: '' },
     { id: 11, name: 'Liton Kumar Baidya', role: 'Member', photo: '' },
     { id: 12, name: 'Akra Marma', role: 'Member', photo: '' },
@@ -357,19 +376,21 @@ export default function PublicHomePage() {
 
           {/* Right: Quick Contacts & EIIN */}
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-slate-300">
-            <span className="hidden lg:inline-flex items-center gap-1.5 hover:text-white transition">
-              <Phone className="w-3.5 h-3.5 text-amber-400" />
-              <span>+৮৮০ ২-৯৮৭৬৫৪৩</span>
-            </span>
+            {schoolSettings.phone && (
+              <span className="hidden lg:inline-flex items-center gap-1.5 hover:text-white transition">
+                <Phone className="w-3.5 h-3.5 text-amber-400" />
+                <span>{toBnDigits(schoolSettings.phone)}</span>
+              </span>
+            )}
             <span className="hidden lg:inline-flex items-center gap-1.5 hover:text-white transition">
               <Mail className="w-3.5 h-3.5 text-amber-400" />
-              <span>info@bornomalaschool.edu.bd</span>
+              <span>{schoolSettings.email || 'info@bornomalaschool.edu.bd'}</span>
             </span>
             <span className="bg-blue-900/60 border border-blue-500/30 px-2 py-0.5 rounded text-[11px] font-semibold text-blue-200">
-              EIIN: 0
+              EIIN: {schoolSettings.eiin ?? '0'}
             </span>
             <span className="bg-slate-800/80 border border-slate-700 px-2 py-0.5 rounded text-[11px] font-semibold text-slate-200">
-              কোড: 0
+              কোড: {schoolSettings.schoolCode ?? '0'}
             </span>
 
           </div>
@@ -377,7 +398,7 @@ export default function PublicHomePage() {
       </div>
 
       {/* 2. INSTITUTION BRANDING HEADER (Compact Logo & Title Layout) */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 py-1.5 sm:py-2 px-4 lg:px-0 transition-colors">
+      <div className="relative z-10 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 py-1.5 sm:py-2 px-4 lg:px-0 transition-colors">
         <div className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto flex flex-col md:flex-row justify-between items-center gap-2 sm:gap-3">
           
           {/* Logo & School Name */}
@@ -413,7 +434,7 @@ export default function PublicHomePage() {
               <div>
                 <div className="text-[10px] uppercase font-bold text-blue-800 dark:text-blue-400 leading-tight">জরুরি হেল্পলাইন</div>
                 <div className="text-xs font-extrabold text-slate-800 dark:text-slate-100 font-mono leading-tight">
-                  +৮৮০ ১৭১১-২৩৪৫৬৭
+                  {toBnDigits(schoolSettings.emergencyPhone || schoolSettings.phone || '+880 1711-234567')}
                 </div>
               </div>
             </div>
@@ -562,7 +583,7 @@ export default function PublicHomePage() {
       </header>
 
       {/* 4. BREAKING / SCROLLING NOTICE TICKER */}
-      <div className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto bg-gradient-to-r from-red-700 via-rose-700 to-red-800 text-white py-1 px-4 shadow-sm border-b border-red-900 overflow-hidden">
+      <div className="relative z-10 w-full lg:w-[86%] lg:max-w-[1220px] mx-auto bg-gradient-to-r from-red-700 via-rose-700 to-red-800 text-white py-1 px-4 shadow-sm border-b border-red-900 overflow-hidden">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5 bg-black/30 backdrop-blur-sm px-2.5 py-0.5 rounded-md text-xs font-extrabold shrink-0 border border-white/20 tracking-wide font-bengali">
             <span className="w-2 h-2 rounded-full bg-yellow-300 pulse-dot"></span>
@@ -572,7 +593,12 @@ export default function PublicHomePage() {
             onClick={() => setIsNoticeOpen(true)}
             className="overflow-hidden relative flex-1 text-xs sm:text-sm font-medium"
           >
-            <div className="animate-marquee hover:pause cursor-pointer whitespace-nowrap font-bengali">
+            <div
+              className="animate-marquee hover:pause cursor-pointer whitespace-nowrap font-bengali"
+              style={{
+                animationDuration: `${Math.max(10, Math.min(120, Number(schoolSettings.tickerSpeed) || 45))}s`,
+              }}
+            >
               {urgentTickerItems.length > 0 ? (
                 urgentTickerItems.map((u, idx) => (
                   <span key={u.id || u._id || idx} className="inline-block mr-10">
@@ -597,7 +623,7 @@ export default function PublicHomePage() {
 
       {/* 5. HERO BANNER SLIDER WITH SMOOTH TRANSITION */}
       <section 
-        className="relative w-full lg:w-[86%] lg:max-w-[1220px] mx-auto overflow-hidden bg-slate-900 text-white select-none group lg:shadow-xl"
+        className="relative z-10 w-full lg:w-[86%] lg:max-w-[1220px] mx-auto overflow-hidden bg-slate-900 text-white select-none group lg:shadow-xl"
         onMouseEnter={() => setIsSliderPaused(true)}
         onMouseLeave={() => setIsSliderPaused(false)}
       >
@@ -760,7 +786,7 @@ export default function PublicHomePage() {
       </section>
 
       {/* 7. LEADERSHIP MESSAGES (TOP ON MOBILE/TABLET, TOP-RIGHT ON DESKTOP) + MANAGING COMMITTEE (LEFT ON DESKTOP) + CALENDAR (BOTTOM) */}
-      <section className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-12 sm:py-14">
+      <section className="relative z-10 w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-12 sm:py-14">
         <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-6 lg:gap-7 items-stretch">
 
           {/* 1. Leadership Messages Stack (Top on Mobile/Tablet, Top-Right on Desktop) */}
@@ -1055,7 +1081,7 @@ export default function PublicHomePage() {
       </section>
 
       {/* 9. PHOTO GALLERY SECTION */}
-      <section id="gallery" className="scroll-mt-16 w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0">
+      <section id="gallery" className="relative z-10 scroll-mt-16 w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0">
         <div className="bg-white dark:bg-slate-900 py-10 sm:py-12 px-5 sm:px-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
             <div>
@@ -1113,7 +1139,7 @@ export default function PublicHomePage() {
       />
 
       {/* 13. CONTACT & CAMPUS LOCATION */}
-      <section id="contact" className="scroll-mt-16 w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-14">
+      <section id="contact" className="relative z-10 scroll-mt-16 w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-14">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
           
           {/* Contact Details */}
@@ -1141,7 +1167,8 @@ export default function PublicHomePage() {
                 <Phone className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
                 <div className="text-xs sm:text-sm">
                   <strong className="text-slate-800 dark:text-slate-100 font-bengali">টেলিফোন ও মোবাইল হেল্পলাইন:</strong><br />
-                  +৮৮০ ২-৯৮৭৬৫৪৩, +৮৮০ ১৭১১-২৩৪৫৬৭ (হিসাব বিভাগ: +৮৮০ ১৮১৯-৮৭৬৫৪৩)
+                  {[schoolSettings.phone, schoolSettings.emergencyPhone].filter(Boolean).map(toBnDigits).join(', ')}
+                  {schoolSettings.accountsPhone ? ` (হিসাব বিভাগ: ${toBnDigits(schoolSettings.accountsPhone)})` : ''}
                 </div>
               </div>
 
@@ -1328,10 +1355,10 @@ export default function PublicHomePage() {
             <div className="text-center md:text-left md:justify-self-end">
               <h5 className="text-base sm:text-lg font-bold text-white mb-3 font-outfit">Our Address</h5>
               <div className="text-xs sm:text-sm space-y-1 text-slate-300">
-                <p className="font-semibold text-white">Bornomala Ideal School</p>
-                <p>Mehedibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400.</p>
-                <p className="font-mono">+880 2-9876543, +880 1711-234567</p>
-                <p>Email: info@bornomalaschool.edu.bd</p>
+                <p className="font-semibold text-white">{schoolSettings.schoolName || 'Bornomala Ideal School'}</p>
+                <p>{schoolSettings.address || 'Mehedibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400'}.</p>
+                <p className="font-mono">{[schoolSettings.phone, schoolSettings.emergencyPhone].filter(Boolean).join(', ')}</p>
+                <p>Email: {schoolSettings.email || 'info@bornomalaschool.edu.bd'}</p>
               </div>
             </div>
 

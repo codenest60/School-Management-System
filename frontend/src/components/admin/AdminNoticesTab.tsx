@@ -7,6 +7,7 @@ import {
   Download,
   ExternalLink,
   FileText,
+  Gauge,
   Megaphone,
   Plus,
   Send,
@@ -35,7 +36,17 @@ interface AdminNoticesTabProps {
   onDeleteNotice: (id: number) => void;
   onPublishUrgent: (text: string) => Promise<boolean>;
   onDeleteUrgent: (id: string) => void;
+  tickerSpeed?: number;
+  onUpdateTickerSpeed?: (seconds: number) => Promise<boolean>;
 }
+
+const TICKER_SPEED_PRESETS = [
+  { label: 'Very Fast (15s)', value: 15 },
+  { label: 'Fast (25s)', value: 25 },
+  { label: 'Normal (45s)', value: 45 },
+  { label: 'Slow (65s)', value: 65 },
+  { label: 'Very Slow (85s)', value: 85 },
+];
 
 export default function AdminNoticesTab({
   notices,
@@ -44,9 +55,17 @@ export default function AdminNoticesTab({
   onDeleteNotice,
   onPublishUrgent,
   onDeleteUrgent,
+  tickerSpeed = 45,
+  onUpdateTickerSpeed,
 }: AdminNoticesTabProps) {
   const [urgentText, setUrgentText] = useState('');
   const [isPublishingUrgent, setIsPublishingUrgent] = useState(false);
+  const [speedDraft, setSpeedDraft] = useState<number>(Number(tickerSpeed) || 45);
+  const [savingSpeed, setSavingSpeed] = useState(false);
+
+  useEffect(() => {
+    setSpeedDraft(Math.max(10, Math.min(120, Number(tickerSpeed) || 45)));
+  }, [tickerSpeed]);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isPublishingNotice, setIsPublishingNotice] = useState(false);
@@ -200,6 +219,76 @@ export default function AdminNoticesTab({
             <span>{isPublishingUrgent ? 'Publishing...' : 'Publish'}</span>
           </button>
         </form>
+
+        {/* Joruri Ticker Speed Control */}
+        {onUpdateTickerSpeed && (
+          <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Gauge size={16} className="text-rose-600 shrink-0" />
+                <div>
+                  <p className="text-xs font-bold text-gray-800 dark:text-slate-100">
+                    Ticker Scroll Speed Control (জরুরি নোটিশ গতি)
+                  </p>
+                  <p className="text-[11px] text-gray-500 dark:text-slate-400">
+                    Lower seconds = faster scrolling on Homepage ({speedDraft}s per full loop)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={savingSpeed}
+                onClick={async () => {
+                  setSavingSpeed(true);
+                  await onUpdateTickerSpeed(speedDraft);
+                  setSavingSpeed(false);
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-bold shadow transition"
+              >
+                {savingSpeed ? 'Saving...' : 'Save Speed'}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {TICKER_SPEED_PRESETS.map(preset => (
+                <button
+                  key={preset.value}
+                  type="button"
+                  onClick={async () => {
+                    setSpeedDraft(preset.value);
+                    setSavingSpeed(true);
+                    await onUpdateTickerSpeed(preset.value);
+                    setSavingSpeed(false);
+                  }}
+                  className={`px-3 py-1 rounded-xl text-[11px] font-bold border transition ${
+                    speedDraft === preset.value
+                      ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                      : 'bg-white dark:bg-slate-900 text-gray-700 dark:text-slate-200 border-gray-200 dark:border-slate-700 hover:border-rose-300'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+              <div className="flex items-center gap-2 ml-auto">
+                <span className="text-[11px] font-semibold text-gray-500">Fast</span>
+                <input
+                  type="range"
+                  min={10}
+                  max={120}
+                  step={5}
+                  value={speedDraft}
+                  onChange={e => setSpeedDraft(Number(e.target.value))}
+                  aria-label="Joruri ticker scroll duration in seconds"
+                  className="w-28 accent-rose-600 cursor-pointer"
+                />
+                <span className="text-[11px] font-semibold text-gray-500">Slow</span>
+                <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700">
+                  {speedDraft}s
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="space-y-2">
           {urgentNotices.length === 0 ? (

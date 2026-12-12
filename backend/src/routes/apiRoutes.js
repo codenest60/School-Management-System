@@ -96,7 +96,7 @@ router.delete('/messages/:id', protect, authorize('Admin'), noticeController.del
 // ACADEMIC MODULE
 // ════════════════════════════════════════════════════════════════════════════
 
-router.get('/subjects', protect, academicController.getSubjects);
+router.get('/subjects', academicController.getSubjects);
 router.post('/subjects', protect, authorize('Admin'), academicController.createSubject);
 router.put('/subjects/:id', protect, authorize('Admin'), academicController.updateSubject);
 router.delete('/subjects/:id', protect, authorize('Admin'), academicController.deleteSubject);
