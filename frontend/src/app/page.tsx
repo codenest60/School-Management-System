@@ -190,7 +190,7 @@ export default function PublicHomePage() {
     { id: 7, name: 'Abul Kalam', role: 'Member', photo: '' },
     { id: 8, name: 'Rowshan Ara', role: 'Member', photo: '' },
     { id: 9, name: 'Saifuddin Abu Ansari', role: 'Member', photo: '/assets/saifuddin-abu-ansari.jpeg' },
-    { id: 10, name: 'Raihan Akter', role: 'Member', photo: '' },
+    { id: 10, name: 'Raihan Akter', role: 'Member', photo: '/assets/raihan-akter.jpeg' },
     { id: 11, name: 'Liton Kumar Baidya', role: 'Member', photo: '' },
     { id: 12, name: 'Akra Marma', role: 'Member', photo: '' },
   ];

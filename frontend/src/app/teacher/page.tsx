@@ -176,7 +176,7 @@ function TeacherPortalContent() {
         api.getRoutinesSecure(),
       ]);
 
-      if (tchRes.ok && Array.isArray(tchRes.data) && tchRes.data.length > 0) {
+      if (tchRes.ok && Array.isArray(tchRes.data)) {
         setTeachers(tchRes.data);
       }
       if (stuRes.ok && Array.isArray(stuRes.data)) {

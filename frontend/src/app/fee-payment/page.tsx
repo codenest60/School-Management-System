@@ -20,9 +20,7 @@ import {
   INITIAL_CLASSES,
   INITIAL_EXAM_FEES,
   INITIAL_FEE_STRUCTURES,
-  INITIAL_PAYMENTS,
   INITIAL_SCHOOL_SETTINGS,
-  INITIAL_STUDENTS,
 } from '@/lib/api';
 import {
   MONTHS_OF_YEAR,
@@ -45,11 +43,11 @@ export default function FeeStatusAndHistoryPage() {
   const academicYear = String(dhakaYear || 2026);
 
   // Master data (hydrated from backend public options with local fallback)
-  const [students, setStudents] = useState<any[]>(() => sortStudentsByClassAndRoll(INITIAL_STUDENTS));
+  const [students, setStudents] = useState<any[]>([]);
   const [classes, setClasses] = useState<any[]>(INITIAL_CLASSES);
   const [feeStructures, setFeeStructures] = useState<any[]>(INITIAL_FEE_STRUCTURES);
   const [examFees, setExamFees] = useState<any[]>(INITIAL_EXAM_FEES);
-  const [localPayments, setLocalPayments] = useState<any[]>(INITIAL_PAYMENTS);
+  const [localPayments, setLocalPayments] = useState<any[]>([]);
   const [bkashNumber, setBkashNumber] = useState<string>(INITIAL_SCHOOL_SETTINGS.bkashNumber);
   const [copiedBkash, setCopiedBkash] = useState<boolean>(false);
 
@@ -73,7 +71,7 @@ export default function FeeStatusAndHistoryPage() {
         const storedStudents = localStorage.getItem('bornomala_students');
         if (storedStudents) {
           const parsed = JSON.parse(storedStudents);
-          if (Array.isArray(parsed) && parsed.length > 0) {
+          if (Array.isArray(parsed)) {
             setStudents(sortStudentsByClassAndRoll(parsed));
           }
         }
@@ -122,8 +120,9 @@ export default function FeeStatusAndHistoryPage() {
       }
       if (!res.ok || !res.data) return;
       const d = res.data;
-      if (Array.isArray(d.students) && d.students.length > 0) {
+      if (Array.isArray(d.students)) {
         setStudents(sortStudentsByClassAndRoll(d.students));
+        localStorage.setItem('bornomala_students', JSON.stringify(d.students));
       }
       if (Array.isArray(d.classes) && d.classes.length > 0) {
         setClasses(d.classes);

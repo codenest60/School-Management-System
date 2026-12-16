@@ -6,7 +6,7 @@ import {
   Search, Printer, ArrowLeft, Award, AlertCircle, CheckCircle2,
   XCircle, FileText, GraduationCap
 } from 'lucide-react';
-import { api, getClassDisplayName, INITIAL_CLASSES, INITIAL_STUDENTS, INITIAL_EXAMS } from '@/lib/api';
+import { api, getClassDisplayName, INITIAL_CLASSES } from '@/lib/api';
 import {
   evaluateSubjectGrade,
   matchesExamName,
@@ -23,9 +23,9 @@ const DEFAULT_EXAM_OPTIONS = SCHOOL_EXAMS.map(e => e.examType);
 
 export default function PublicResultsPage() {
   const [classes, setClasses] = useState<any[]>(INITIAL_CLASSES);
-  const [students, setStudents] = useState<any[]>(INITIAL_STUDENTS);
+  const [students, setStudents] = useState<any[]>([]);
   const [teacherMarksStore, setTeacherMarksStore] = useState<Record<string, any>>({});
-  const [examsList, setExamsList] = useState<any[]>(INITIAL_EXAMS);
+  const [examsList, setExamsList] = useState<any[]>([]);
 
   const [selectedClass, setSelectedClass] = useState('');
   const [selectedSection, setSelectedSection] = useState('');
@@ -82,14 +82,16 @@ export default function PublicResultsPage() {
       }
     }
 
-    api.getClasses().then(d => {
-      if (d && Array.isArray(d) && d.length > 0 && !localStorage.getItem('bornomala_classes')) {
-        setClasses(d);
+    api.getClassesSecure().then(res => {
+      if (res.ok && Array.isArray(res.data) && res.data.length > 0) {
+        setClasses(res.data);
+        localStorage.setItem('bornomala_classes', JSON.stringify(res.data));
       }
     });
-    api.getExams().then(d => {
-      if (d && Array.isArray(d) && d.length > 0 && !localStorage.getItem('bornomala_exams')) {
-        setExamsList(d);
+    api.getExamsSecure().then(res => {
+      if (res.ok && Array.isArray(res.data)) {
+        setExamsList(res.data);
+        localStorage.setItem('bornomala_exams', JSON.stringify(res.data));
       }
     });
   }, []);
