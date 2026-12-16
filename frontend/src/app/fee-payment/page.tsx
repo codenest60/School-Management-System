@@ -4,12 +4,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   GraduationCap,
   Printer,
   Receipt,
   Search,
+  Smartphone,
   Wallet,
 } from 'lucide-react';
 import {
@@ -18,6 +21,7 @@ import {
   INITIAL_EXAM_FEES,
   INITIAL_FEE_STRUCTURES,
   INITIAL_PAYMENTS,
+  INITIAL_SCHOOL_SETTINGS,
   INITIAL_STUDENTS,
 } from '@/lib/api';
 import {
@@ -46,6 +50,8 @@ export default function FeeStatusAndHistoryPage() {
   const [feeStructures, setFeeStructures] = useState<any[]>(INITIAL_FEE_STRUCTURES);
   const [examFees, setExamFees] = useState<any[]>(INITIAL_EXAM_FEES);
   const [localPayments, setLocalPayments] = useState<any[]>(INITIAL_PAYMENTS);
+  const [bkashNumber, setBkashNumber] = useState<string>(INITIAL_SCHOOL_SETTINGS.bkashNumber);
+  const [copiedBkash, setCopiedBkash] = useState<boolean>(false);
 
   // Search filter bar states: Class -> Section (if) -> Name -> Search button
   const [selectedClass, setSelectedClass] = useState<string>('10');
@@ -93,6 +99,11 @@ export default function FeeStatusAndHistoryPage() {
           const parsed = JSON.parse(storedPayments);
           if (Array.isArray(parsed)) setLocalPayments(parsed);
         }
+        const storedSettings = localStorage.getItem('bornomala_settings');
+        if (storedSettings) {
+          const parsed = JSON.parse(storedSettings);
+          if (parsed?.bkashNumber) setBkashNumber(String(parsed.bkashNumber));
+        }
       } catch {
         // Ignore storage read errors
       }
@@ -100,8 +111,16 @@ export default function FeeStatusAndHistoryPage() {
 
     let cancelled = false;
     (async () => {
-      const res = await api.getPublicFeeOptions();
-      if (cancelled || !res.ok || !res.data) return;
+      const [res, settingsRes] = await Promise.all([
+        api.getPublicFeeOptions(),
+        api.getSettingsSecure(),
+      ]);
+      if (cancelled) return;
+      if (settingsRes.ok && settingsRes.data?.bkashNumber) {
+        setBkashNumber(String(settingsRes.data.bkashNumber));
+        localStorage.setItem('bornomala_settings', JSON.stringify(settingsRes.data));
+      }
+      if (!res.ok || !res.data) return;
       const d = res.data;
       if (Array.isArray(d.students) && d.students.length > 0) {
         setStudents(sortStudentsByClassAndRoll(d.students));
@@ -290,6 +309,52 @@ export default function FeeStatusAndHistoryPage() {
       </header>
 
       <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
+        {/* bKash Payment Info Banner */}
+        <section className="bg-gradient-to-r from-[#fff0f6] via-white to-emerald-50/70 dark:from-[#2b0f1d] dark:via-slate-900 dark:to-emerald-950/30 rounded-3xl border border-pink-200 dark:border-pink-900/60 shadow-sm p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
+          <div className="flex items-start sm:items-center gap-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-[#E2136E] text-white flex items-center justify-center shadow-md shadow-pink-600/20 shrink-0">
+              <Smartphone className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-pink-100 dark:bg-pink-950/80 text-[#E2136E] dark:text-pink-300">
+                bKash Payment
+              </span>
+              <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white font-bengali leading-snug">
+                bKash এর মাধ্যমে বেতন পরিশোধ করুন
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-300 font-bengali">
+                Send Money / Payment করার সময় রেফারেন্সে শিক্ষার্থীর নাম, শ্রেণি ও রোল উল্লেখ করুন।
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 bg-white dark:bg-slate-900 border-2 border-pink-200 dark:border-pink-800/80 rounded-2xl px-4 py-3 shadow-xs shrink-0">
+            <div>
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                bKash Number
+              </span>
+              <span className="font-mono text-lg sm:text-xl font-black text-[#E2136E] dark:text-pink-400 tracking-wide">
+                {bkashNumber}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                  navigator.clipboard.writeText(bkashNumber);
+                }
+                setCopiedBkash(true);
+                setTimeout(() => setCopiedBkash(false), 2000);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-pink-50 hover:bg-pink-100 dark:bg-pink-950/60 dark:hover:bg-pink-900/60 text-[#E2136E] dark:text-pink-300 text-xs font-bold transition"
+              title="Copy bKash Number"
+            >
+              {copiedBkash ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              <span>{copiedBkash ? 'Copied' : 'Copy'}</span>
+            </button>
+          </div>
+        </section>
+
         {/* Search Filter Card */}
         <section className="bg-white dark:bg-slate-900 rounded-3xl border border-emerald-200 dark:border-emerald-900/60 border-t-4 border-t-emerald-600 shadow-lg shadow-emerald-950/5 p-5 sm:p-6 print:hidden">
           <div className="flex items-center gap-2.5 mb-4">

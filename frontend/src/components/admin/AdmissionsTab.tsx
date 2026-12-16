@@ -3,9 +3,9 @@
 import React, { useState } from 'react';
 import {
   CheckCircle2, XCircle, Eye, Search, UserCheck,
-  X, User, Trash2
+  X, User, Trash2, AlertTriangle
 } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, getClassDisplayName } from '@/lib/api';
 import AppDialog from '@/components/shared/AppDialog';
 
 interface AdmissionsTabProps {
@@ -26,6 +26,8 @@ export default function AdmissionsTab({
   const [filter, setFilter] = useState<'pending' | 'approved' | 'rejected' | 'all'>('pending');
   const [search, setSearch] = useState('');
   const [selectedApp, setSelectedApp] = useState<any | null>(null);
+  const [confirmDeleteApp, setConfirmDeleteApp] = useState<any | null>(null);
+  const [isDeletingApp, setIsDeletingApp] = useState(false);
   const [assignSection, setAssignSection] = useState('A');
   const [assignRoll, setAssignRoll] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
@@ -182,15 +184,23 @@ export default function AdmissionsTab({
   };
 
   const handleDeleteAdmission = async (app: any) => {
+    if (!app || isDeletingApp) return;
     setActionError(null);
-    const res = await api.deleteAdmissionSecure(app.appId);
-    if (!res.ok && !res.networkError) {
-      setActionError(res.message || 'Failed to delete admission application.');
-      return;
+    setIsDeletingApp(true);
+    try {
+      const res = await api.deleteAdmissionSecure(app.appId);
+      if (!res.ok && !res.networkError) {
+        setActionError(res.message || 'Failed to delete admission application.');
+        setConfirmDeleteApp(null);
+        return;
+      }
+      const updated = admissions.filter(a => a.appId !== app.appId);
+      persistAdmissions(updated);
+      if (selectedApp?.appId === app.appId) setSelectedApp(null);
+      setConfirmDeleteApp(null);
+    } finally {
+      setIsDeletingApp(false);
     }
-    const updated = admissions.filter(a => a.appId !== app.appId);
-    persistAdmissions(updated);
-    if (selectedApp?.appId === app.appId) setSelectedApp(null);
   };
 
   const statusBadge = (status: string) => {
@@ -299,7 +309,7 @@ export default function AdmissionsTab({
                         {app.appId}
                       </td>
                       <td data-label="Class & Section" className="px-4 py-3 font-semibold text-gray-700 dark:text-slate-200">
-                        {app.applyingClass || `Class ${app.class}`}
+                        {app.applyingClass || getClassDisplayName(classes, app.class)}
                         {app.section ? ` - ${app.section}` : ''}
                       </td>
                       <td data-label="Parents" className="px-4 py-3 text-xs text-gray-600 dark:text-slate-300">
@@ -355,7 +365,8 @@ export default function AdmissionsTab({
                             </button>
                           )}
                           <button
-                            onClick={() => handleDeleteAdmission(app)}
+                            type="button"
+                            onClick={() => setConfirmDeleteApp(app)}
                             className="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600"
                             aria-label="Delete Application"
                             title="Delete Application"
@@ -413,7 +424,7 @@ export default function AdmissionsTab({
                   </span>
                 </div>
                 <p className="text-xs text-gray-600 dark:text-slate-300 font-semibold">
-                  Applying for {selectedApp.applyingClass || `Class ${selectedApp.class}`} &bull;{' '}
+                  Applying for {selectedApp.applyingClass || getClassDisplayName(classes, selectedApp.class)} &bull;{' '}
                   {selectedApp.gender || 'Male'} &bull; Blood Group:{' '}
                   <span className="text-rose-600 font-bold">{selectedApp.bloodGroup || 'N/A'}</span>
                 </p>
@@ -551,6 +562,65 @@ export default function AdmissionsTab({
                 </span>
               </div>
             )}
+          </div>
+        )}
+      </AppDialog>
+
+      {/* Delete Confirmation Modal */}
+      <AppDialog
+        open={Boolean(confirmDeleteApp)}
+        onClose={() => {
+          if (!isDeletingApp) setConfirmDeleteApp(null);
+        }}
+        titleId="confirm-delete-admission-title"
+        title="Confirm Admission Deletion"
+        subtitle="This action cannot be undone."
+        maxWidthClass="max-w-md"
+        allowBackdropClose={false}
+        headerClassName="bg-rose-600 text-white"
+      >
+        {confirmDeleteApp && (
+          <div className="p-6 space-y-5">
+            <div className="flex items-start gap-3.5 p-4 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50">
+              <div className="p-2 rounded-lg bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400 shrink-0">
+                <AlertTriangle size={20} />
+              </div>
+              <div className="text-sm text-gray-700 dark:text-gray-200 space-y-1.5">
+                <p className="font-semibold text-gray-900 dark:text-white">
+                  Are you sure you want to delete this admission application?
+                </p>
+                <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                  Applicant{' '}
+                  <span className="font-bold">
+                    {confirmDeleteApp.studentName || confirmDeleteApp.name || 'Unnamed Applicant'}
+                  </span>{' '}
+                  (App ID: <span className="font-mono font-semibold">{confirmDeleteApp.appId}</span>,{' '}
+                  {confirmDeleteApp.applyingClass || getClassDisplayName(classes, confirmDeleteApp.class)}
+                  {confirmDeleteApp.section ? ` - ${confirmDeleteApp.section}` : ''}, Status:{' '}
+                  <span className="font-semibold">{confirmDeleteApp.status}</span>) will be permanently removed.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                disabled={isDeletingApp}
+                onClick={() => setConfirmDeleteApp(null)}
+                className="px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingApp}
+                onClick={() => handleDeleteAdmission(confirmDeleteApp)}
+                className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold flex items-center gap-2 transition-colors shadow-sm disabled:opacity-60"
+              >
+                <Trash2 size={15} />
+                <span>{isDeletingApp ? 'Deleting...' : 'Confirm Delete'}</span>
+              </button>
+            </div>
           </div>
         )}
       </AppDialog>

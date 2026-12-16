@@ -1925,6 +1925,12 @@ exports.updateSettings = async (req, res) => {
   try {
     const payload = { ...req.body, key: 'default' };
     delete payload._id;
+    // bKash number changes MUST go through SuperAdmin approval workflow
+    delete payload.bkashNumber;
+    delete payload.bkashPendingNumber;
+    delete payload.bkashRequestedBy;
+    delete payload.bkashRequestedAt;
+    delete payload.bkashRequestStatus;
 
     if (runtimeStore.isDbConnected()) {
       const settings = await SchoolSettings.findOneAndUpdate(
@@ -1938,6 +1944,156 @@ exports.updateSettings = async (req, res) => {
     }
 
     runtimeStore.settings = { ...runtimeStore.settings, ...payload };
+    res.json({ success: true, data: runtimeStore.settings });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+};
+
+exports.requestBkashChange = async (req, res) => {
+  try {
+    const requestedNumber = String(req.body?.requestedNumber || '').trim();
+    if (!requestedNumber || requestedNumber.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid bKash number (at least 6 characters).'
+      });
+    }
+
+    const currentSettings = runtimeStore.isDbConnected()
+      ? (await SchoolSettings.findOne({ key: 'default' }).lean()) || runtimeStore.settings
+      : runtimeStore.settings;
+
+    if (String(currentSettings?.bkashNumber || '').trim() === requestedNumber) {
+      return res.status(400).json({
+        success: false,
+        message: 'New bKash number must be different from the currently active bKash number.'
+      });
+    }
+
+    const requestedBy = req.user?.name || req.user?.userId || 'Admin';
+    const requestedAt = new Date().toLocaleString('en-US', {
+      timeZone: 'Asia/Dhaka',
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    });
+
+    const patch = {
+      bkashPendingNumber: requestedNumber,
+      bkashRequestedBy: requestedBy,
+      bkashRequestedAt: requestedAt,
+      bkashRequestStatus: 'pending'
+    };
+
+    if (runtimeStore.isDbConnected()) {
+      const settings = await SchoolSettings.findOneAndUpdate(
+        { key: 'default' },
+        { $set: patch },
+        { new: true, upsert: true }
+      );
+      runtimeStore.settings = settings.toObject();
+      await audit(
+        req,
+        'REQUEST_BKASH_CHANGE',
+        'SchoolSettings',
+        'default',
+        `Admin ${requestedBy} requested bKash change to ${requestedNumber}`
+      );
+      return res.json({ success: true, data: settings });
+    }
+
+    runtimeStore.settings = { ...runtimeStore.settings, ...patch };
+    res.json({ success: true, data: runtimeStore.settings });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+};
+
+exports.approveBkashChange = async (req, res) => {
+  try {
+    const currentSettings = runtimeStore.isDbConnected()
+      ? await SchoolSettings.findOne({ key: 'default' }).lean()
+      : runtimeStore.settings;
+
+    const pendingNum = String(currentSettings?.bkashPendingNumber || '').trim();
+    if (!pendingNum || currentSettings?.bkashRequestStatus !== 'pending') {
+      return res.status(400).json({
+        success: false,
+        message: 'No pending bKash number change request found.'
+      });
+    }
+
+    const patch = {
+      bkashNumber: pendingNum,
+      bkashPendingNumber: '',
+      bkashRequestStatus: 'approved'
+    };
+
+    if (runtimeStore.isDbConnected()) {
+      const settings = await SchoolSettings.findOneAndUpdate(
+        { key: 'default' },
+        { $set: patch },
+        { new: true, upsert: true }
+      );
+      runtimeStore.settings = settings.toObject();
+      await audit(
+        req,
+        'APPROVE_BKASH_CHANGE',
+        'SchoolSettings',
+        'default',
+        `SuperAdmin approved bKash number update to ${pendingNum}`
+      );
+      return res.json({ success: true, data: settings });
+    }
+
+    runtimeStore.settings = { ...runtimeStore.settings, ...patch };
+    res.json({ success: true, data: runtimeStore.settings });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+};
+
+exports.rejectBkashChange = async (req, res) => {
+  try {
+    const currentSettings = runtimeStore.isDbConnected()
+      ? await SchoolSettings.findOne({ key: 'default' }).lean()
+      : runtimeStore.settings;
+
+    if (currentSettings?.bkashRequestStatus !== 'pending') {
+      return res.status(400).json({
+        success: false,
+        message: 'No pending bKash number change request found.'
+      });
+    }
+
+    const rejectedNum = currentSettings?.bkashPendingNumber || '';
+    const patch = {
+      bkashPendingNumber: '',
+      bkashRequestStatus: 'rejected'
+    };
+
+    if (runtimeStore.isDbConnected()) {
+      const settings = await SchoolSettings.findOneAndUpdate(
+        { key: 'default' },
+        { $set: patch },
+        { new: true, upsert: true }
+      );
+      runtimeStore.settings = settings.toObject();
+      await audit(
+        req,
+        'REJECT_BKASH_CHANGE',
+        'SchoolSettings',
+        'default',
+        `SuperAdmin rejected bKash number change (${rejectedNum})`
+      );
+      return res.json({ success: true, data: settings });
+    }
+
+    runtimeStore.settings = { ...runtimeStore.settings, ...patch };
     res.json({ success: true, data: runtimeStore.settings });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });

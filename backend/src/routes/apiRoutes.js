@@ -140,5 +140,8 @@ router.get('/routines', academicController.getRoutines);
 router.put('/routines/:key', protect, authorize('Admin'), academicController.saveRoutine);
 router.get('/settings', academicController.getSettings);
 router.put('/settings', protect, authorize('Admin'), academicController.updateSettings);
+router.post('/settings/bkash-request', protect, authorize('Admin'), academicController.requestBkashChange);
+router.post('/settings/bkash-approve', protect, authorize('SuperAdmin'), academicController.approveBkashChange);
+router.post('/settings/bkash-reject', protect, authorize('SuperAdmin'), academicController.rejectBkashChange);
 
 module.exports = router;

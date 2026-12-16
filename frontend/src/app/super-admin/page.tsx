@@ -7,7 +7,7 @@ import {
   ShieldAlert, Users, UserPlus, GraduationCap, Briefcase, KeyRound,
   Eye, EyeOff, Save, Trash2, CheckCircle2, AlertCircle, Lock, Unlock,
   LogOut, Sun, Moon, ExternalLink, Search, History, Phone, Mail,
-  Award, Calendar, Building2, BookOpen, RefreshCw
+  Award, Calendar, Building2, BookOpen, RefreshCw, Smartphone, Check, XCircle
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import AppDialog from '@/components/shared/AppDialog';
@@ -64,6 +64,8 @@ export default function SuperAdminPortalPage() {
   const [users, setUsers] = useState<any[]>([]);
   const [teachers, setTeachers] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [schoolSettings, setSchoolSettings] = useState<any>(null);
+  const [processingBkash, setProcessingBkash] = useState(false);
 
   const [drafts, setDrafts] = useState<Record<string, UserDraft>>({});
   const [visiblePasswords, setVisiblePasswords] = useState<Record<string, boolean>>({});
@@ -119,10 +121,11 @@ export default function SuperAdminPortalPage() {
   }, []);
 
   const loadPortalData = useCallback(async () => {
-    const [usersRes, teachersRes, logsRes] = await Promise.all([
+    const [usersRes, teachersRes, logsRes, settingsRes] = await Promise.all([
       api.getUsersSecure(),
       api.getTeachersSecure(),
-      api.getUserAuditLogsSecure()
+      api.getUserAuditLogsSecure(),
+      api.getSettingsSecure()
     ]);
 
     if (!usersRes.ok && (usersRes.status === 401 || usersRes.status === 403)) {
@@ -141,7 +144,48 @@ export default function SuperAdminPortalPage() {
     if (logsRes.ok && Array.isArray(logsRes.data)) {
       setAuditLogs(logsRes.data);
     }
+    if (settingsRes.ok && settingsRes.data) {
+      setSchoolSettings(settingsRes.data);
+    }
   }, [router, syncDraftsFromUsers]);
+
+  const handleApproveBkash = async () => {
+    if (processingBkash) return;
+    setProcessingBkash(true);
+    const res = await api.approveBkashChangeSecure();
+    setProcessingBkash(false);
+    if (!res.ok) {
+      showToast('error', res.message || 'Failed to approve bKash number change in MongoDB.');
+      return;
+    }
+    if (res.data) {
+      setSchoolSettings(res.data);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('bornomala_settings', JSON.stringify(res.data));
+      }
+    }
+    showToast('success', `Approved in MongoDB! Public Fee Payment bKash number is now ${res.data?.bkashNumber || ''}.`);
+    await loadPortalData();
+  };
+
+  const handleRejectBkash = async () => {
+    if (processingBkash) return;
+    setProcessingBkash(true);
+    const res = await api.rejectBkashChangeSecure();
+    setProcessingBkash(false);
+    if (!res.ok) {
+      showToast('error', res.message || 'Failed to reject bKash number change in MongoDB.');
+      return;
+    }
+    if (res.data) {
+      setSchoolSettings(res.data);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('bornomala_settings', JSON.stringify(res.data));
+      }
+    }
+    showToast('success', 'Rejected bKash change request in MongoDB. Previous number remains active.');
+    await loadPortalData();
+  };
 
   useEffect(() => {
     let active = true;
@@ -556,6 +600,85 @@ export default function SuperAdminPortalPage() {
               Dismiss
             </button>
           </div>
+        )}
+
+        {/* bKash Number Approval Messages from Admin */}
+        {schoolSettings?.bkashRequestStatus === 'pending' && schoolSettings?.bkashPendingNumber ? (
+          <section className="bg-gradient-to-r from-pink-50 via-amber-50/70 to-white dark:from-pink-950/40 dark:via-amber-950/20 dark:to-slate-900 border-2 border-pink-300 dark:border-pink-800 rounded-2xl p-4 sm:p-5 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-[#E2136E] text-white flex items-center justify-center shrink-0 shadow-sm">
+                <Smartphone className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-[10px] font-extrabold uppercase tracking-wider">
+                    Approval Request Message
+                  </span>
+                  {schoolSettings.bkashRequestedAt && (
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {schoolSettings.bkashRequestedAt}
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                  {schoolSettings.bkashRequestedBy || 'Admin'} requested to change Fee Payment bKash Number
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  Current Active:{' '}
+                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                    {schoolSettings.bkashNumber || '01819-876543'}
+                  </span>{' '}
+                  &rarr; Requested New Number:{' '}
+                  <span className="font-mono font-black text-[#E2136E] dark:text-pink-400 text-sm">
+                    {schoolSettings.bkashPendingNumber}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                disabled={processingBkash}
+                onClick={handleApproveBkash}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold shadow-sm transition"
+              >
+                <Check className="w-4 h-4" />
+                <span>{processingBkash ? 'Processing...' : 'Approve New Number'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={processingBkash}
+                onClick={handleRejectBkash}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold shadow-sm transition"
+              >
+                <XCircle className="w-4 h-4" />
+                <span>Reject</span>
+              </button>
+            </div>
+          </section>
+        ) : (
+          <section className="bg-white dark:bg-slate-900 border border-pink-200/80 dark:border-pink-900/50 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-pink-100 dark:bg-pink-950/60 text-[#E2136E] dark:text-pink-400 flex items-center justify-center shrink-0">
+                <Smartphone className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+                  Fee Payment bKash Approval Messages
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  No pending bKash number change requests from Admin right now.
+                </p>
+              </div>
+            </div>
+            <div className="px-3 py-1.5 rounded-xl bg-pink-50 dark:bg-pink-950/40 border border-pink-200 dark:border-pink-900 text-xs">
+              <span className="text-slate-500 dark:text-slate-400 mr-1.5">Active Number:</span>
+              <span className="font-mono font-black text-[#E2136E] dark:text-pink-300">
+                {schoolSettings?.bkashNumber || '01819-876543'}
+              </span>
+            </div>
+          </section>
         )}
 
         {/* Quick KPI Cards */}

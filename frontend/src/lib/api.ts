@@ -488,7 +488,12 @@ export const INITIAL_SCHOOL_SETTINGS = {
   emergencyPhone: "+880 1711-234567",
   accountsPhone: "+880 1819-876543",
   email: "info@bornomalaschool.edu.bd",
-  tickerSpeed: 45
+  tickerSpeed: 45,
+  bkashNumber: "01819-876543",
+  bkashPendingNumber: "",
+  bkashRequestedBy: "",
+  bkashRequestedAt: "",
+  bkashRequestStatus: "none"
 };
 
 const ALL_DEFAULT_CLASS_IDS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
@@ -823,6 +828,12 @@ export const api = {
   getAnalyticsSecure: () => apiSecureRequest<any>('/dashboard/analytics'),
   getSettingsSecure: () => apiSecureRequest<any>('/settings'),
   updateSettingsSecure: (settings: any) => apiSecureRequest<any>('/settings', { method: 'PUT', body: JSON.stringify(settings) }),
+  requestBkashChangeSecure: (requestedNumber: string) =>
+    apiSecureRequest<any>('/settings/bkash-request', { method: 'POST', body: JSON.stringify({ requestedNumber }) }),
+  approveBkashChangeSecure: () =>
+    apiSecureRequest<any>('/settings/bkash-approve', { method: 'POST' }),
+  rejectBkashChangeSecure: () =>
+    apiSecureRequest<any>('/settings/bkash-reject', { method: 'POST' }),
 
   // Users (SuperAdmin-only backend enforcement, zero offline fallback)
   getUsersSecure: (params?: string) => apiSecureRequest<any[]>(`/users${params ? '?' + params : ''}`),

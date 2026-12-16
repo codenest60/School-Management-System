@@ -232,7 +232,12 @@ const seedSettings = {
   emergencyPhone: '+880 1711-234567',
   accountsPhone: '+880 1819-876543',
   email: 'info@bornomalaschool.edu.bd',
-  tickerSpeed: 45
+  tickerSpeed: 45,
+  bkashNumber: '01819-876543',
+  bkashPendingNumber: '',
+  bkashRequestedBy: '',
+  bkashRequestedAt: '',
+  bkashRequestStatus: 'none'
 };
 
 const ALL_CLASS_IDS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];

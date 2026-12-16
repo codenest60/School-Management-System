@@ -12,7 +12,16 @@ const schoolSettingsSchema = new mongoose.Schema({
   emergencyPhone: { type: String, default: '+880 1711-234567' },
   accountsPhone: { type: String, default: '+880 1819-876543' },
   email: { type: String, default: 'info@bornomalaschool.edu.bd' },
-  tickerSpeed: { type: Number, default: 45, min: 10, max: 120 }
+  tickerSpeed: { type: Number, default: 45, min: 10, max: 120 },
+  bkashNumber: { type: String, default: '01819-876543' },
+  bkashPendingNumber: { type: String, default: '' },
+  bkashRequestedBy: { type: String, default: '' },
+  bkashRequestedAt: { type: String, default: '' },
+  bkashRequestStatus: {
+    type: String,
+    enum: ['none', 'pending', 'approved', 'rejected'],
+    default: 'none'
+  }
 }, { timestamps: true });
 
 module.exports = mongoose.model('SchoolSettings', schoolSettingsSchema);
