@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   Users, BarChart3, Calendar, Bell, DollarSign, CheckCircle, AlertCircle,
   X, GraduationCap, School, LayoutDashboard, Settings, LogOut, Menu, Home,
-  Clipboard, UserCheck, Award, Banknote, PanelLeft, ArrowUpCircle, Mail, Edit3, BookOpen
+  Clipboard, UserCheck, Award, Banknote, PanelLeft, ArrowUpCircle, ArrowUpRight, Mail, Edit3, BookOpen, Images
 } from 'lucide-react';
 import {
   api, INITIAL_STUDENTS, INITIAL_TEACHERS, INITIAL_STAFF, INITIAL_INVOICES,
@@ -25,6 +25,7 @@ import AdminDashboardTab from '@/components/admin/AdminDashboardTab';
 import AdminStudentsTab from '@/components/admin/AdminStudentsTab';
 import AdminIncomeTab from '@/components/admin/AdminIncomeTab';
 import AdminNoticesTab from '@/components/admin/AdminNoticesTab';
+import AdminMediaTab from '@/components/admin/AdminMediaTab';
 import AdminMessagesTab from '@/components/admin/AdminMessagesTab';
 import AdminAnalyticsTab from '@/components/admin/AdminAnalyticsTab';
 import AdminAttendanceTab from '@/components/admin/AdminAttendanceTab';
@@ -50,13 +51,14 @@ type Tab =
   | 'fees'
   | 'income'
   | 'notices'
+  | 'media'
   | 'messages'
   | 'analytics'
   | 'settings';
 
 const VALID_TABS: readonly Tab[] = [
   'dashboard', 'students', 'admissions', 'teachers', 'classes', 'subjects',
-  'routine', 'attendance', 'exams', 'fees', 'income', 'notices', 'messages',
+  'routine', 'attendance', 'exams', 'fees', 'income', 'notices', 'media', 'messages',
   'analytics', 'settings',
 ];
 
@@ -73,6 +75,7 @@ const SIDEBAR_ITEMS: { key: Tab; label: string; icon: any }[] = [
   { key: 'fees', label: 'Fees Management', icon: DollarSign },
   { key: 'income', label: 'Income & Expense', icon: Banknote },
   { key: 'notices', label: 'Notices & Joruri', icon: Bell },
+  { key: 'media', label: 'Media', icon: Images },
   { key: 'messages', label: 'Messages', icon: Mail },
   { key: 'analytics', label: 'Reports & Analytics', icon: BarChart3 },
   { key: 'settings', label: 'Settings', icon: Settings },
@@ -99,15 +102,19 @@ function AdminSidebarContent({
 }: AdminSidebarContentProps) {
   return (
     <>
-      <div className="p-4 border-b border-white/10 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center font-bold text-lg shrink-0">
-            🏫
+      <div className="px-4 py-5 border-b border-[#b4d0e5] dark:border-slate-800 flex items-center justify-between">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-[#0369a1] text-white flex items-center justify-center shadow-sm shadow-sky-900/20 dark:shadow-none shrink-0 overflow-hidden">
+            <School size={20} strokeWidth={2.2} />
           </div>
           {(isMobile || sidebarOpen) && (
             <div className="min-w-0">
-              <p className="font-bold text-sm truncate">বর্ণমালা আইডিয়াল স্কুল</p>
-              <p className="text-[10px] text-indigo-300 font-mono">Admin ERP Console</p>
+              <p className="font-bold text-sm text-[#0f2942] dark:text-white truncate font-bengali">
+                বর্ণমালা আইডিয়াল স্কুল
+              </p>
+              <p className="text-[11px] text-[#3f627e] dark:text-slate-400 truncate">
+                Admin Operations Space
+              </p>
             </div>
           )}
         </div>
@@ -116,14 +123,19 @@ function AdminSidebarContent({
             type="button"
             onClick={onCloseMobile}
             aria-label="Close sidebar"
-            className="p-1.5 text-white/70 hover:text-white rounded-lg hover:bg-white/10"
+            className="p-1.5 text-[#33506b] hover:text-[#0f2942] rounded-lg hover:bg-[#bdd6ea]"
           >
             <X size={20} />
           </button>
         )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto py-3 space-y-1 px-2.5">
+      <nav className="flex-1 overflow-y-auto py-4 space-y-1 px-3">
+        {(isMobile || sidebarOpen) && (
+          <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#456885] dark:text-slate-500">
+            Your School Space
+          </p>
+        )}
         {SIDEBAR_ITEMS.map(it => {
           const Icon = it.icon;
           const active = tab === it.key;
@@ -132,23 +144,28 @@ function AdminSidebarContent({
               key={it.key}
               type="button"
               onClick={() => onSelectTab(it.key, isMobile)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all ${
+              title={it.label}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] transition-all ${
                 active
-                  ? 'bg-white/20 text-white font-bold shadow-md shadow-indigo-950/40'
-                  : 'text-indigo-200 hover:bg-white/10 hover:text-white'
+                  ? 'bg-[#0284c7] dark:bg-sky-700 text-white font-semibold shadow-sm shadow-sky-900/20'
+                  : 'text-[#1e3a5f] dark:text-slate-300 hover:bg-[#bdd6ea] dark:hover:bg-slate-800/70 hover:text-[#0c2d48] dark:hover:text-sky-300 font-medium'
               }`}
             >
-              <Icon size={18} className="shrink-0" />
+              <Icon
+                size={18}
+                strokeWidth={active ? 2.2 : 1.85}
+                className={`shrink-0 ${active ? 'text-white' : 'text-[#2b587a] dark:text-slate-400'}`}
+              />
               {(isMobile || sidebarOpen) && (
                 <span className="truncate flex-1 text-left">{it.label}</span>
               )}
               {(isMobile || sidebarOpen) && it.key === 'admissions' && pendingAdmissionsCount > 0 && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-slate-950 shrink-0">
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${active ? 'bg-white/25 text-white' : 'bg-[#f4dfba] text-[#6d4200]'}`}>
                   {pendingAdmissionsCount}
                 </span>
               )}
               {(isMobile || sidebarOpen) && it.key === 'messages' && messagesCount > 0 && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-400 text-slate-950 shrink-0">
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${active ? 'bg-white/25 text-white' : 'bg-[#0369a1]/15 text-[#0c4a6e]'}`}>
                   {messagesCount}
                 </span>
               )}
@@ -157,18 +174,37 @@ function AdminSidebarContent({
         })}
       </nav>
 
-      <div className="p-3 border-t border-white/10 space-y-1">
-        <Link
-          href="/"
-          className="flex items-center gap-3 px-3 py-2 rounded-xl text-indigo-300 hover:bg-white/10 hover:text-white text-xs font-semibold"
-        >
-          <Home size={16} className="shrink-0" />
-          {(isMobile || sidebarOpen) && <span className="truncate">Public Website</span>}
-        </Link>
+      <div className="p-3 border-t border-[#b4d0e5] dark:border-slate-800 space-y-2">
+        {(isMobile || sidebarOpen) ? (
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 rounded-xl bg-[#dceaf5] dark:bg-sky-950/40 border border-[#b4d0e5] dark:border-sky-900/50 px-3 py-2 hover:bg-[#c8ddef] dark:hover:bg-sky-950/60 transition group"
+          >
+            <div className="w-7 h-7 rounded-lg bg-[#0369a1] text-white flex items-center justify-center shrink-0 shadow-sm">
+              <ArrowUpRight size={14} className="group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-[#0f2942] dark:text-slate-100 leading-tight truncate">
+                Public Website
+              </p>
+              <p className="text-[10px] text-[#3a5c78] dark:text-slate-400 leading-tight truncate mt-0.5">
+                Open main portal
+              </p>
+            </div>
+          </Link>
+        ) : (
+          <Link
+            href="/"
+            title="Public Website"
+            className="flex items-center justify-center px-3 py-2.5 rounded-xl bg-[#dceaf5] border border-[#b4d0e5] text-[#0369a1] hover:bg-[#c8ddef] text-xs font-semibold"
+          >
+            <Home size={16} className="shrink-0" />
+          </Link>
+        )}
         <Link
           href="/"
           onClick={() => clearStoredSession()}
-          className="flex items-center gap-3 px-3 py-2 rounded-xl text-rose-300 hover:bg-white/10 hover:text-rose-200 text-xs font-semibold"
+          className={`flex items-center ${isMobile || sidebarOpen ? 'gap-3 px-3' : 'justify-center px-2'} py-2 rounded-xl text-[#8f2433] dark:text-rose-400 hover:bg-[#f1d5d9] dark:hover:bg-rose-950/40 text-xs font-semibold transition`}
         >
           <LogOut size={16} className="shrink-0" />
           {(isMobile || sidebarOpen) && <span className="truncate">Logout</span>}
@@ -204,9 +240,20 @@ function AdminHeader({
     .map(w => w[0]?.toUpperCase())
     .join('') || 'AD';
 
+  const currentTabLabel =
+    tab === 'dashboard' ? 'Overview' : SIDEBAR_ITEMS.find(i => i.key === tab)?.label || 'Overview';
+
+  const todayLabel = new Date().toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Dhaka',
+  });
+
   return (
-    <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-gray-200 dark:border-slate-800 px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+    <header className="sticky top-0 z-30 bg-[#e8f2fa]/95 dark:bg-slate-900/90 backdrop-blur-md border-b border-[#b9d3e7] dark:border-slate-800 px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3">
+      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
         <button
           type="button"
           onClick={() => {
@@ -216,44 +263,45 @@ function AdminHeader({
               setSidebarOpen(!sidebarOpen);
             }
           }}
-          className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-700 dark:text-gray-200 shrink-0"
+          className="p-2 rounded-xl border border-[#b6d1e6] dark:border-slate-700 bg-[#f2f7fb] dark:bg-slate-800 hover:bg-[#d6e7f4] dark:hover:bg-slate-700 text-[#1e3a5f] dark:text-slate-200 shrink-0 transition"
           aria-label="Toggle Navigation"
         >
-          <Menu className="w-5 h-5 md:hidden" />
-          <PanelLeft className="w-5 h-5 hidden md:block" />
+          <Menu className="w-4 h-4 md:hidden" />
+          <PanelLeft className="w-4 h-4 hidden md:block" />
         </button>
-        <div className="min-w-0">
-          <h1 className="text-base sm:text-lg font-bold text-gray-800 dark:text-slate-100 capitalize truncate">
-            {tab === 'dashboard' ? 'Admin Control Dashboard' : SIDEBAR_ITEMS.find(i => i.key === tab)?.label}
-          </h1>
-          <p className="text-[11px] text-gray-500 dark:text-slate-400 hidden sm:block truncate">
-            Bornomala Ideal School &bull; Academic Year 2026
-          </p>
+        <div className="flex items-center gap-2 text-xs sm:text-[13px] min-w-0">
+          <span className="text-[#4a6d8a] dark:text-slate-500 hidden sm:inline truncate">
+            Your operations
+          </span>
+          <span className="text-[#8aabca] dark:text-slate-600 hidden sm:inline">/</span>
+          <span className="font-bold text-[#0f2942] dark:text-slate-100 truncate">
+            {currentTabLabel}
+          </span>
         </div>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+      <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+        <span className="hidden md:inline text-xs font-medium text-[#3d5f7b] dark:text-slate-400">
+          {todayLabel}
+        </span>
         <button
           type="button"
           onClick={onOpenNotices}
           aria-label="Go to Notices"
-          className="relative p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-600 dark:text-gray-300"
+          className="relative p-2 rounded-xl border border-[#b6d1e6] dark:border-slate-700 bg-[#f2f7fb] dark:bg-slate-800 hover:bg-[#d6e7f4] dark:hover:bg-slate-700 text-[#2b5273] dark:text-slate-300 transition"
         >
-          <Bell size={18} />
+          <Bell size={16} />
           {urgentCount > 0 && (
-            <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+            <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-600 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
               {urgentCount}
             </span>
           )}
         </button>
-        <div className="flex items-center gap-2 pl-2 sm:pl-3 border-l border-gray-200 dark:border-slate-800">
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold shadow">
-            {initials}
-          </div>
-          <div className="hidden sm:block text-left">
-            <p className="text-xs font-bold text-gray-800 dark:text-slate-100 truncate">{adminDisplayName}</p>
-            <p className="text-[10px] text-gray-500 dark:text-slate-400">Admin Console</p>
-          </div>
+        <div
+          title={adminDisplayName}
+          className="w-9 h-9 rounded-full bg-[#0369a1] dark:bg-sky-700 text-white flex items-center justify-center text-xs font-bold shadow-sm shrink-0"
+        >
+          {initials}
         </div>
       </div>
     </header>
@@ -1000,18 +1048,18 @@ export default function AdminPortalPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-gray-50/70 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col font-sans">
+    <div className="min-h-dvh bg-[#ddeaf4] dark:bg-slate-950 text-[#0f2942] dark:text-slate-100 flex flex-col font-sans">
       {/* ─── MOBILE SIDEBAR BACKDROP ─── */}
       {mobileSidebarOpen && (
         <div
           onClick={() => setMobileSidebarOpen(false)}
-          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 md:hidden"
+          className="fixed inset-0 bg-[#0f2942]/40 backdrop-blur-xs z-40 md:hidden"
         />
       )}
 
       {/* ─── MOBILE SIDEBAR DRAWER ─── */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-64 max-w-[80dvw] h-[100svh] bg-gradient-to-b from-indigo-950 via-indigo-900 to-purple-900 text-white flex flex-col transition-transform duration-300 md:hidden safe-pb ${
+        className={`fixed top-0 bottom-0 left-0 z-50 w-64 max-w-[80dvw] h-[100svh] bg-[#cfe2f1] dark:bg-slate-900 border-r border-[#b4d0e5] dark:border-slate-800 text-[#0f2942] dark:text-slate-100 flex flex-col transition-transform duration-300 md:hidden safe-pb ${
           mobileSidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
         }`}
       >
@@ -1031,7 +1079,7 @@ export default function AdminPortalPage() {
 
       {/* ─── DESKTOP SIDEBAR ─── */}
       <aside
-        className={`hidden md:flex fixed left-0 top-0 h-dvh bg-gradient-to-b from-indigo-950 via-indigo-900 to-purple-900 text-white z-40 transition-all duration-300 flex-col ${
+        className={`hidden md:flex fixed left-0 top-0 h-dvh bg-[#cfe2f1] dark:bg-slate-900 border-r border-[#b4d0e5] dark:border-slate-800 text-[#0f2942] dark:text-slate-100 z-40 transition-all duration-300 flex-col ${
           sidebarOpen ? 'w-64' : 'w-20'
         }`}
       >
@@ -1057,7 +1105,7 @@ export default function AdminPortalPage() {
           adminDisplayName={adminDisplayName}
         />
 
-        <main className="p-4 sm:p-6 md:p-8 flex-1 space-y-4">
+        <main className="p-4 sm:p-6 lg:px-8 lg:py-7 flex-1 space-y-5 max-w-[1440px] w-full">
           {authWarning && (
             <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-bold flex flex-wrap items-center justify-between gap-3">
               <span>{authWarning}</span>
@@ -1225,6 +1273,15 @@ export default function AdminPortalPage() {
               onDeleteUrgent={deleteUrgentNotice}
               tickerSpeed={schoolSettings?.tickerSpeed}
               onUpdateTickerSpeed={handleUpdateTickerSpeed}
+            />
+          )}
+
+          {tab === 'media' && (
+            <AdminMediaTab
+              teachers={teachers}
+              setTeachers={setTeachers}
+              onToast={showAdminToast}
+              onError={setAdminError}
             />
           )}
 

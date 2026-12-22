@@ -8,6 +8,7 @@ const teacherController = require('../controllers/teacherController');
 const financeController = require('../controllers/financeController');
 const noticeController = require('../controllers/noticeController');
 const academicController = require('../controllers/academicController');
+const mediaController = require('../controllers/mediaController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 const { createRateLimiter } = require('../middleware/securityMiddleware');
 
@@ -40,7 +41,8 @@ router.post('/students', protect, authorize('Admin'), studentController.createSt
 router.put('/students/:id', protect, authorize('Admin'), studentController.updateStudent);
 router.delete('/students/:id', protect, authorize('Admin'), studentController.deleteStudent);
 
-// ─── Teachers CRUD (Protected RBAC) ─────────────────────────────────────────
+// ─── Teachers CRUD (Public summary + Protected RBAC) ────────────────────────
+router.get('/teachers/public', teacherController.getPublicTeachers);
 router.get('/teachers', protect, teacherController.getTeachers);
 router.post('/teachers', protect, authorize('Admin'), teacherController.createTeacher);
 router.put('/teachers/:id', protect, authorize('Admin'), teacherController.updateTeacher);
@@ -143,5 +145,14 @@ router.put('/settings', protect, authorize('Admin'), academicController.updateSe
 router.post('/settings/bkash-request', protect, authorize('Admin'), academicController.requestBkashChange);
 router.post('/settings/bkash-approve', protect, authorize('SuperAdmin'), academicController.approveBkashChange);
 router.post('/settings/bkash-reject', protect, authorize('SuperAdmin'), academicController.rejectBkashChange);
+
+// ─── Cloudinary Media Management (Public read, Admin write) ─────────────────
+router.get('/media/status', protect, authorize('Admin'), mediaController.getStatus);
+router.post('/media/signature', protect, authorize('Admin'), mediaController.getSignature);
+router.get('/media', mediaController.getMedia);
+router.put('/media/reorder', protect, authorize('Admin'), mediaController.reorderMedia);
+router.post('/media', protect, authorize('Admin'), mediaController.createMedia);
+router.put('/media/:id', protect, authorize('Admin'), mediaController.updateMedia);
+router.delete('/media/:id', protect, authorize('Admin'), mediaController.deleteMedia);
 
 module.exports = router;

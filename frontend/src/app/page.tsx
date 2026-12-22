@@ -7,8 +7,8 @@ import {
   Bell, Menu, X, Download, ExternalLink, GraduationCap, FileText, CreditCard,
   Shield, User, Images
 } from 'lucide-react';
-import { api, INITIAL_NOTICES, INITIAL_URGENT_NOTICES, INITIAL_CLASSES, INITIAL_SCHOOL_SETTINGS } from '@/lib/api';
-import { ALL_GALLERY_IMAGES, HOMEPAGE_GALLERY_IMAGES } from '@/lib/galleryData';
+import { api, INITIAL_NOTICES, INITIAL_URGENT_NOTICES, INITIAL_CLASSES, INITIAL_SCHOOL_SETTINGS, MediaItem, PublicTeacher } from '@/lib/api';
+import { ALL_GALLERY_IMAGES, HOMEPAGE_GALLERY_IMAGES, GalleryPhoto } from '@/lib/galleryData';
 import StudentForm, { StudentFormData } from '@/components/shared/StudentForm';
 import AutoLogoutBanner from '@/components/shared/AutoLogoutBanner';
 import FolkSideBorders from '@/components/shared/FolkSideBorders';
@@ -20,20 +20,22 @@ export default function PublicHomePage() {
   const [dhakaDateBn, setDhakaDateBn] = useState<string>('');
   const [dhakaDateEn, setDhakaDateEn] = useState<string>('');
 
-  // 2. Banner Slider State with Smooth Transition
-  const bannerSlides = [
+  // 2. Banner Slider State with Smooth Transition (fallback local images + live Cloudinary override)
+  const defaultBannerSlides = [
     {
-      id: 1,
+      id: 'default-banner-1',
       image: '/banner/banner1.jpg',
       alt: 'Bornomala Ideal School Campus Banner 1'
     },
     {
-      id: 2,
+      id: 'default-banner-2',
       image: '/banner/banner2.jpg',
       alt: 'Bornomala Ideal School Campus Banner 2'
     }
   ];
 
+  const [liveMedia, setLiveMedia] = useState<MediaItem[]>([]);
+  const [publicTeachers, setPublicTeachers] = useState<PublicTeacher[]>([]);
   const [currentSlide, setCurrentSlide] = useState<number>(0);
   const [isSliderPaused, setIsSliderPaused] = useState<boolean>(false);
 
@@ -48,6 +50,16 @@ export default function PublicHomePage() {
       if (cachedNotices) setLiveNotices(JSON.parse(cachedNotices));
       const cachedUrgent = localStorage.getItem('bornomala_urgent_notices');
       if (cachedUrgent) setUrgentTickerItems(JSON.parse(cachedUrgent));
+      const cachedMedia = localStorage.getItem('bornomala_media');
+      if (cachedMedia) {
+        const parsed = JSON.parse(cachedMedia);
+        if (Array.isArray(parsed)) setLiveMedia(parsed);
+      }
+      const cachedTeachers = localStorage.getItem('bornomala_public_teachers');
+      if (cachedTeachers) {
+        const parsed = JSON.parse(cachedTeachers);
+        if (Array.isArray(parsed)) setPublicTeachers(parsed);
+      }
       const cachedSettings = localStorage.getItem('bornomala_settings');
       if (cachedSettings) {
         setSchoolSettings((prev: any) => ({ ...prev, ...JSON.parse(cachedSettings) }));
@@ -67,6 +79,28 @@ export default function PublicHomePage() {
       if (res.ok && Array.isArray(res.data)) {
         setUrgentTickerItems(res.data);
         localStorage.setItem('bornomala_urgent_notices', JSON.stringify(res.data));
+      }
+    });
+
+    api.getMediaSecure().then(res => {
+      if (res.ok && Array.isArray(res.data)) {
+        setLiveMedia(res.data);
+        try {
+          localStorage.setItem('bornomala_media', JSON.stringify(res.data));
+        } catch {
+          // Ignore storage write error
+        }
+      }
+    });
+
+    api.getPublicTeachersSecure().then(res => {
+      if (res.ok && Array.isArray(res.data)) {
+        setPublicTeachers(res.data);
+        try {
+          localStorage.setItem('bornomala_public_teachers', JSON.stringify(res.data));
+        } catch {
+          // Ignore storage write error
+        }
       }
     });
 
@@ -173,26 +207,101 @@ export default function PublicHomePage() {
     { id: '#committee', label: 'পরিচালনা পর্ষদ' },
     { id: '#messages', label: 'বাণী' },
     { id: '#calendar', label: 'ক্যালেন্ডার' },
+    { id: '#teachers', label: 'শিক্ষকমণ্ডলী' },
     { id: '#notices', label: 'বিজ্ঞপ্তি ফলক', isNoticeModal: true },
     { id: '#gallery', label: 'গ্যালারি' },
     { id: '#contact', label: 'যোগাযোগ' },
   ];
 
   // Managing Committee Members — Bornomala Bohumukhi Shomobay Shomity
-  // Add member portrait image paths in `photo` (e.g. '/committee/1.jpg') when ready.
-  const COMMITTEE_MEMBERS = [
+  // Default local fallback members; overridden automatically when uploaded via Admin → Media → Shomiti.
+  const DEFAULT_COMMITTEE_MEMBERS = [
     { id: 1, name: 'Mohammad Saifullah', role: 'President', photo: '/assets/President.jpeg' },
     { id: 2, name: 'Khorshed Alam', role: 'Senior Vice-President', photo: '/assets/khorshed-alam.jpeg' },
     { id: 3, name: 'Rabi Deb', role: 'Vice-President', photo: '/assets/rabi-deb.jpeg' },
     { id: 4, name: 'Swagatom Dewan', role: 'General Secretary', photo: '/assets/Headmaster.jpeg' },
     { id: 5, name: 'Ratan Kumar Roy', role: 'Member', photo: '/assets/ratan-kumar-roy.png' },
     { id: 6, name: 'Bhabatosh Saha', role: 'Member', photo: '/assets/bhabatosh-saha.jpeg' },
-    { id: 7, name: 'Abul Kalam', role: 'Member', photo: '' },
+    { id: 7, name: 'Abul Kalam', role: 'Member', photo: '/assets/abul-kalam.jpeg' },
     { id: 8, name: 'Rowshan Ara', role: 'Member', photo: '' },
     { id: 9, name: 'Saifuddin Abu Ansari', role: 'Member', photo: '/assets/saifuddin-abu-ansari.jpeg' },
     { id: 10, name: 'Raihan Akter', role: 'Member', photo: '/assets/raihan-akter.jpeg' },
-    { id: 11, name: 'Liton Kumar Baidya', role: 'Member', photo: '' },
+    { id: 11, name: 'Liton Kumar Baidya', role: 'Member', photo: '/assets/liton-kumar-baidya.jpeg' },
     { id: 12, name: 'Akra Marma', role: 'Member', photo: '' },
+  ];
+
+  // Derived live Cloudinary media lists with local fallback
+  const sortMedia = (list: MediaItem[]) =>
+    [...list].sort((a, b) => {
+      const diff = (Number(a.order) || 0) - (Number(b.order) || 0);
+      if (diff !== 0) return diff;
+      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    });
+
+  const liveBannerItems = sortMedia(liveMedia.filter(m => m.category === 'banner'));
+  const bannerSlides =
+    liveBannerItems.length > 0
+      ? liveBannerItems.map((m, idx) => ({
+          id: m.id,
+          image: m.url,
+          alt: m.title || `Bornomala Ideal School Banner ${idx + 1}`,
+        }))
+      : defaultBannerSlides;
+
+  const liveGalleryItems = sortMedia(liveMedia.filter(m => m.category === 'gallery'));
+  const allGalleryImages: GalleryPhoto[] =
+    liveGalleryItems.length > 0
+      ? liveGalleryItems.map((m, idx) => ({
+          id: m.id,
+          src: m.url,
+          alt: m.title || `Bornomala Ideal School Photo ${idx + 1}`,
+        }))
+      : ALL_GALLERY_IMAGES;
+  const homepageGalleryImages: GalleryPhoto[] =
+    liveGalleryItems.length > 0 ? allGalleryImages.slice(0, 4) : HOMEPAGE_GALLERY_IMAGES;
+
+  const liveCommitteeItems = sortMedia(liveMedia.filter(m => m.category === 'committee'));
+  const COMMITTEE_MEMBERS =
+    liveCommitteeItems.length > 0
+      ? liveCommitteeItems.map((m, idx) => ({
+          id: idx + 1,
+          name: m.title || `Member ${idx + 1}`,
+          role: m.subtitle || 'Member',
+          photo: m.url,
+        }))
+      : DEFAULT_COMMITTEE_MEMBERS;
+
+  const presidentPhoto =
+    COMMITTEE_MEMBERS.find(m => m.role === 'President' && m.photo)?.photo || '/assets/President.jpeg';
+  const headmasterPhoto =
+    COMMITTEE_MEMBERS.find(m => m.role === 'General Secretary' && m.photo)?.photo || '/assets/Headmaster.jpeg';
+
+  // Teachers Showcase — combines public teacher profiles with live Cloudinary teacher photos
+  const liveTeacherMedia = sortMedia(liveMedia.filter(m => m.category === 'teacher'));
+  const teacherMediaById = new Map<string, MediaItem>();
+  for (const m of liveTeacherMedia) {
+    if (m.teacherId) teacherMediaById.set(m.teacherId, m);
+  }
+  const TEACHER_CARDS: Array<{ id: string; name: string; designation: string; photo: string; avatarBg: string }> = [
+    ...publicTeachers.map(t => {
+      const media = teacherMediaById.get(t.id);
+      return {
+        id: t.id,
+        name: t.name,
+        designation: t.designation,
+        photo: media?.url || t.photoUrl || '',
+        avatarBg: t.avatarBg || '#0f2e5a',
+      };
+    }),
+    ...liveTeacherMedia
+      .filter(m => !m.teacherId || !publicTeachers.some(t => t.id === m.teacherId))
+      .map(m => ({
+        id: m.id,
+        name: m.title || 'Teacher',
+        designation: m.subtitle || 'Assistant Teacher',
+        photo: m.url || '',
+        avatarBg: '#0f2e5a',
+      })),
   ];
 
   // 5. Gallery Lightbox State
@@ -284,6 +393,12 @@ export default function PublicHomePage() {
   };
 
   // Auto-advance banner slider with smooth transition every 5.5s
+  useEffect(() => {
+    if (currentSlide >= bannerSlides.length) {
+      setCurrentSlide(0);
+    }
+  }, [bannerSlides.length, currentSlide]);
+
   useEffect(() => {
     if (isSliderPaused) return;
     const slideTimer = setInterval(() => {
@@ -798,7 +913,7 @@ export default function PublicHomePage() {
                 <div className="flex items-center gap-3.5 mb-3.5">
                   <div className="w-16 h-16 rounded-2xl overflow-hidden bg-white shadow-md border-2 border-amber-400 shrink-0">
                     <img
-                      src="/assets/President.jpeg"
+                      src={presidentPhoto}
                       alt="Mohammad Shaifullah"
                       className="w-full h-full object-cover object-top"
                     />
@@ -831,7 +946,7 @@ export default function PublicHomePage() {
                 <div className="flex items-center gap-3.5 mb-3.5">
                   <div className="w-16 h-16 rounded-2xl overflow-hidden bg-white shadow-md border-2 border-blue-400 shrink-0">
                     <img
-                      src="/assets/Headmaster.jpeg"
+                      src={headmasterPhoto}
                       alt="Swagatom Dewan"
                       className="w-full h-full object-cover object-top"
                     />
@@ -879,7 +994,7 @@ export default function PublicHomePage() {
                 </div>
               </div>
               <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-full font-bengali">
-                ১২ জন সদস্য
+                {toBnDigits(COMMITTEE_MEMBERS.length)} জন সদস্য
               </span>
             </div>
 
@@ -1080,6 +1195,83 @@ export default function PublicHomePage() {
         </div>
       </section>
 
+      {/* 8. TEACHERS & FACULTY SECTION */}
+      <section id="teachers" className="relative z-10 scroll-mt-16 w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 pb-12 sm:pb-14">
+        <div className="bg-white dark:bg-slate-900 py-10 sm:py-12 px-5 sm:px-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8 pb-4 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200/70 dark:border-blue-800/60 text-[#0f2e5a] dark:text-blue-300 flex items-center justify-center shrink-0">
+                <GraduationCap className="w-6 h-6" />
+              </div>
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 bg-blue-100 dark:bg-blue-950 px-3 py-0.5 rounded-full font-bengali">
+                  শিক্ষকমণ্ডলী
+                </span>
+                <h3 className="text-2xl sm:text-3xl font-extrabold text-[#0f2e5a] dark:text-blue-400 mt-1.5 font-bengali">
+                  আমাদের সম্মানিত শিক্ষকবৃন্দ
+                </h3>
+              </div>
+            </div>
+
+            {TEACHER_CARDS.length > 0 && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0f2e5a] dark:text-blue-300 bg-blue-50 dark:bg-slate-800 px-3.5 py-1.5 rounded-full border border-blue-100 dark:border-slate-700 font-bengali">
+                <GraduationCap className="w-4 h-4" />
+                <span>মোট {toBnDigits(TEACHER_CARDS.length)} জন শিক্ষক</span>
+              </span>
+            )}
+          </div>
+
+          {TEACHER_CARDS.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/30 py-12 px-6 text-center">
+              <div className="w-14 h-14 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-400 mx-auto flex items-center justify-center mb-3 shadow-sm">
+                <GraduationCap className="w-7 h-7" />
+              </div>
+              <p className="text-sm font-bold text-slate-700 dark:text-slate-200 font-bengali">
+                শিক্ষকমণ্ডলীর তথ্য শীঘ্রই যুক্ত করা হবে
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-bengali">
+                Admin Panel &rarr; Teachers ও Media Manager (Cloudinary) থেকে শিক্ষকের ছবি, নাম ও পদবি যোগ করলে এখানে দেখাবে।
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+              {TEACHER_CARDS.map((teacher, idx) => (
+                <div
+                  key={teacher.id}
+                  className="relative rounded-2xl border border-slate-200/80 dark:border-slate-700/70 bg-slate-50/80 dark:bg-slate-800/40 p-4 sm:p-5 flex flex-col items-center text-center transition hover:shadow-md hover:border-blue-300 dark:hover:border-blue-700"
+                >
+                  <span className="absolute top-2.5 left-2.5 text-[10px] font-mono font-bold text-slate-400 dark:text-slate-500">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+
+                  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border-2 border-blue-200 dark:border-slate-700 bg-white dark:bg-slate-900 mb-3.5 flex items-center justify-center shrink-0 shadow-sm">
+                    {teacher.photo ? (
+                      <img
+                        src={teacher.photo}
+                        alt={teacher.name}
+                        className="w-full h-full object-cover object-top"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center justify-center text-slate-400 dark:text-slate-500">
+                        <User className="w-9 h-9 sm:w-10 sm:h-10" />
+                        <span className="text-[9px] uppercase tracking-wider font-semibold mt-0.5">Photo</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <h4 className="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 leading-snug">
+                    {teacher.name}
+                  </h4>
+                  <span className="mt-2 inline-block text-[11px] font-semibold px-3 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-[#0f2e5a] dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/60 leading-snug">
+                    {teacher.designation}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* 9. PHOTO GALLERY SECTION */}
       <section id="gallery" className="relative z-10 scroll-mt-16 w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0">
         <div className="bg-white dark:bg-slate-900 py-10 sm:py-12 px-5 sm:px-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl">
@@ -1095,13 +1287,13 @@ export default function PublicHomePage() {
 
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0f2e5a] dark:text-blue-300 bg-blue-50 dark:bg-slate-800 px-3.5 py-1.5 rounded-full border border-blue-100 dark:border-slate-700 font-bengali">
               <Images className="w-4 h-4" />
-              <span>মোট {ALL_GALLERY_IMAGES.length}টি ছবি</span>
+              <span>মোট {allGalleryImages.length}টি ছবি</span>
             </span>
           </div>
 
           {/* 4 Serial Gallery Images (1, 2, 3, 4) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {HOMEPAGE_GALLERY_IMAGES.map((photo, idx) => (
+            {homepageGalleryImages.map((photo, idx) => (
               <button
                 key={photo.id}
                 type="button"
@@ -1132,7 +1324,7 @@ export default function PublicHomePage() {
       </section>
 
       <GalleryLightbox
-        images={ALL_GALLERY_IMAGES}
+        images={allGalleryImages}
         activeIndex={lightboxIndex}
         onClose={() => setLightboxIndex(null)}
         onChangeIndex={setLightboxIndex}
@@ -1159,7 +1351,7 @@ export default function PublicHomePage() {
                 <MapPin className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
                 <div className="text-xs sm:text-sm font-bengali">
                   <strong className="text-slate-800 dark:text-slate-100">ক্যাম্পাস ঠিকানা:</strong><br />
-                  বর্ণমালা আইডিয়াল স্কুল, মেহেদীবাগ, গঞ্জপাড়া রোড, খাগড়াছড়ি সদর, খাগড়াছড়ি - ৪৪০০, বাংলাদেশ
+                  {schoolSettings.campusAddressBn || INITIAL_SCHOOL_SETTINGS.campusAddressBn}
                 </div>
               </div>
 
@@ -1176,7 +1368,7 @@ export default function PublicHomePage() {
                 <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                 <div className="text-xs sm:text-sm font-bengali">
                   <strong className="text-slate-800 dark:text-slate-100">অফিস পরিদর্শনের সময়সূচি:</strong><br />
-                  রবিবার থেকে বৃহস্পতিবার: সকাল ০৮:৩০ - বিকাল ০৩:৩০ (শুক্রবার ও সরকারি ছুটির দিন বন্ধ)
+                  {schoolSettings.officeHoursBn || INITIAL_SCHOOL_SETTINGS.officeHoursBn}
                 </div>
               </div>
             </div>

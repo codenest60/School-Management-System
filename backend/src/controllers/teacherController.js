@@ -2,6 +2,34 @@ const Teacher = require('../models/Teacher');
 const Staff = require('../models/Staff');
 const runtimeStore = require('../config/runtimeStore');
 
+exports.getPublicTeachers = async (req, res) => {
+  try {
+    const sanitize = (list) =>
+      (list || [])
+        .filter(t => String(t.status || 'Active').toLowerCase() !== 'inactive')
+        .map(t => ({
+          id: t.id,
+          name: t.name || '',
+          designation: t.designation || '',
+          photoUrl: t.photoUrl || '',
+          avatarBg: t.avatarBg || '#0f2e5a'
+        }));
+
+    if (runtimeStore.isDbConnected()) {
+      const teachers = await Teacher.find(
+        { status: { $ne: 'Inactive' } },
+        { id: 1, name: 1, designation: 1, photoUrl: 1, avatarBg: 1, status: 1, _id: 0 }
+      )
+        .sort({ createdAt: 1, id: 1 })
+        .lean();
+      return res.json({ success: true, data: sanitize(teachers) });
+    }
+    return res.json({ success: true, data: sanitize(runtimeStore.teachers) });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 exports.getTeachers = async (req, res) => {
   try {
     if (runtimeStore.isDbConnected()) {

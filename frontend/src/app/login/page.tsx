@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, ArrowLeft, CheckCircle2, Lock, Mail, Eye, EyeOff, AlertCircle, ShieldAlert } from 'lucide-react';
+import { ArrowRight, ArrowLeft, CheckCircle2, Lock, Mail, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { api } from '@/lib/api';
 import AutoLogoutBanner, { getPortalPathForRole } from '@/components/shared/AutoLogoutBanner';
 import { clearStoredSession, setAuthSession, setAuthToken } from '@/lib/authSession';
@@ -14,24 +14,14 @@ type UserRole = 'Admin' | 'Accountant' | 'Teacher' | 'SuperAdmin';
 
 export default function LoginPage() {
   const router = useRouter();
-  const [role, setRole] = useState<UserRole>('Admin');
-  const [email, setEmail] = useState('admin@bornomala.edu.bd');
-  const [password, setPassword] = useState('admin123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [focusField, setFocusField] = useState<LoginFocusField>('none');
   const [isTypingEmail, setIsTypingEmail] = useState(false);
-
-  const handleRoleSelect = (r: UserRole) => {
-    setRole(r);
-    setLoginError(null);
-    if (r === 'Admin') { setEmail('admin@bornomala.edu.bd'); setPassword('admin123'); }
-    else if (r === 'Accountant') { setEmail('accounts@bornomala.edu.bd'); setPassword('accounts123'); }
-    else if (r === 'Teacher') { setEmail('farhan.hossain@bornomala.edu.bd'); setPassword('teacher123'); }
-    else if (r === 'SuperAdmin') { setEmail(''); setPassword(''); }
-  };
 
   const navigateToRole = (targetRole: UserRole) => {
     router.push(getPortalPathForRole(targetRole));
@@ -67,10 +57,10 @@ export default function LoginPage() {
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
-    await performLogin(role, email.trim(), password);
+    await performLogin(email.trim(), password);
   };
 
-  const performLogin = async (selectedRole: UserRole, identifier: string, pass: string) => {
+  const performLogin = async (identifier: string, pass: string) => {
     setLoginError(null);
     if (!identifier || !pass) {
       setLoginError('Please enter your User ID/Email/Phone and password.');
@@ -90,10 +80,6 @@ export default function LoginPage() {
           setLoginError('Student portal has been disabled. Please visit the public website for routines and results.');
           return;
         }
-        if (selectedRole === 'SuperAdmin' && resolvedRole !== 'SuperAdmin') {
-          setLoginError('This account does not have Super Admin privileges.');
-          return;
-        }
         setAuthToken(backendRes.data.token);
         saveSessionAndNavigate(
           resolvedRole,
@@ -103,14 +89,9 @@ export default function LoginPage() {
         return;
       }
 
-      // Never allow offline fallback when backend rejected or when SuperAdmin is selected
+      // Never allow offline fallback when backend rejected
       if (!backendRes.networkError) {
         setLoginError(backendRes.message || 'Invalid credentials');
-        return;
-      }
-
-      if (selectedRole === 'SuperAdmin') {
-        setLoginError('Super Admin authentication requires an active backend server connection.');
         return;
       }
 
@@ -220,10 +201,8 @@ export default function LoginPage() {
             <AutoLogoutBanner
               variant="inline"
               onSessionCleared={() => {
-                if (role === 'SuperAdmin') {
-                  setEmail('');
-                  setPassword('');
-                }
+                setEmail('');
+                setPassword('');
               }}
             />
 
@@ -236,63 +215,8 @@ export default function LoginPage() {
                 Welcome back!
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                Please select your role and enter your credentials
+                Enter your User ID, email, or phone and password to continue
               </p>
-            </div>
-
-            {/* 4 Role Selectors (SuperAdmin has NO auto-fill) */}
-            <div className="mb-4 sm:mb-5">
-              <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
-                Select Your Role
-              </label>
-              <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-                {[
-                  { r: 'Admin', icon: '🛡️', label: 'Admin' },
-                  { r: 'Accountant', icon: '💼', label: 'Accounts' },
-                  { r: 'Teacher', icon: '👨‍🏫', label: 'Teacher' },
-                  { r: 'SuperAdmin', icon: '🔐', label: 'Super' },
-                ].map(item => {
-                  const isSelected = role === item.r;
-                  const activeClasses =
-                    item.r === 'SuperAdmin'
-                      ? 'border-rose-600 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 font-bold shadow-xs'
-                      : 'border-emerald-500 bg-gradient-to-br from-sky-500 via-teal-500 to-emerald-600 text-white font-bold shadow-sm shadow-emerald-500/25';
-                  return (
-                    <button
-                      key={item.r}
-                      type="button"
-                      onClick={() => handleRoleSelect(item.r as UserRole)}
-                      className={`px-1.5 py-2 min-h-[54px] rounded-2xl border text-center transition flex flex-col items-center justify-center gap-0.5 ${
-                        isSelected
-                          ? activeClasses
-                          : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
-                      }`}
-                    >
-                      <span className="text-base leading-none">{item.icon}</span>
-                      <span className="text-[11px] leading-tight mt-0.5">{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Active Role Status Pill */}
-            <div
-              className={`rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold mb-4 border ${
-                role === 'SuperAdmin'
-                  ? 'bg-rose-50/70 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300'
-                  : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <span className={`w-2 h-2 rounded-full pulse-dot ${role === 'SuperAdmin' ? 'bg-rose-600' : 'bg-emerald-500'}`}></span>
-                <span>Signing in as {role === 'SuperAdmin' ? 'Super Admin' : role}</span>
-              </div>
-              {role === 'SuperAdmin' && (
-                <span className="text-[10px] font-semibold inline-flex items-center gap-1 text-rose-600 dark:text-rose-300">
-                  <ShieldAlert className="w-3.5 h-3.5" /> Manual Only
-                </span>
-              )}
             </div>
 
             {loginError && (
@@ -309,7 +233,7 @@ export default function LoginPage() {
             <form
               onSubmit={handleLoginSubmit}
               className="space-y-4 text-xs sm:text-sm"
-              autoComplete={role === 'SuperAdmin' ? 'off' : 'on'}
+              autoComplete="on"
             >
               <div>
                 <label
@@ -325,7 +249,7 @@ export default function LoginPage() {
                     type="text"
                     required
                     value={email}
-                    autoComplete={role === 'SuperAdmin' ? 'off' : 'username'}
+                    autoComplete="username"
                     onFocus={() => setFocusField('email')}
                     onBlur={() => {
                       setFocusField(prev => (prev === 'email' ? 'none' : prev));
@@ -336,11 +260,7 @@ export default function LoginPage() {
                       setLoginError(null);
                       setIsTypingEmail(true);
                     }}
-                    placeholder={
-                      role === 'SuperAdmin'
-                        ? 'Enter Super Admin ID or phone'
-                        : 'ID (e.g. TCH-001), email, or phone'
-                    }
+                    placeholder="Enter your user ID"
                     className="w-full pl-10 pr-3.5 py-2.5 min-h-[46px] border-0 border-b-2 border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/70 rounded-t-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 dark:focus:border-emerald-400 transition"
                   />
                 </div>
@@ -360,14 +280,14 @@ export default function LoginPage() {
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
-                    autoComplete={role === 'SuperAdmin' ? 'new-password' : 'current-password'}
+                    autoComplete="current-password"
                     onFocus={() => setFocusField('password')}
                     onBlur={() => setFocusField(prev => (prev === 'password' ? 'none' : prev))}
                     onChange={e => {
                       setPassword(e.target.value);
                       setLoginError(null);
                     }}
-                    placeholder={role === 'SuperAdmin' ? 'Enter Super Admin password' : 'Enter password'}
+                    placeholder="Enter your password"
                     className="w-full pl-10 pr-11 py-2.5 min-h-[46px] border-0 border-b-2 border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/70 rounded-t-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 dark:focus:border-emerald-400 transition"
                   />
                   <button
@@ -386,7 +306,6 @@ export default function LoginPage() {
                 <label className="flex items-center gap-2 cursor-pointer min-h-[32px]">
                   <input
                     type="checkbox"
-                    defaultChecked={role !== 'SuperAdmin'}
                     className="rounded text-emerald-600 focus:ring-emerald-500"
                   />
                   <span>Remember me</span>
@@ -403,17 +322,9 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className={`w-full min-h-[48px] text-white font-bold py-3 rounded-full transition shadow-lg flex items-center justify-center gap-2 mt-4 disabled:opacity-60 ${
-                  role === 'SuperAdmin'
-                    ? 'bg-rose-700 hover:bg-rose-800 shadow-rose-900/20'
-                    : 'bg-gradient-to-r from-sky-500 via-teal-500 to-emerald-600 hover:from-sky-600 hover:via-teal-600 hover:to-emerald-700 shadow-emerald-600/25'
-                }`}
+                className="w-full min-h-[48px] text-white font-bold py-3 rounded-full transition shadow-lg flex items-center justify-center gap-2 mt-4 disabled:opacity-60 bg-gradient-to-r from-sky-500 via-teal-500 to-emerald-600 hover:from-sky-600 hover:via-teal-600 hover:to-emerald-700 shadow-emerald-600/25"
               >
-                <span>
-                  {isSubmitting
-                    ? 'Verifying...'
-                    : `Log in as ${role === 'SuperAdmin' ? 'Super Admin' : role}`}
-                </span>
+                <span>{isSubmitting ? 'Verifying...' : 'Sign In'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>

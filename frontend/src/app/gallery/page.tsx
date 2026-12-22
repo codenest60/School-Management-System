@@ -1,14 +1,62 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Images, X } from 'lucide-react';
-import { ALL_GALLERY_IMAGES } from '@/lib/galleryData';
+import { ALL_GALLERY_IMAGES, GalleryPhoto } from '@/lib/galleryData';
+import { api, MediaItem } from '@/lib/api';
 import FolkSideBorders from '@/components/shared/FolkSideBorders';
 import GalleryLightbox from '@/components/shared/GalleryLightbox';
 
+function toGalleryPhotos(items: MediaItem[]): GalleryPhoto[] {
+  return [...items]
+    .sort((a, b) => {
+      const diff = (Number(a.order) || 0) - (Number(b.order) || 0);
+      if (diff !== 0) return diff;
+      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    })
+    .map((m, idx) => ({
+      id: m.id,
+      src: m.url,
+      alt: m.title || `Bornomala Ideal School Photo ${idx + 1}`,
+    }));
+}
+
 export default function GalleryPage() {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [galleryImages, setGalleryImages] = useState<GalleryPhoto[]>(ALL_GALLERY_IMAGES);
+
+  useEffect(() => {
+    try {
+      const cached = localStorage.getItem('bornomala_gallery_media');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setGalleryImages(toGalleryPhotos(parsed));
+        }
+      }
+    } catch {
+      // ignore cache errors
+    }
+
+    api.getMediaSecure('gallery').then(res => {
+      if (res.ok && Array.isArray(res.data) && res.data.length > 0) {
+        setGalleryImages(toGalleryPhotos(res.data));
+        try {
+          localStorage.setItem('bornomala_gallery_media', JSON.stringify(res.data));
+        } catch {
+          // ignore cache errors
+        }
+      } else if (res.ok && Array.isArray(res.data) && res.data.length === 0) {
+        setGalleryImages(ALL_GALLERY_IMAGES);
+        try {
+          localStorage.removeItem('bornomala_gallery_media');
+        } catch {
+          // ignore
+        }
+      }
+    });
+  }, []);
 
   return (
     <div className="relative min-h-dvh bg-gradient-to-b from-slate-50 via-blue-50/30 to-slate-100 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900 text-slate-800 dark:text-slate-100 flex flex-col">
@@ -28,7 +76,7 @@ export default function GalleryPage() {
                 বর্ণমালা আইডিয়াল স্কুল &bull; ফটো গ্যালারি
               </h1>
               <p className="text-[11px] text-blue-100 truncate">
-                Bornomala Ideal School &bull; All Campus &amp; Event Photos ({ALL_GALLERY_IMAGES.length})
+                Bornomala Ideal School &bull; All Campus &amp; Event Photos ({galleryImages.length})
               </p>
             </div>
           </Link>
@@ -53,7 +101,7 @@ export default function GalleryPage() {
             </div>
             <div>
               <h2 className="text-sm sm:text-base font-extrabold text-[#0f2e5a] dark:text-blue-300 font-bengali">
-                সকল ফটো গ্যালারি ({ALL_GALLERY_IMAGES.length}টি ছবি)
+                সকল ফটো গ্যালারি ({galleryImages.length}টি ছবি)
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bengali">
                 যেকোনো ছবিতে ক্লিক করলে বড় পপআপে দেখতে এবং তীর চিহ্ন দিয়ে পরিবর্তন করতে পারবেন।
@@ -71,7 +119,7 @@ export default function GalleryPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {ALL_GALLERY_IMAGES.map((photo, idx) => (
+          {galleryImages.map((photo, idx) => (
             <button
               key={photo.id}
               type="button"
@@ -91,7 +139,7 @@ export default function GalleryPage() {
       </main>
 
       <GalleryLightbox
-        images={ALL_GALLERY_IMAGES}
+        images={galleryImages}
         activeIndex={lightboxIndex}
         onClose={() => setLightboxIndex(null)}
         onChangeIndex={setLightboxIndex}

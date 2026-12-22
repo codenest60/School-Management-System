@@ -87,9 +87,9 @@ export default function AdminSettingsTab({
     <div className="max-w-2xl space-y-6">
       <form
         onSubmit={handleSaveSettings}
-        className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-gray-100 dark:border-slate-800 shadow-sm space-y-4"
+        className="bg-[#f2f7fb] dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-[#bfd6e8] dark:border-slate-800 shadow-[0_2px_6px_rgba(12,74,110,0.06)] space-y-4"
       >
-        <h3 className="font-bold text-gray-800 dark:text-slate-100 text-sm sm:text-base">
+        <h3 className="font-bold text-[#0f2942] dark:text-slate-100 text-sm sm:text-base">
           School Institutional Information
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-xs sm:text-sm">
@@ -153,16 +153,25 @@ export default function AdminSettingsTab({
             />
           </div>
           <div>
-            <label className="text-gray-500 text-xs block mb-1">Emergency Helpline Mobile</label>
+            <label className="text-[#3f627e] text-xs font-semibold block mb-1">Emergency Helpline Mobile</label>
             <input
               value={form.emergencyPhone || ''}
               onChange={e => setForm({ ...form, emergencyPhone: e.target.value })}
               placeholder="+880 1711-234567"
-              className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none font-mono"
+              className="w-full border border-[#b9d3e7] dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-[#0284c7]/40 font-mono"
             />
           </div>
           <div>
-            <label className="text-gray-500 text-xs flex items-center justify-between gap-2 mb-1">
+            <label className="text-[#3f627e] text-xs font-semibold block mb-1 font-bengali">Accounts Phone (হিসাব বিভাগ)</label>
+            <input
+              value={form.accountsPhone || ''}
+              onChange={e => setForm({ ...form, accountsPhone: e.target.value })}
+              placeholder="+880 1819-876543"
+              className="w-full border border-[#b9d3e7] dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-[#0284c7]/40 font-mono"
+            />
+          </div>
+          <div>
+            <label className="text-[#3f627e] text-xs font-semibold flex items-center justify-between gap-2 mb-1">
               <span>bKash Number</span>
               <span className="text-[10px] font-bold text-[#E2136E] dark:text-pink-400">
                 Super Admin Approved
@@ -176,21 +185,44 @@ export default function AdminSettingsTab({
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="text-gray-500 text-xs block mb-1">Address</label>
+            <label className="text-[#3f627e] text-xs font-semibold block mb-1">Address (English)</label>
             <input
               value={form.address || ''}
               onChange={e => setForm({ ...form, address: e.target.value })}
-              className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+              className="w-full border border-[#b9d3e7] dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-[#0284c7]/40"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="text-[#3f627e] text-xs font-semibold block mb-1 font-bengali">
+              ক্যাম্পাস ঠিকানা (বাংলা — Homepage Contact Section)
+            </label>
+            <textarea
+              rows={2}
+              value={form.campusAddressBn ?? INITIAL_SCHOOL_SETTINGS.campusAddressBn}
+              onChange={e => setForm({ ...form, campusAddressBn: e.target.value })}
+              placeholder="বর্ণমালা আইডিয়াল স্কুল, মেহেদীবাগ, গঞ্জপাড়া রোড, খাগড়াছড়ি সদর, খাগড়াছড়ি - ৪৪০০, বাংলাদেশ"
+              className="w-full border border-[#b9d3e7] dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-[#0284c7]/40 font-bengali"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="text-[#3f627e] text-xs font-semibold block mb-1 font-bengali">
+              অফিস পরিদর্শনের সময়সূচি (বাংলা — Homepage Contact Section)
+            </label>
+            <input
+              value={form.officeHoursBn ?? INITIAL_SCHOOL_SETTINGS.officeHoursBn}
+              onChange={e => setForm({ ...form, officeHoursBn: e.target.value })}
+              placeholder="রবিবার থেকে বৃহস্পতিবার: সকাল ০৮:৩০ - বিকাল ০৩:৩০ (শুক্রবার ও সরকারি ছুটির দিন বন্ধ)"
+              className="w-full border border-[#b9d3e7] dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-[#0284c7]/40 font-bengali"
             />
           </div>
         </div>
-        <p className="text-[11px] text-indigo-600 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/60 px-3 py-2 rounded-xl">
-          Phone numbers, email, EIIN, and school code saved here update the public Homepage Top Bar, Helpline Box, Contact Section, and Footer automatically.
+        <p className="text-[11px] text-[#0c4a6e] dark:text-sky-300 bg-[#d8e8f4]/70 dark:bg-sky-950/30 border border-[#b2d2e9] dark:border-sky-900/60 px-3 py-2 rounded-xl">
+          Phone numbers, accounts helpline, campus address, office hours, email, EIIN, and school code saved here update the public Homepage Top Bar, Helpline Box, Contact Section, and Footer automatically.
         </p>
         <button
           type="submit"
           disabled={savingSettings}
-          className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow"
+          className="bg-[#0369a1] hover:bg-[#075985] disabled:opacity-60 text-white px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition"
         >
           {savingSettings ? 'Saving to MongoDB...' : 'Save Settings'}
         </button>

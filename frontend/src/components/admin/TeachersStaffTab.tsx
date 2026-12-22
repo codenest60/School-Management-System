@@ -351,10 +351,18 @@ export default function TeachersStaffTab({
                 <div className="space-y-3">
                   <div className="flex items-start gap-3">
                     <div
-                      className="w-12 h-12 rounded-2xl flex items-center justify-center text-white font-bold shrink-0"
-                      style={{ background: m.avatarBg || '#4f46e5' }}
+                      className="w-12 h-12 rounded-2xl overflow-hidden flex items-center justify-center text-white font-bold shrink-0"
+                      style={!m.photoUrl ? { background: m.avatarBg || '#4f46e5' } : undefined}
                     >
-                      {m.name?.replace(/^(Mr\.|Ms\.|Md\.)\s*/i, '').slice(0, 2).toUpperCase()}
+                      {m.photoUrl ? (
+                        <img
+                          src={m.photoUrl}
+                          alt={m.name}
+                          className="w-full h-full object-cover object-top"
+                        />
+                      ) : (
+                        m.name?.replace(/^(Mr\.|Ms\.|Md\.)\s*/i, '').slice(0, 2).toUpperCase()
+                      )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">

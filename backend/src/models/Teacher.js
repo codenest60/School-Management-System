@@ -11,6 +11,8 @@ const teacherSchema = new mongoose.Schema({
   qualification: { type: String },
   status: { type: String, default: 'Active' },
   avatarBg: { type: String, default: '#4f46e5' },
+  photoUrl: { type: String, default: '' },
+  photoPublicId: { type: String, default: '' },
   salary: { type: Number, default: 45000 },
   joiningDate: { type: String },
   subjects: [{ type: String }]

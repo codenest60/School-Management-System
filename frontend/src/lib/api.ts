@@ -484,6 +484,8 @@ export const INITIAL_SCHOOL_SETTINGS = {
   schoolCode: "0",
   academicYear: "2026",
   address: "Mehedibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400",
+  campusAddressBn: "বর্ণমালা আইডিয়াল স্কুল, মেহেদীবাগ, গঞ্জপাড়া রোড, খাগড়াছড়ি সদর, খাগড়াছড়ি - ৪৪০০, বাংলাদেশ",
+  officeHoursBn: "রবিবার থেকে বৃহস্পতিবার: সকাল ০৮:৩০ - বিকাল ০৩:৩০ (শুক্রবার ও সরকারি ছুটির দিন বন্ধ)",
   phone: "+880 2-9876543",
   emergencyPhone: "+880 1711-234567",
   accountsPhone: "+880 1819-876543",
@@ -623,6 +625,7 @@ export const api = {
     }),
 
   // Teachers
+  getPublicTeachersSecure: () => apiSecureRequest<PublicTeacher[]>('/teachers/public'),
   getTeachers: () => apiFetch('/teachers', INITIAL_TEACHERS),
   getTeachersSecure: () => apiSecureRequest<any[]>('/teachers'),
   createTeacher: (teacher: any) => apiFetch('/teachers', teacher, { method: 'POST', body: JSON.stringify(teacher) }),
@@ -844,4 +847,75 @@ export const api = {
     apiSecureRequest<any>(`/users/${encodeURIComponent(id)}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
   deleteUserSecure: (id: string) => apiSecureRequest<any>(`/users/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   getUserAuditLogsSecure: () => apiSecureRequest<any[]>('/users/audit-logs'),
+
+  // Cloudinary Media Management
+  getMediaStatusSecure: () =>
+    apiSecureRequest<{ configured: boolean; cloudName: string; folders: Record<string, string> }>('/media/status'),
+  getMediaSignatureSecure: (category: 'banner' | 'gallery' | 'committee' | 'teacher') =>
+    apiSecureRequest<{
+      cloudName: string;
+      apiKey: string;
+      timestamp: number;
+      folder: string;
+      signature: string;
+      uploadUrl: string;
+    }>('/media/signature', { method: 'POST', body: JSON.stringify({ category }) }),
+  getMediaSecure: (category?: 'banner' | 'gallery' | 'committee' | 'teacher') =>
+    apiSecureRequest<MediaItem[]>(`/media${category ? `?category=${encodeURIComponent(category)}` : ''}`),
+  createMediaSecure: (payload: {
+    category: 'banner' | 'gallery' | 'committee' | 'teacher';
+    url: string;
+    publicId: string;
+    title?: string;
+    subtitle?: string;
+    order?: number;
+    width?: number;
+    height?: number;
+    bytes?: number;
+    format?: string;
+    teacherId?: string;
+  }) => apiSecureRequest<MediaItem>('/media', { method: 'POST', body: JSON.stringify(payload) }),
+  updateMediaSecure: (
+    id: string,
+    payload: Partial<{
+      title: string;
+      subtitle: string;
+      order: number;
+      url: string;
+      publicId: string;
+      width: number;
+      height: number;
+      bytes: number;
+      format: string;
+    }>
+  ) => apiSecureRequest<MediaItem>(`/media/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  reorderMediaSecure: (items: { id: string; order: number }[]) =>
+    apiSecureRequest<any>('/media/reorder', { method: 'PUT', body: JSON.stringify({ items }) }),
+  deleteMediaSecure: (id: string) =>
+    apiSecureRequest<any>(`/media/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
+
+export interface PublicTeacher {
+  id: string;
+  name: string;
+  designation: string;
+  photoUrl?: string;
+  avatarBg?: string;
+}
+
+export interface MediaItem {
+  id: string;
+  category: 'banner' | 'gallery' | 'committee' | 'teacher';
+  title: string;
+  subtitle: string;
+  url: string;
+  publicId: string;
+  width?: number;
+  height?: number;
+  bytes?: number;
+  format?: string;
+  order: number;
+  teacherId?: string;
+  uploadedBy?: string;
+  createdAt?: string;
+}

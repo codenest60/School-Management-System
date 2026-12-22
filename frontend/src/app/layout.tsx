@@ -18,7 +18,13 @@ export const metadata: Metadata = {
     template: `%s | ${SCHOOL_NAME_EN}`,
   },
   description: DEFAULT_DESCRIPTION,
-  applicationName: SCHOOL_NAME_EN,
+  applicationName: 'Bornomala',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    title: 'Bornomala',
+    statusBarStyle: 'default',
+  },
   keywords: BASE_SEO_KEYWORDS,
   authors: [{ name: SCHOOL_NAME_EN }],
   creator: SCHOOL_NAME_EN,
@@ -62,8 +68,12 @@ export const metadata: Metadata = {
     images: ['/school_logo.jpeg'],
   },
   icons: {
-    icon: '/school_logo.jpeg',
-    apple: '/school_logo.jpeg',
+    icon: [
+      { url: '/school_logo.jpeg', type: 'image/jpeg' },
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: '/icon-192.png',
   },
 };
 

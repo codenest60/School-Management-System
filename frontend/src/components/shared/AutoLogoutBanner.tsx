@@ -108,6 +108,14 @@ export default function AutoLogoutBanner({
     return () => clearInterval(timer);
   }, [activeSession, performLogout]);
 
+  useEffect(() => {
+    if (!logoutNotice) return;
+    const timer = setTimeout(() => {
+      setLogoutNotice(null);
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [logoutNotice]);
+
   if (!activeSession && !logoutNotice) return null;
 
   const mins = Math.floor(secondsLeft / 60);
