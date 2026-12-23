@@ -26,8 +26,7 @@ export function resolveAccountOfficer(
   session: { name?: string; email?: string; role?: string } | null
 ): AccountOfficerProfile {
   const rawName = String(session?.name || '').trim();
-  const isGenericRoleName = !rawName || rawName === 'Accountant' || rawName === 'Accounts';
-  const name = isGenericRoleName ? 'Mr. Akram Khan' : rawName;
+  const name = rawName || 'Accountant';
   const initials =
     name
       .replace(/^(mr\.|mrs\.|ms\.|md\.|dr\.)\s+/i, '')

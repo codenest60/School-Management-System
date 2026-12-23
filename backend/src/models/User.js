@@ -11,6 +11,7 @@ const userSchema = new mongoose.Schema({
   id: { type: String, trim: true, index: true },
   userId: { type: String, trim: true, unique: true, sparse: true },
   teacherId: { type: String, trim: true, sparse: true, index: true },
+  staffId: { type: String, trim: true, sparse: true, index: true },
   name: { type: String, required: true, trim: true },
   email: { type: String, unique: true, sparse: true, lowercase: true, trim: true },
   phone: { type: String, trim: true, sparse: true, index: true },
@@ -45,6 +46,7 @@ userSchema.pre('save', async function() {
   if (typeof this.userId === 'string' && !this.userId.trim()) this.userId = undefined;
   if (typeof this.phone === 'string' && !this.phone.trim()) this.phone = undefined;
   if (typeof this.teacherId === 'string' && !this.teacherId.trim()) this.teacherId = undefined;
+  if (typeof this.staffId === 'string' && !this.staffId.trim()) this.staffId = undefined;
 
   if (!this.isModified('password')) return;
   if (!isBcryptHash(this.password)) {

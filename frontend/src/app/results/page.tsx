@@ -7,6 +7,7 @@ import {
   XCircle, FileText, GraduationCap
 } from 'lucide-react';
 import { api, getClassDisplayName, INITIAL_CLASSES } from '@/lib/api';
+import { useInstitutionBranding } from '@/lib/useInstitutionBranding';
 import {
   evaluateSubjectGrade,
   matchesExamName,
@@ -22,6 +23,7 @@ function normalizeRoll(val: string | number | undefined): string {
 const DEFAULT_EXAM_OPTIONS = SCHOOL_EXAMS.map(e => e.examType);
 
 export default function PublicResultsPage() {
+  const { schoolName, bengaliName, schoolLogoUrl } = useInstitutionBranding();
   const [classes, setClasses] = useState<any[]>(INITIAL_CLASSES);
   const [students, setStudents] = useState<any[]>([]);
   const [teacherMarksStore, setTeacherMarksStore] = useState<Record<string, any>>({});
@@ -268,13 +270,13 @@ export default function PublicResultsPage() {
       <header className="relative z-20 bg-gradient-to-r from-emerald-950 via-emerald-800 to-teal-700 text-white py-3.5 px-4 sm:px-6 shadow-md print:hidden">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-3">
-            <img src="/school_logo.jpeg" alt="Logo" className="w-10 h-10 object-contain bg-white rounded-full p-0.5 shadow" />
+            <img src={schoolLogoUrl} alt={`${schoolName} Logo`} className="w-10 h-10 object-contain bg-white rounded-full p-0.5 shadow" />
             <div>
               <h1 className="text-base sm:text-lg font-extrabold font-bengali leading-tight">
-                বর্ণমালা আইডিয়াল স্কুল &bull; পরীক্ষার ফলাফল
+                {bengaliName} &bull; পরীক্ষার ফলাফল
               </h1>
               <p className="text-[11px] text-emerald-100">
-                Bornomala Ideal School &bull; Online Result &amp; Marksheet Portal
+                {schoolName} &bull; Online Result &amp; Marksheet Portal
               </p>
             </div>
           </Link>
@@ -444,10 +446,10 @@ export default function PublicResultsPage() {
               {/* School Header */}
               <div className="text-center border-b-2 border-emerald-700 dark:border-slate-700 pb-5 space-y-1.5">
                 <div className="flex items-center justify-center gap-3">
-                  <img src="/school_logo.jpeg" alt="Logo" className="w-12 h-12 rounded-full object-contain bg-white p-0.5" />
+                  <img src={schoolLogoUrl} alt={`${schoolName} Logo`} className="w-12 h-12 rounded-full object-contain bg-white p-0.5" />
                   <div className="text-left">
                     <h3 className="text-xl sm:text-2xl font-black text-emerald-900 dark:text-white font-bengali print:text-emerald-900">
-                      বর্ণমালা আইডিয়াল স্কুল (Bornomala Ideal School)
+                      {bengaliName} ({schoolName})
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       Mehedibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400 &bull; EIIN: 0 &bull; Code: 0

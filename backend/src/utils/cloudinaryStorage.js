@@ -4,7 +4,8 @@ const MEDIA_FOLDER_MAP = {
   banner: 'bornomala/banner',
   gallery: 'bornomala/gallery',
   committee: 'bornomala/committee',
-  teacher: 'bornomala/teachers'
+  teacher: 'bornomala/teachers',
+  logo: 'bornomala/logos'
 };
 
 function getCloudinaryConfig() {

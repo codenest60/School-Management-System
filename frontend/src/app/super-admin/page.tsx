@@ -50,7 +50,21 @@ function matchTeacherProfile(user: any, teacher: any): boolean {
   return Boolean(uNorm && tNorm && uNorm === tNorm);
 }
 
-const SUPER_ADMIN_VIEWS = ['all', 'teachers', 'admin', 'root', 'audit'] as const;
+function matchStaffProfile(user: any, member: any): boolean {
+  if (!user || !member) return false;
+  if (user.staffId && member.id && user.staffId === member.id) return true;
+  if (user.email && member.email && user.email.toLowerCase() === member.email.toLowerCase()) return true;
+  const uNorm = normalizePersonName(user.name);
+  const sNorm = normalizePersonName(member.name);
+  return Boolean(uNorm && sNorm && uNorm === sNorm);
+}
+
+function isAccountAssistantRole(member: any): boolean {
+  const desig = String(member?.designation || '').trim();
+  return /account\s*assistant/i.test(desig);
+}
+
+const SUPER_ADMIN_VIEWS = ['all', 'teachers', 'accountants', 'admins', 'root', 'audit'] as const;
 type SuperAdminView = (typeof SUPER_ADMIN_VIEWS)[number];
 
 export default function SuperAdminPortalPage() {
@@ -63,6 +77,7 @@ export default function SuperAdminPortalPage() {
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [users, setUsers] = useState<any[]>([]);
   const [teachers, setTeachers] = useState<any[]>([]);
+  const [staff, setStaff] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [schoolSettings, setSchoolSettings] = useState<any>(null);
   const [processingBkash, setProcessingBkash] = useState(false);
@@ -84,10 +99,17 @@ export default function SuperAdminPortalPage() {
   const [newTeacherPassword, setNewTeacherPassword] = useState('');
   const [showNewTeacherPass, setShowNewTeacherPass] = useState(false);
 
+  const [isAddAccountantOpen, setIsAddAccountantOpen] = useState(false);
+  const [accountantSearch, setAccountantSearch] = useState('');
+  const [selectedUnassignedAccountant, setSelectedUnassignedAccountant] = useState<any | null>(null);
+  const [newAccountantId, setNewAccountantId] = useState('');
+  const [newAccountantPassword, setNewAccountantPassword] = useState('');
+  const [showNewAccountantPass, setShowNewAccountantPass] = useState(false);
+
   const [isAddStaffOpen, setIsAddStaffOpen] = useState(false);
   const [newStaffForm, setNewStaffForm] = useState({
     name: '',
-    role: 'Admin' as 'Admin' | 'Accountant',
+    role: 'Admin' as 'Admin',
     department: '',
     userId: '',
     password: ''
@@ -121,9 +143,10 @@ export default function SuperAdminPortalPage() {
   }, []);
 
   const loadPortalData = useCallback(async () => {
-    const [usersRes, teachersRes, logsRes, settingsRes] = await Promise.all([
+    const [usersRes, teachersRes, staffRes, logsRes, settingsRes] = await Promise.all([
       api.getUsersSecure(),
       api.getTeachersSecure(),
+      api.getStaffSecure(),
       api.getUserAuditLogsSecure(),
       api.getSettingsSecure()
     ]);
@@ -140,6 +163,9 @@ export default function SuperAdminPortalPage() {
     }
     if (teachersRes.ok && Array.isArray(teachersRes.data)) {
       setTeachers(teachersRes.data);
+    }
+    if (staffRes.ok && Array.isArray(staffRes.data)) {
+      setStaff(staffRes.data);
     }
     if (logsRes.ok && Array.isArray(logsRes.data)) {
       setAuditLogs(logsRes.data);
@@ -251,10 +277,8 @@ export default function SuperAdminPortalPage() {
   };
 
   const teacherUsers = useMemo(() => users.filter(u => u.role === 'Teacher'), [users]);
-  const adminStaffUsers = useMemo(
-    () => users.filter(u => ['Admin', 'Accountant'].includes(u.role)),
-    [users]
-  );
+  const accountantUsers = useMemo(() => users.filter(u => u.role === 'Accountant'), [users]);
+  const adminUsers = useMemo(() => users.filter(u => u.role === 'Admin'), [users]);
   const superAdminUsers = useMemo(() => users.filter(u => u.role === 'SuperAdmin'), [users]);
 
   const unassignedTeachers = useMemo(() => {
@@ -271,6 +295,26 @@ export default function SuperAdminPortalPage() {
         t.id?.toLowerCase().includes(q)
     );
   }, [unassignedTeachers, teacherSearch]);
+
+  const accountAssistantStaff = useMemo(
+    () => staff.filter(isAccountAssistantRole),
+    [staff]
+  );
+
+  const unassignedAccountAssistants = useMemo(() => {
+    return accountAssistantStaff.filter(m => !accountantUsers.some(u => matchStaffProfile(u, m)));
+  }, [accountAssistantStaff, accountantUsers]);
+
+  const filteredUnassignedAccountants = useMemo(() => {
+    const q = accountantSearch.trim().toLowerCase();
+    if (!q) return unassignedAccountAssistants;
+    return unassignedAccountAssistants.filter(
+      m =>
+        m.name?.toLowerCase().includes(q) ||
+        m.designation?.toLowerCase().includes(q) ||
+        m.id?.toLowerCase().includes(q)
+    );
+  }, [unassignedAccountAssistants, accountantSearch]);
 
   const updateDraft = (key: string, field: keyof UserDraft, value: string) => {
     setDrafts(prev => ({
@@ -430,6 +474,53 @@ export default function SuperAdminPortalPage() {
     }
   };
 
+  const handleAssignAccountantCredentials = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setModalError(null);
+    if (!selectedUnassignedAccountant) {
+      setModalError('Please select an Account Assistant first.');
+      return;
+    }
+    const cleanId = newAccountantId.trim();
+    if (!cleanId || newAccountantPassword.length < 4) {
+      setModalError('Please enter a valid Login ID and a password (min 4 characters).');
+      return;
+    }
+
+    setIsCreating(true);
+    try {
+      const res = await api.createUserSecure({
+        staffId: selectedUnassignedAccountant.id,
+        name: selectedUnassignedAccountant.name,
+        userId: cleanId,
+        email: cleanId.includes('@') ? cleanId.toLowerCase() : undefined,
+        password: newAccountantPassword,
+        role: 'Accountant',
+        department: selectedUnassignedAccountant.designation || 'Finance & Accounts'
+      });
+
+      if (!res.ok) {
+        const msg =
+          res.status === 401
+            ? 'Session expired or unauthorized. Please log out and sign in as Super Admin again.'
+            : res.message || 'Could not assign Accountant credentials.';
+        setModalError(msg);
+        showToast('error', msg);
+        return;
+      }
+
+      setModalError(null);
+      setIsAddAccountantOpen(false);
+      setSelectedUnassignedAccountant(null);
+      setNewAccountantId('');
+      setNewAccountantPassword('');
+      await loadPortalData();
+      showToast('success', `Accountant login created for ${selectedUnassignedAccountant.name} (ID: ${cleanId}).`);
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
   const handleCreateAdminStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     setModalError(null);
@@ -444,8 +535,8 @@ export default function SuperAdminPortalPage() {
     try {
       const res = await api.createUserSecure({
         name: cleanName,
-        role: newStaffForm.role,
-        department: newStaffForm.department.trim() || newStaffForm.role,
+        role: 'Admin',
+        department: newStaffForm.department.trim() || 'Administration',
         userId: cleanId,
         email: cleanId.includes('@') ? cleanId.toLowerCase() : undefined,
         password: newStaffForm.password
@@ -455,7 +546,7 @@ export default function SuperAdminPortalPage() {
         const msg =
           res.status === 401
             ? 'Session expired or unauthorized. Please log out and sign in as Super Admin again.'
-            : res.message || 'Failed to create account.';
+            : res.message || 'Failed to create Admin account.';
         setModalError(msg);
         showToast('error', msg);
         return;
@@ -465,7 +556,7 @@ export default function SuperAdminPortalPage() {
       setIsAddStaffOpen(false);
       setNewStaffForm({ name: '', role: 'Admin', department: '', userId: '', password: '' });
       await loadPortalData();
-      showToast('success', `Created ${newStaffForm.role} account for ${cleanName} (ID: ${cleanId}).`);
+      showToast('success', `Created Admin account for ${cleanName} (ID: ${cleanId}).`);
     } finally {
       setIsCreating(false);
     }
@@ -548,8 +639,9 @@ export default function SuperAdminPortalPage() {
           {[
             { id: 'all', label: 'All User Management', icon: Users },
             { id: 'teachers', label: `i. Teachers (${teacherUsers.length})`, icon: GraduationCap },
-            { id: 'admin', label: `ii. Admin & Accountant (${adminStaffUsers.length})`, icon: Briefcase },
-            { id: 'root', label: 'iii. Super Admin', icon: KeyRound },
+            { id: 'accountants', label: `ii. Accountants (${accountantUsers.length})`, icon: Briefcase },
+            { id: 'admins', label: `iii. Admins (${adminUsers.length})`, icon: ShieldAlert },
+            { id: 'root', label: 'iv. Super Admin', icon: KeyRound },
             { id: 'audit', label: `Audit Logs (${auditLogs.length})`, icon: History }
           ].map(tab => {
             const Icon = tab.icon;
@@ -689,19 +781,19 @@ export default function SuperAdminPortalPage() {
             <p className="text-[11px] text-slate-500 mt-1">{unassignedTeachers.length} awaiting setup</p>
           </div>
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
-            <p className="text-xs font-bold text-slate-500 uppercase">Admin &amp; Accountant</p>
-            <p className="text-2xl font-black text-teal-600 dark:text-teal-400 mt-1">{adminStaffUsers.length}</p>
-            <p className="text-[11px] text-slate-500 mt-1">Centralized portal access</p>
+            <p className="text-xs font-bold text-slate-500 uppercase">Accountant Credentials</p>
+            <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">{accountantUsers.length}</p>
+            <p className="text-[11px] text-slate-500 mt-1">{unassignedAccountAssistants.length} Account Assistants waiting</p>
+          </div>
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+            <p className="text-xs font-bold text-slate-500 uppercase">Admin Accounts</p>
+            <p className="text-2xl font-black text-teal-600 dark:text-teal-400 mt-1">{adminUsers.length}</p>
+            <p className="text-[11px] text-slate-500 mt-1">{superAdminUsers.length} Root &bull; {auditLogs.length} audits</p>
           </div>
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
             <p className="text-xs font-bold text-slate-500 uppercase">Root Accounts</p>
             <p className="text-2xl font-black text-rose-600 dark:text-rose-400 mt-1">{superAdminUsers.length}</p>
             <p className="text-[11px] text-slate-500 mt-1">Protected from deletion</p>
-          </div>
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
-            <p className="text-xs font-bold text-slate-500 uppercase">Credential Audits</p>
-            <p className="text-2xl font-black text-slate-800 dark:text-slate-100 mt-1">{auditLogs.length}</p>
-            <p className="text-[11px] text-slate-500 mt-1">Recorded security events</p>
           </div>
         </div>
 
@@ -880,21 +972,194 @@ export default function SuperAdminPortalPage() {
         )}
 
         {/* ════════════════════════════════════════════════════════════════════
-            ii. ADMIN, ACCOUNTANT & STAFF SECTION
+            ii. ACCOUNTANT CREDENTIAL MANAGEMENT (Picked from Account Assistants)
         ════════════════════════════════════════════════════════════════════ */}
-        {(activeView === 'all' || activeView === 'admin') && (
+        {(activeView === 'all' || activeView === 'accountants') && (
           <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-teal-50/60 dark:bg-teal-950/20">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-emerald-50/70 dark:bg-emerald-950/20">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
                   <Briefcase className="w-5 h-5" />
                 </div>
                 <div>
                   <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
-                    ii. Admin &amp; Accountant Accounts
+                    ii. Accountant Credential Management
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Manage names, flexible IDs (email, phone, or any code), roles, and visible/editable passwords.
+                    Assign Accountant login credentials to staff marked as <strong>Account Assistant</strong> by Admin.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setModalError(null);
+                  setSelectedUnassignedAccountant(null);
+                  setAccountantSearch('');
+                  setNewAccountantId('');
+                  setNewAccountantPassword('');
+                  setShowNewAccountantPass(false);
+                  setIsAddAccountantOpen(true);
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>Add Accountant</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-white/25 text-[10px] font-black">
+                  {unassignedAccountAssistants.length}
+                </span>
+              </button>
+            </div>
+
+            <div className="responsive-table-wrap">
+              <table className="w-full text-left border-collapse text-xs sm:text-sm min-w-[780px]">
+                <thead>
+                  <tr className="bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider">
+                    <th scope="col" className="py-3 px-4 font-bold">Accountant Name (Click for Info)</th>
+                    <th scope="col" className="py-3 px-4 font-bold">Status</th>
+                    <th scope="col" className="py-3 px-4 font-bold">Login ID (Set Box)</th>
+                    <th scope="col" className="py-3 px-4 font-bold">Password (Set Box)</th>
+                    <th scope="col" className="py-3 px-4 font-bold text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {accountantUsers.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-10 text-center text-xs text-slate-500">
+                        No accountants have login credentials assigned yet. Click <strong>Add Accountant</strong> above to select an Account Assistant.
+                      </td>
+                    </tr>
+                  ) : (
+                    accountantUsers.map(u => {
+                      const key = getRowKey(u);
+                      const draft = drafts[key] || { userId: '', password: '', role: 'Accountant', name: u.name, department: '' };
+                      const isVis = Boolean(visiblePasswords[key]);
+                      const isSuspended = u.status === 'Suspended';
+                      const matchedStaff = staff.find(m => matchStaffProfile(u, m)) || null;
+                      const initials = String(u.name || 'AC')
+                        .replace(/^(mr\.|mrs\.|ms\.|md\.|dr\.)\s+/i, '')
+                        .split(/\s+/)
+                        .filter(Boolean)
+                        .slice(0, 2)
+                        .map(w => w[0]?.toUpperCase())
+                        .join('') || 'AC';
+
+                      return (
+                        <tr key={key} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition-colors">
+                          <td className="py-3.5 px-4">
+                            <button
+                              type="button"
+                              onClick={() => setTeacherInfoPopup({ user: u, profile: matchedStaff })}
+                              className="flex items-center gap-3 text-left group"
+                            >
+                              <div className="w-9 h-9 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-bold text-xs flex items-center justify-center shrink-0">
+                                {initials}
+                              </div>
+                              <div>
+                                <p className="font-bold text-emerald-700 dark:text-emerald-300 group-hover:underline">
+                                  {u.name}
+                                </p>
+                                <p className="text-[11px] text-slate-500">
+                                  {matchedStaff?.designation || u.department || 'Finance & Accounts'}
+                                </p>
+                              </div>
+                            </button>
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(u)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                                isSuspended
+                                  ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                                  : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                              }`}
+                            >
+                              {isSuspended ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                              <span>{isSuspended ? 'Suspended' : 'Active'}</span>
+                            </button>
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            <input
+                              type="text"
+                              value={draft.userId}
+                              onChange={e => updateDraft(key, 'userId', e.target.value)}
+                              aria-label={`ID for ${u.name}`}
+                              placeholder="Email, Phone, or Any ID"
+                              className="w-full min-w-[180px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            />
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            <div className="relative min-w-[180px]">
+                              <input
+                                type={isVis ? 'text' : 'password'}
+                                value={draft.password}
+                                onChange={e => updateDraft(key, 'password', e.target.value)}
+                                aria-label={`Password for ${u.name}`}
+                                className="w-full pl-3 pr-9 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => togglePasswordVisibility(key)}
+                                aria-label={isVis ? 'Hide password' : 'Show password'}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1"
+                              >
+                                {isVis ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                              </button>
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                disabled={savingKey === key}
+                                onClick={() => handleSaveCredentials(u)}
+                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold transition shadow-sm"
+                              >
+                                <Save className="w-3.5 h-3.5" />
+                                <span>{savingKey === key ? 'Saving...' : 'Save'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDelete({ open: true, user: u })}
+                                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold transition"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Delete</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
+        {/* ════════════════════════════════════════════════════════════════════
+            iii. ADMIN ACCOUNTS SECTION (Created directly by Super Admin)
+        ════════════════════════════════════════════════════════════════════ */}
+        {(activeView === 'all' || activeView === 'admins') && (
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-teal-50/60 dark:bg-teal-950/20">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0">
+                  <ShieldAlert className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+                    iii. Admin Accounts
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Admin accounts are created and managed directly by Super Admin.
                   </p>
                 </div>
               </div>
@@ -910,7 +1175,7 @@ export default function SuperAdminPortalPage() {
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm transition"
               >
                 <UserPlus className="w-4 h-4" />
-                <span>Add Admin / Accountant</span>
+                <span>Add Admin</span>
               </button>
             </div>
 
@@ -919,119 +1184,117 @@ export default function SuperAdminPortalPage() {
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider">
                     <th scope="col" className="py-3 px-4 font-bold">Name &amp; Department</th>
-                    <th scope="col" className="py-3 px-4 font-bold">Role &amp; Status</th>
+                    <th scope="col" className="py-3 px-4 font-bold">Status</th>
                     <th scope="col" className="py-3 px-4 font-bold">ID (Email, Phone or Any)</th>
                     <th scope="col" className="py-3 px-4 font-bold">Password (Visible Button)</th>
                     <th scope="col" className="py-3 px-4 font-bold text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {adminStaffUsers.map(u => {
-                    const key = getRowKey(u);
-                    const draft = drafts[key] || { userId: '', password: '', role: u.role, name: u.name, department: '' };
-                    const isVis = Boolean(visiblePasswords[key]);
-                    const isSuspended = u.status === 'Suspended';
+                  {adminUsers.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-10 text-center text-xs text-slate-500">
+                        No Admin accounts yet. Click <strong>Add Admin</strong> above to create one.
+                      </td>
+                    </tr>
+                  ) : (
+                    adminUsers.map(u => {
+                      const key = getRowKey(u);
+                      const draft = drafts[key] || { userId: '', password: '', role: 'Admin', name: u.name, department: '' };
+                      const isVis = Boolean(visiblePasswords[key]);
+                      const isSuspended = u.status === 'Suspended';
 
-                    return (
-                      <tr key={key} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition-colors">
-                        <td className="py-3.5 px-4">
-                          <input
-                            type="text"
-                            value={draft.name}
-                            onChange={e => updateDraft(key, 'name', e.target.value)}
-                            aria-label={`Name for ${u.name}`}
-                            className="w-full min-w-[180px] px-2.5 py-1.5 rounded-lg border border-transparent hover:border-slate-200 focus:border-teal-500 bg-transparent focus:bg-white dark:focus:bg-slate-800 font-bold text-slate-900 dark:text-white focus:outline-none"
-                          />
-                          <p className="text-[11px] text-slate-500 px-2.5">{u.department || u.role}</p>
-                        </td>
+                      return (
+                        <tr key={key} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition-colors">
+                          <td className="py-3.5 px-4">
+                            <input
+                              type="text"
+                              value={draft.name}
+                              onChange={e => updateDraft(key, 'name', e.target.value)}
+                              aria-label={`Name for ${u.name}`}
+                              className="w-full min-w-[180px] px-2.5 py-1.5 rounded-lg border border-transparent hover:border-slate-200 focus:border-teal-500 bg-transparent focus:bg-white dark:focus:bg-slate-800 font-bold text-slate-900 dark:text-white focus:outline-none"
+                            />
+                            <p className="text-[11px] text-slate-500 px-2.5">{u.department || 'Administration'}</p>
+                          </td>
 
-                        <td className="py-3.5 px-4">
-                          <div className="flex flex-col gap-1.5 items-start">
-                            <select
-                              value={draft.role}
-                              onChange={e => updateDraft(key, 'role', e.target.value)}
-                              aria-label={`Role for ${u.name}`}
-                              className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
-                            >
-                              <option value="Admin">Admin</option>
-                              <option value="Accountant">Accountant</option>
-                            </select>
+                          <td className="py-3.5 px-4">
                             <button
                               type="button"
                               onClick={() => handleToggleStatus(u)}
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
                                 isSuspended
                                   ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
                                   : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
                               }`}
                             >
-                              {isSuspended ? 'Suspended' : 'Active'}
+                              {isSuspended ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                              <span>{isSuspended ? 'Suspended' : 'Active'}</span>
                             </button>
-                          </div>
-                        </td>
+                          </td>
 
-                        <td className="py-3.5 px-4">
-                          <input
-                            type="text"
-                            value={draft.userId}
-                            onChange={e => updateDraft(key, 'userId', e.target.value)}
-                            aria-label={`ID for ${u.name}`}
-                            placeholder="Email, Phone, or Any ID"
-                            className="w-full min-w-[190px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500"
-                          />
-                          {u.email && u.email !== draft.userId && (
-                            <p className="text-[10px] text-slate-400 mt-1 truncate">
-                              Alias: {u.email}
-                            </p>
-                          )}
-                        </td>
+                          <td className="py-3.5 px-4">
+                            <input
+                              type="text"
+                              value={draft.userId}
+                              onChange={e => updateDraft(key, 'userId', e.target.value)}
+                              aria-label={`ID for ${u.name}`}
+                              placeholder="Email, Phone, or Any ID"
+                              className="w-full min-w-[190px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500"
+                            />
+                            {u.email && u.email !== draft.userId && (
+                              <p className="text-[10px] text-slate-400 mt-1 truncate">
+                                Alias: {u.email}
+                              </p>
+                            )}
+                          </td>
 
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-1.5 min-w-[190px]">
-                            <div className="relative flex-1">
-                              <input
-                                type={isVis ? 'text' : 'password'}
-                                value={draft.password}
-                                onChange={e => updateDraft(key, 'password', e.target.value)}
-                                aria-label={`Password for ${u.name}`}
-                                className="w-full pl-3 pr-9 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-teal-500"
-                              />
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-1.5 min-w-[190px]">
+                              <div className="relative flex-1">
+                                <input
+                                  type={isVis ? 'text' : 'password'}
+                                  value={draft.password}
+                                  onChange={e => updateDraft(key, 'password', e.target.value)}
+                                  aria-label={`Password for ${u.name}`}
+                                  className="w-full pl-3 pr-9 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-teal-500"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => togglePasswordVisibility(key)}
+                                  aria-label={isVis ? 'Hide password' : 'Show password'}
+                                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1"
+                                >
+                                  {isVis ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                                </button>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center justify-end gap-2">
                               <button
                                 type="button"
-                                onClick={() => togglePasswordVisibility(key)}
-                                aria-label={isVis ? 'Hide password' : 'Show password'}
-                                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1"
+                                disabled={savingKey === key}
+                                onClick={() => handleSaveCredentials(u)}
+                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-xs font-bold transition shadow-sm"
                               >
-                                {isVis ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                                <Save className="w-3.5 h-3.5" />
+                                <span>{savingKey === key ? 'Saving...' : 'Save'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDelete({ open: true, user: u })}
+                                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold transition"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Delete</span>
                               </button>
                             </div>
-                          </div>
-                        </td>
-
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              disabled={savingKey === key}
-                              onClick={() => handleSaveCredentials(u)}
-                              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-xs font-bold transition shadow-sm"
-                            >
-                              <Save className="w-3.5 h-3.5" />
-                              <span>{savingKey === key ? 'Saving...' : 'Save'}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDelete({ open: true, user: u })}
-                              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold transition"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>Delete</span>
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
@@ -1039,7 +1302,7 @@ export default function SuperAdminPortalPage() {
         )}
 
         {/* ════════════════════════════════════════════════════════════════════
-            iii. SUPER ADMIN ROOT SECTION
+            iv. SUPER ADMIN ROOT SECTION
         ════════════════════════════════════════════════════════════════════ */}
         {(activeView === 'all' || activeView === 'root') && (
           <section className="bg-gradient-to-br from-slate-900 via-[#1b1631] to-rose-950 text-white rounded-2xl border border-rose-500/40 shadow-xl overflow-hidden">
@@ -1050,7 +1313,7 @@ export default function SuperAdminPortalPage() {
                 </div>
                 <div>
                   <h2 className="text-base sm:text-lg font-extrabold">
-                    iii. Super Admin Root Credentials
+                    iv. Super Admin Root Credentials
                   </h2>
                   <p className="text-xs text-rose-200/80">
                     High-security root access. Updating these rotates your active session JWT immediately and invalidates prior tokens.
@@ -1211,18 +1474,28 @@ export default function SuperAdminPortalPage() {
         open={Boolean(teacherInfoPopup)}
         onClose={() => setTeacherInfoPopup(null)}
         titleId="teacher-info-dialog-title"
-        title={teacherInfoPopup?.profile?.name || teacherInfoPopup?.user?.name || 'Teacher Information'}
-        subtitle={teacherInfoPopup?.profile?.designation || teacherInfoPopup?.user?.department || 'Faculty Profile'}
-        headerClassName="bg-indigo-700 text-white"
+        title={teacherInfoPopup?.profile?.name || teacherInfoPopup?.user?.name || 'Profile Information'}
+        subtitle={
+          teacherInfoPopup?.profile?.designation ||
+          teacherInfoPopup?.user?.department ||
+          (teacherInfoPopup?.user?.role === 'Accountant' ? 'Finance & Accounts Profile' : 'Faculty Profile')
+        }
+        headerClassName={teacherInfoPopup?.user?.role === 'Accountant' ? 'bg-emerald-700 text-white' : 'bg-indigo-700 text-white'}
         allowBackdropClose
       >
         {teacherInfoPopup && (
           <div className="space-y-4 text-xs sm:text-sm">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-                <p className="text-[11px] font-bold text-slate-400 uppercase">Teacher Directory ID</p>
+                <p className="text-[11px] font-bold text-slate-400 uppercase">
+                  {teacherInfoPopup.user?.role === 'Accountant' ? 'Staff Directory ID' : 'Teacher Directory ID'}
+                </p>
                 <p className="font-extrabold text-slate-900 dark:text-white mt-0.5">
-                  {teacherInfoPopup.profile?.id || teacherInfoPopup.user?.teacherId || 'Not Linked'}
+                  {teacherInfoPopup.profile?.id ||
+                    (teacherInfoPopup.user?.role === 'Accountant'
+                      ? teacherInfoPopup.user?.staffId
+                      : teacherInfoPopup.user?.teacherId) ||
+                    'Not Linked'}
                 </p>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
@@ -1464,14 +1737,181 @@ export default function SuperAdminPortalPage() {
       </AppDialog>
 
       {/* ════════════════════════════════════════════════════════════════════
-          MODAL 3: ADD ADMIN / ACCOUNTANT POPUP
+          MODAL 2B: ADD UNASSIGNED ACCOUNT ASSISTANT AS ACCOUNTANT
+      ════════════════════════════════════════════════════════════════════ */}
+      <AppDialog
+        open={isAddAccountantOpen}
+        onClose={() => setIsAddAccountantOpen(false)}
+        titleId="add-accountant-credentials-title"
+        title="Assign Accountant Credentials"
+        subtitle="Showing Admin-assigned Account Assistants who do not yet have Accountant login credentials"
+        maxWidthClass="max-w-2xl"
+        headerClassName="bg-emerald-700 text-white"
+      >
+        <div className="space-y-4 text-xs sm:text-sm">
+          {unassignedAccountAssistants.length === 0 ? (
+            <div className="p-6 text-center rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+              <p className="font-bold text-slate-700 dark:text-slate-200">
+                No unassigned Account Assistants found.
+              </p>
+              <p className="text-xs text-slate-500 mt-1">
+                Go to <strong>Admin Portal &rarr; Teachers &amp; Staff</strong> and add a Staff member with role <strong>Account Assistant</strong>. They will appear here automatically.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                <input
+                  type="text"
+                  value={accountantSearch}
+                  onChange={e => setAccountantSearch(e.target.value)}
+                  placeholder="Search Account Assistants by name or ID..."
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
+                {filteredUnassignedAccountants.map(m => {
+                  const selected = selectedUnassignedAccountant?.id === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        setModalError(null);
+                        setSelectedUnassignedAccountant(m);
+                        setNewAccountantId(`ACC-${String(m.id).replace(/\D+/g, '') || Date.now().toString().slice(-3)}`);
+                        setNewAccountantPassword('');
+                      }}
+                      className={`w-full text-left p-3 rounded-xl border transition flex items-center justify-between gap-3 ${
+                        selected
+                          ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 shadow-sm'
+                          : 'border-slate-200 dark:border-slate-700 hover:border-emerald-300'
+                      }`}
+                    >
+                      <div>
+                        <p className="font-bold text-slate-900 dark:text-white">
+                          {m.name} <span className="text-[11px] font-mono text-emerald-600">({m.id})</span>
+                        </p>
+                        <p className="text-[11px] text-slate-500">{m.designation}{m.phone ? ` • ${m.phone}` : ''}</p>
+                      </div>
+                      <span className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                        selected ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                      }`}>
+                        {selected ? 'Selected' : 'Select'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {selectedUnassignedAccountant && (
+                <form onSubmit={handleAssignAccountantCredentials} className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/30 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
+                      Setting Credentials for: {selectedUnassignedAccountant.name}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedUnassignedAccountant.email && (
+                        <button
+                          type="button"
+                          onClick={() => setNewAccountantId(selectedUnassignedAccountant.email)}
+                          className="text-[10px] px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold hover:border-emerald-500"
+                        >
+                          Use Email
+                        </button>
+                      )}
+                      {selectedUnassignedAccountant.phone && (
+                        <button
+                          type="button"
+                          onClick={() => setNewAccountantId(selectedUnassignedAccountant.phone)}
+                          className="text-[10px] px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold hover:border-emerald-500"
+                        >
+                          Use Phone
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold mb-1">Accountant Login ID</label>
+                      <input
+                        type="text"
+                        required
+                        value={newAccountantId}
+                        onChange={e => setNewAccountantId(e.target.value)}
+                        placeholder="e.g. ACC-001, email, or phone"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold mb-1">Set Password</label>
+                      <div className="relative">
+                        <input
+                          type={showNewAccountantPass ? 'text' : 'password'}
+                          required
+                          minLength={4}
+                          value={newAccountantPassword}
+                          onChange={e => setNewAccountantPassword(e.target.value)}
+                          placeholder="Min 4 characters"
+                          className="w-full pl-3 pr-9 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewAccountantPass(p => !p)}
+                          aria-label={showNewAccountantPass ? 'Hide password' : 'Show password'}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 p-1"
+                        >
+                          {showNewAccountantPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {modalError && (
+                    <div role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-200 text-xs font-bold flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{modalError}</span>
+                    </div>
+                  )}
+
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setModalError(null);
+                        setIsAddAccountantOpen(false);
+                      }}
+                      className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isCreating}
+                      className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow"
+                    >
+                      {isCreating ? 'Creating...' : 'Create Accountant Login'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </>
+          )}
+        </div>
+      </AppDialog>
+
+      {/* ════════════════════════════════════════════════════════════════════
+          MODAL 3: ADD ADMIN POPUP (Created directly by Super Admin)
       ════════════════════════════════════════════════════════════════════ */}
       <AppDialog
         open={isAddStaffOpen}
         onClose={() => setIsAddStaffOpen(false)}
         titleId="add-staff-credentials-title"
-        title="Add Admin or Accountant Account"
-        subtitle="Set login ID (email, phone, or any identifier) and initial password"
+        title="Add Admin Account"
+        subtitle="Create a new Admin login directly from Super Admin console"
         maxWidthClass="max-w-lg"
         headerClassName="bg-teal-700 text-white"
       >
@@ -1488,28 +1928,15 @@ export default function SuperAdminPortalPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold mb-1">Portal Role</label>
-              <select
-                value={newStaffForm.role}
-                onChange={e => setNewStaffForm(p => ({ ...p, role: e.target.value as any }))}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
-              >
-                <option value="Admin">Admin</option>
-                <option value="Accountant">Accountant</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-bold mb-1">Department / Designation</label>
-              <input
-                type="text"
-                value={newStaffForm.department}
-                onChange={e => setNewStaffForm(p => ({ ...p, department: e.target.value }))}
-                placeholder="e.g. Administration"
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-bold mb-1">Department / Designation</label>
+            <input
+              type="text"
+              value={newStaffForm.department}
+              onChange={e => setNewStaffForm(p => ({ ...p, department: e.target.value }))}
+              placeholder="e.g. Administration"
+              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+            />
           </div>
 
           <div>
@@ -1597,6 +2024,11 @@ export default function SuperAdminPortalPage() {
             {confirmDelete.user.role === 'Teacher' && (
               <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs">
                 Note: This deletes only the teacher&apos;s login ID &amp; password. Their faculty profile and class assignments remain intact and will reappear under <strong>Add Teacher</strong>.
+              </div>
+            )}
+            {confirmDelete.user.role === 'Accountant' && (
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs">
+                Note: This deletes only the Accountant login ID &amp; password. If linked to an Account Assistant staff profile, they will reappear under <strong>Add Accountant</strong>.
               </div>
             )}
             <div className="flex justify-end gap-2 pt-2">

@@ -480,6 +480,8 @@ export const INITIAL_EXPENSES = [
 export const INITIAL_SCHOOL_SETTINGS = {
   schoolName: "Bornomala Ideal School",
   bengaliName: "বর্ণমালা আইডিয়াল স্কুল",
+  shomityName: "Bornomala Bohumukhi Shomobay Shomity",
+  shomityNameBn: "বর্ণমালা বহুমুখী সমবায় সমিতি",
   eiin: "0",
   schoolCode: "0",
   academicYear: "2026",
@@ -851,7 +853,7 @@ export const api = {
   // Cloudinary Media Management
   getMediaStatusSecure: () =>
     apiSecureRequest<{ configured: boolean; cloudName: string; folders: Record<string, string> }>('/media/status'),
-  getMediaSignatureSecure: (category: 'banner' | 'gallery' | 'committee' | 'teacher') =>
+  getMediaSignatureSecure: (category: MediaCategory) =>
     apiSecureRequest<{
       cloudName: string;
       apiKey: string;
@@ -860,10 +862,10 @@ export const api = {
       signature: string;
       uploadUrl: string;
     }>('/media/signature', { method: 'POST', body: JSON.stringify({ category }) }),
-  getMediaSecure: (category?: 'banner' | 'gallery' | 'committee' | 'teacher') =>
+  getMediaSecure: (category?: MediaCategory) =>
     apiSecureRequest<MediaItem[]>(`/media${category ? `?category=${encodeURIComponent(category)}` : ''}`),
   createMediaSecure: (payload: {
-    category: 'banner' | 'gallery' | 'committee' | 'teacher';
+    category: MediaCategory;
     url: string;
     publicId: string;
     title?: string;
@@ -903,9 +905,11 @@ export interface PublicTeacher {
   avatarBg?: string;
 }
 
+export type MediaCategory = 'banner' | 'gallery' | 'committee' | 'teacher' | 'logo';
+
 export interface MediaItem {
   id: string;
-  category: 'banner' | 'gallery' | 'committee' | 'teacher';
+  category: MediaCategory;
   title: string;
   subtitle: string;
   url: string;

@@ -7,6 +7,7 @@ import {
   BookOpen, UserCheck, AlertCircle, GraduationCap
 } from 'lucide-react';
 import { api, INITIAL_CLASSES, INITIAL_EXAMS } from '@/lib/api';
+import { useInstitutionBranding } from '@/lib/useInstitutionBranding';
 import FolkSideBorders from '@/components/shared/FolkSideBorders';
 
 const BN_CLASS_LABELS: Record<string, string> = {
@@ -25,6 +26,7 @@ const BN_CLASS_LABELS: Record<string, string> = {
 const BN_WEEKDAYS = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
 
 export default function ExamRoutinePage() {
+  const { schoolName, bengaliName, schoolLogoUrl } = useInstitutionBranding();
   const [classes, setClasses] = useState<any[]>(INITIAL_CLASSES);
   const [exams, setExams] = useState<any[]>(INITIAL_EXAMS);
 
@@ -148,13 +150,13 @@ export default function ExamRoutinePage() {
       <header className="relative z-20 bg-gradient-to-r from-emerald-950 via-emerald-800 to-teal-700 text-white py-3.5 px-4 sm:px-6 shadow-md print:hidden">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-3 group min-w-0">
-            <img src="/school_logo.jpeg" alt="Logo" className="w-10 h-10 object-contain bg-white rounded-full p-0.5 shadow shrink-0" />
+            <img src={schoolLogoUrl} alt={`${schoolName} Logo`} className="w-10 h-10 object-contain bg-white rounded-full p-0.5 shadow shrink-0" />
             <div className="min-w-0">
               <h1 className="text-base sm:text-lg font-extrabold font-bengali leading-tight">
-                বর্ণমালা আইডিয়াল স্কুল &bull; পরীক্ষার রুটিন
+                {bengaliName} &bull; পরীক্ষার রুটিন
               </h1>
               <p className="text-[11px] text-emerald-100">
-                Bornomala Ideal School &bull; Public Examination Schedule Portal
+                {schoolName} &bull; Public Examination Schedule Portal
               </p>
             </div>
           </Link>
@@ -298,10 +300,10 @@ export default function ExamRoutinePage() {
               {/* Official School & Exam Header */}
               <div className="text-center border-b-2 border-emerald-700 dark:border-slate-700 pb-5 space-y-1.5">
                 <div className="flex items-center justify-center gap-3">
-                  <img src="/school_logo.jpeg" alt="Logo" className="w-12 h-12 rounded-full object-contain bg-white p-0.5" />
+                  <img src={schoolLogoUrl} alt={`${schoolName} Logo`} className="w-12 h-12 rounded-full object-contain bg-white p-0.5" />
                   <div className="text-left">
                     <h2 className="text-xl sm:text-2xl font-black text-emerald-900 dark:text-white font-bengali print:text-emerald-900">
-                      বর্ণমালা আইডিয়াল স্কুল (Bornomala Ideal School)
+                      {bengaliName} ({schoolName})
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       Mehedibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400 &bull; EIIN: 0 &bull; Code: 0 &bull; Office of the Controller of Examinations

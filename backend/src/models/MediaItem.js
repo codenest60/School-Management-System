@@ -4,7 +4,7 @@ const mediaItemSchema = new mongoose.Schema({
   id: { type: String, required: true, unique: true },
   category: {
     type: String,
-    enum: ['banner', 'gallery', 'committee', 'teacher'],
+    enum: ['banner', 'gallery', 'committee', 'teacher', 'logo'],
     required: true,
     index: true
   },

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Images, X } from 'lucide-react';
 import { ALL_GALLERY_IMAGES, GalleryPhoto } from '@/lib/galleryData';
 import { api, MediaItem } from '@/lib/api';
+import { useInstitutionBranding } from '@/lib/useInstitutionBranding';
 import FolkSideBorders from '@/components/shared/FolkSideBorders';
 import GalleryLightbox from '@/components/shared/GalleryLightbox';
 
@@ -23,6 +24,7 @@ function toGalleryPhotos(items: MediaItem[]): GalleryPhoto[] {
 }
 
 export default function GalleryPage() {
+  const { schoolName, bengaliName, schoolLogoUrl } = useInstitutionBranding();
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [galleryImages, setGalleryImages] = useState<GalleryPhoto[]>(ALL_GALLERY_IMAGES);
 
@@ -67,16 +69,16 @@ export default function GalleryPage() {
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-3 min-w-0">
             <img
-              src="/school_logo.jpeg"
-              alt="Logo"
+              src={schoolLogoUrl}
+              alt={`${schoolName} Logo`}
               className="w-10 h-10 object-contain bg-white rounded-full p-0.5 shadow shrink-0"
             />
             <div className="min-w-0">
               <h1 className="text-base sm:text-lg font-extrabold font-bengali leading-tight truncate">
-                বর্ণমালা আইডিয়াল স্কুল &bull; ফটো গ্যালারি
+                {bengaliName} &bull; ফটো গ্যালারি
               </h1>
               <p className="text-[11px] text-blue-100 truncate">
-                Bornomala Ideal School &bull; All Campus &amp; Event Photos ({galleryImages.length})
+                {schoolName} &bull; All Campus &amp; Event Photos ({galleryImages.length})
               </p>
             </div>
           </Link>

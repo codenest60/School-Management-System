@@ -10,6 +10,7 @@ import {
   api, INITIAL_CLASSES, INITIAL_ROUTINE,
   buildDefaultRoutineForClass, getClassDisplayName, RoutinePeriod, RoutineSlot
 } from '@/lib/api';
+import { useInstitutionBranding } from '@/lib/useInstitutionBranding';
 import FolkSideBorders from '@/components/shared/FolkSideBorders';
 
 const BN_CLASS_LABELS: Record<string, string> = {
@@ -119,6 +120,7 @@ const TABLE_CSS = `
 `;
 
 export default function ClassRoutinePage() {
+  const { schoolName, bengaliName, schoolLogoUrl } = useInstitutionBranding();
   const [classes, setClasses] = useState<any[]>(INITIAL_CLASSES);
   const [routines, setRoutines] = useState<Record<string, RoutinePeriod[]>>(INITIAL_ROUTINE);
 
@@ -250,13 +252,13 @@ export default function ClassRoutinePage() {
       <header className="relative z-20 bg-gradient-to-r from-emerald-950 via-emerald-800 to-teal-700 text-white py-3.5 px-4 sm:px-6 shadow-md print:hidden">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-3 min-w-0">
-            <img src="/school_logo.jpeg" alt="Bornomala Ideal School Logo" className="w-10 h-10 object-contain bg-white rounded-full p-0.5 shadow shrink-0" />
+            <img src={schoolLogoUrl} alt={`${schoolName} Logo`} className="w-10 h-10 object-contain bg-white rounded-full p-0.5 shadow shrink-0" />
             <div className="min-w-0">
               <h1 className="text-base sm:text-lg font-extrabold font-bengali leading-tight">
-                বর্ণমালা আইডিয়াল স্কুল &bull; ক্লাস রুটিন
+                {bengaliName} &bull; ক্লাস রুটিন
               </h1>
               <p className="text-[11px] text-emerald-100">
-                Bornomala Ideal School &bull; Daily Class Timetable &amp; Print Portal
+                {schoolName} &bull; Daily Class Timetable &amp; Print Portal
               </p>
             </div>
           </Link>
@@ -424,10 +426,10 @@ export default function ClassRoutinePage() {
               {/* Official School Header */}
               <div className="text-center border-b-2 border-emerald-700 dark:border-slate-700 pb-5 space-y-2">
                 <div className="flex items-center justify-center gap-3">
-                  <img src="/school_logo.jpeg" alt="Bornomala Ideal School Logo" className="w-12 h-12 rounded-full object-contain bg-white p-0.5" />
+                  <img src={schoolLogoUrl} alt={`${schoolName} Logo`} className="w-12 h-12 rounded-full object-contain bg-white p-0.5" />
                   <div className="text-left">
                     <h2 className="text-xl sm:text-2xl font-black text-emerald-900 dark:text-white font-bengali print:text-emerald-900">
-                      বর্ণমালা আইডিয়াল স্কুল (Bornomala Ideal School)
+                      {bengaliName} ({schoolName})
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       Mehedibag, Gonjopara Road, Khagrachari Sadar, Khagrachari - 4400 &bull; EIIN: 0 &bull; Code: 0 &bull; Academic Timetable 2026

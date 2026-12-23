@@ -260,6 +260,16 @@ export default function PublicHomePage() {
   const homepageGalleryImages: GalleryPhoto[] =
     liveGalleryItems.length > 0 ? allGalleryImages.slice(0, 4) : HOMEPAGE_GALLERY_IMAGES;
 
+  const liveLogoItems = liveMedia.filter(m => m.category === 'logo');
+  const schoolLogoUrl =
+    liveLogoItems.find(m => String(m.subtitle || '').toLowerCase() === 'school')?.url || '/school_logo.jpeg';
+  const shomityLogoUrl =
+    liveLogoItems.find(m => String(m.subtitle || '').toLowerCase() === 'shomity')?.url || '/committee_logo.jpeg';
+  const schoolNameEn = schoolSettings.schoolName || INITIAL_SCHOOL_SETTINGS.schoolName;
+  const schoolNameBn = schoolSettings.bengaliName || INITIAL_SCHOOL_SETTINGS.bengaliName;
+  const shomityNameEn = schoolSettings.shomityName || INITIAL_SCHOOL_SETTINGS.shomityName;
+  const shomityNameBn = schoolSettings.shomityNameBn || INITIAL_SCHOOL_SETTINGS.shomityNameBn;
+
   const liveCommitteeItems = sortMedia(liveMedia.filter(m => m.category === 'committee'));
   const COMMITTEE_MEMBERS =
     liveCommitteeItems.length > 0
@@ -472,12 +482,12 @@ export default function PublicHomePage() {
   const filteredNotices = liveNotices.filter(n => n.targetAudience !== 'Teachers');
 
   return (
-    <div className="relative flex flex-col min-h-dvh bg-slate-50 lg:bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans selection:bg-blue-600 selection:text-white">
+    <div className="relative flex flex-col min-h-dvh bg-slate-50 md:bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans selection:bg-blue-600 selection:text-white">
       <FolkSideBorders variant="home" />
 
       {/* 1. TOP BAR (Compact Institutional Top Ribbon) */}
-      <div className="relative z-20 bg-[#0b1c34] text-slate-200 text-xs py-1 px-4 lg:px-0 border-b border-white/10 shadow-sm">
-        <div className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto flex flex-wrap justify-between items-center gap-2">
+      <div className="relative z-20 bg-[#0b1c34] md:bg-transparent text-slate-200 text-xs md:pt-1.5">
+        <div className="w-full md:w-[86%] md:max-w-[1220px] mx-auto bg-[#0b1c34] py-1.5 px-4 border-b border-white/10 md:border md:rounded-xl shadow-sm flex flex-wrap justify-between items-center gap-2">
           {/* Left: Dhaka Realtime Clock (BST) & Date */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1.5 bg-blue-950/80 border border-blue-500/40 px-2.5 py-0.5 rounded-full font-mono font-bold text-blue-300 shadow-inner">
@@ -513,24 +523,24 @@ export default function PublicHomePage() {
       </div>
 
       {/* 2. INSTITUTION BRANDING HEADER (Compact Logo & Title Layout) */}
-      <div className="relative z-10 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 py-1.5 sm:py-2 px-4 lg:px-0 transition-colors">
-        <div className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto flex flex-col md:flex-row justify-between items-center gap-2 sm:gap-3">
+      <div className="relative z-10 bg-white md:bg-transparent dark:bg-slate-900 dark:md:bg-transparent md:pt-2 transition-colors">
+        <div className="w-full md:w-[86%] md:max-w-[1220px] mx-auto bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 md:border md:rounded-xl py-2 sm:py-2.5 px-4 md:px-5 shadow-sm flex flex-col md:flex-row justify-between items-center gap-2 sm:gap-3">
           
           {/* Logo & School Name */}
           <Link href="/" className="flex items-center gap-3 group text-left">
             <div className="relative">
               <img 
-                src="/school_logo.jpeg" 
-                alt="Bornomala Ideal School Logo" 
+                src={schoolLogoUrl} 
+                alt={`${schoolNameEn} Logo`} 
                 className="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-contain bg-white p-0.5 border border-slate-200 dark:border-slate-700 shadow-sm group-hover:scale-105 transition transform duration-300"
               />
             </div>
             <div>
               <h1 className="text-lg sm:text-xl md:text-2xl font-extrabold text-[#0f2e5a] dark:text-blue-400 font-bengali tracking-tight leading-tight">
-                বর্ণমালা আইডিয়াল স্কুল
+                {schoolNameBn}
               </h1>
               <h2 className="text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-300 font-outfit uppercase tracking-wider">
-                Bornomala Ideal School &bull; Khagrachari
+                {schoolNameEn} &bull; Khagrachari
               </h2>
               <div className="flex flex-wrap items-center justify-start gap-1.5 mt-0.5 text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                 <span className="text-blue-700 dark:text-blue-400 font-semibold font-bengali">স্থাপিত: ২০১৬ খ্রিষ্টাব্দ</span>
@@ -559,8 +569,8 @@ export default function PublicHomePage() {
       </div>
 
       {/* 3. MAIN NAVIGATION BAR (Compact Deep Navy Blue Aesthetic) */}
-      <header className="sticky top-0 z-40 w-full bg-[#0f2e5a] lg:bg-slate-100/95 dark:lg:bg-slate-950/95 lg:backdrop-blur-sm lg:pt-2">
-        <div className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto bg-[#0f2e5a] text-white px-4 flex justify-between items-center min-h-[2.75rem] gap-3 shadow-lg border-y border-blue-900/60 lg:border lg:rounded-t-xl">
+      <header className="sticky top-0 z-40 w-full bg-[#0f2e5a] md:bg-transparent md:pt-2 pointer-events-none">
+        <div className="pointer-events-auto w-full md:w-[86%] md:max-w-[1220px] mx-auto bg-[#0f2e5a] text-white px-4 flex justify-between items-center min-h-[2.75rem] gap-3 shadow-lg border-y border-blue-900/60 md:border md:rounded-t-xl">
           
           {/* Desktop Navigation Links with dynamic yellow underline indicator */}
           <nav className="hidden lg:flex items-center flex-wrap gap-1 font-semibold text-sm" aria-label="Primary">
@@ -645,7 +655,7 @@ export default function PublicHomePage() {
 
         {/* Mobile Dropdown Menu with Smooth Slide */}
         {isMobileMenuOpen && (
-          <div id="mobile-site-menu" className="lg:hidden bg-[#0c2447] text-white border-t border-blue-800 px-4 py-4 space-y-2 animate-in fade-in slide-in-from-top-3 duration-200 max-h-[calc(100dvh-4rem)] overflow-y-auto">
+          <div id="mobile-site-menu" className="pointer-events-auto lg:hidden md:w-[86%] md:max-w-[1220px] md:mx-auto bg-[#0c2447] text-white border-t border-blue-800 px-4 py-4 space-y-2 animate-in fade-in slide-in-from-top-3 duration-200 max-h-[calc(100dvh-4rem)] overflow-y-auto">
             <nav className="flex flex-col space-y-1 text-sm font-semibold text-slate-100" aria-label="Mobile Primary">
               {NAV_ITEMS.map((item) => {
                 const isActive = activeNav === item.id;
@@ -698,7 +708,7 @@ export default function PublicHomePage() {
       </header>
 
       {/* 4. BREAKING / SCROLLING NOTICE TICKER */}
-      <div className="relative z-10 w-full lg:w-[86%] lg:max-w-[1220px] mx-auto bg-gradient-to-r from-red-700 via-rose-700 to-red-800 text-white py-1 px-4 shadow-sm border-b border-red-900 overflow-hidden">
+      <div className="relative z-10 w-full md:w-[86%] md:max-w-[1220px] mx-auto bg-gradient-to-r from-red-700 via-rose-700 to-red-800 text-white py-1 px-4 shadow-sm border-b border-red-900 overflow-hidden">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5 bg-black/30 backdrop-blur-sm px-2.5 py-0.5 rounded-md text-xs font-extrabold shrink-0 border border-white/20 tracking-wide font-bengali">
             <span className="w-2 h-2 rounded-full bg-yellow-300 pulse-dot"></span>
@@ -738,7 +748,7 @@ export default function PublicHomePage() {
 
       {/* 5. HERO BANNER SLIDER WITH SMOOTH TRANSITION */}
       <section 
-        className="relative z-10 w-full lg:w-[86%] lg:max-w-[1220px] mx-auto overflow-hidden bg-slate-900 text-white select-none group lg:shadow-xl"
+        className="relative z-10 w-full md:w-[86%] md:max-w-[1220px] mx-auto overflow-hidden bg-slate-900 text-white select-none group md:shadow-xl"
         onMouseEnter={() => setIsSliderPaused(true)}
         onMouseLeave={() => setIsSliderPaused(false)}
       >
@@ -821,7 +831,7 @@ export default function PublicHomePage() {
       </section>
 
       {/* 6. QUICK SERVICES / IMPORTANT FEATURES RIBBON (KCPSC 6-Card Grid) */}
-      <section className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-6 -mt-6 sm:-mt-10 relative z-30">
+      <section className="w-full md:w-[86%] md:max-w-[1220px] mx-auto px-4 md:px-6 -mt-6 sm:-mt-10 relative z-20">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
           
           {/* 1. Exam Routine */}
@@ -901,7 +911,7 @@ export default function PublicHomePage() {
       </section>
 
       {/* 7. LEADERSHIP MESSAGES (TOP ON MOBILE/TABLET, TOP-RIGHT ON DESKTOP) + MANAGING COMMITTEE (LEFT ON DESKTOP) + CALENDAR (BOTTOM) */}
-      <section className="relative z-10 w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-12 sm:py-14">
+      <section className="relative z-10 w-full md:w-[86%] md:max-w-[1220px] mx-auto px-4 md:px-0 py-12 sm:py-14">
         <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-6 lg:gap-7 items-stretch">
 
           {/* 1. Leadership Messages Stack (Top on Mobile/Tablet, Top-Right on Desktop) */}
@@ -926,7 +936,7 @@ export default function PublicHomePage() {
                       Mohammad Shaifullah
                     </h4>
                     <p className="text-xs text-slate-500 dark:text-slate-400 font-bengali">
-                      সভাপতি, পরিচালনা পর্ষদ &bull; বর্ণমালা আইডিয়াল স্কুল
+                      সভাপতি, পরিচালনা পর্ষদ &bull; {schoolNameBn}
                     </p>
                   </div>
                 </div>
@@ -968,7 +978,7 @@ export default function PublicHomePage() {
                 </p>
               </div>
               <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center text-[11px]">
-                <span className="text-slate-400 font-semibold font-outfit">Headmaster&apos;s Secretariat &bull; Bornomala Ideal School</span>
+                <span className="text-slate-400 font-semibold font-outfit">Headmaster&apos;s Secretariat &bull; {schoolNameEn}</span>
               </div>
             </div>
           </div>
@@ -979,8 +989,8 @@ export default function PublicHomePage() {
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden bg-white border border-slate-200 shadow-sm p-0.5 shrink-0 flex items-center justify-center">
                   <img
-                    src="/committee_logo.jpeg"
-                    alt="Bornomala Bohumukhi Shomobay Shomity Logo"
+                    src={shomityLogoUrl}
+                    alt={`${shomityNameEn} Logo`}
                     className="w-full h-full object-contain rounded-full"
                   />
                 </div>
@@ -989,7 +999,7 @@ export default function PublicHomePage() {
                     পরিচালনা পর্ষদ
                   </span>
                   <h3 className="text-lg sm:text-xl font-extrabold text-[#0f2e5a] dark:text-blue-300 mt-1 font-outfit leading-tight">
-                    Bornomala Bohumukhi Shomobay Shomity
+                    {shomityNameEn}
                   </h3>
                 </div>
               </div>
@@ -1196,7 +1206,7 @@ export default function PublicHomePage() {
       </section>
 
       {/* 8. TEACHERS & FACULTY SECTION */}
-      <section id="teachers" className="relative z-10 scroll-mt-16 w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 pb-12 sm:pb-14">
+      <section id="teachers" className="relative z-10 scroll-mt-16 w-full md:w-[86%] md:max-w-[1220px] mx-auto px-4 md:px-0 pb-12 sm:pb-14">
         <div className="bg-white dark:bg-slate-900 py-10 sm:py-12 px-5 sm:px-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8 pb-4 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-3">
@@ -1273,7 +1283,7 @@ export default function PublicHomePage() {
       </section>
 
       {/* 9. PHOTO GALLERY SECTION */}
-      <section id="gallery" className="relative z-10 scroll-mt-16 w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0">
+      <section id="gallery" className="relative z-10 scroll-mt-16 w-full md:w-[86%] md:max-w-[1220px] mx-auto px-4 md:px-0">
         <div className="bg-white dark:bg-slate-900 py-10 sm:py-12 px-5 sm:px-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
             <div>
@@ -1331,7 +1341,7 @@ export default function PublicHomePage() {
       />
 
       {/* 13. CONTACT & CAMPUS LOCATION */}
-      <section id="contact" className="relative z-10 scroll-mt-16 w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-14">
+      <section id="contact" className="relative z-10 scroll-mt-16 w-full md:w-[86%] md:max-w-[1220px] mx-auto px-4 md:px-0 py-14">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
           
           {/* Contact Details */}
@@ -1481,8 +1491,9 @@ export default function PublicHomePage() {
       </section>
 
       {/* 14. SIMPLE INSTITUTIONAL FOOTER */}
-      <footer className="relative z-20 bg-[#0b1c34] text-slate-300 mt-auto border-t-4 border-amber-500">
-        <div className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-8 sm:py-10">
+      <footer className="relative z-20 bg-[#0b1c34] md:bg-transparent text-slate-300 mt-auto">
+        <div className="w-full md:w-[86%] md:max-w-[1220px] mx-auto bg-[#0b1c34] border-t-4 border-amber-500 md:rounded-t-2xl overflow-hidden shadow-sm">
+        <div className="px-4 md:px-6 py-8 sm:py-10">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-center">
             
             {/* Col 1: Important Links */}
@@ -1528,18 +1539,18 @@ export default function PublicHomePage() {
             {/* Col 2: School Logo & Name */}
             <div className="flex flex-col items-center text-center">
               <img 
-                src="/school_logo.jpeg" 
-                alt="Bornomala Ideal School Logo" 
+                src={schoolLogoUrl} 
+                alt={`${schoolNameEn} Logo`} 
                 className="w-20 h-20 rounded-full object-contain bg-white p-1 drop-shadow-md mb-2.5"
               />
               <h5 className="text-lg sm:text-xl font-extrabold text-white font-bengali leading-tight">
-                বর্ণমালা আইডিয়াল স্কুল
+                {schoolNameBn}
               </h5>
               <p className="text-xs sm:text-sm font-bold tracking-wider uppercase text-blue-300 mt-0.5">
-                Bornomala Ideal School
+                {schoolNameEn}
               </p>
               <p className="text-[11px] sm:text-xs font-medium text-amber-300 font-bengali mt-1">
-                পরিচালনায়: বর্ণমালা বহুমুখী সমবায় সমিতি
+                পরিচালনায়: {shomityNameBn}
               </p>
             </div>
 
@@ -1559,9 +1570,9 @@ export default function PublicHomePage() {
 
         {/* Bottom Copyright Bar */}
         <div className="bg-[#071326] border-t border-slate-800">
-          <div className="w-full lg:w-[86%] lg:max-w-[1220px] mx-auto px-4 lg:px-0 py-2.5 flex flex-col sm:flex-row items-center justify-between gap-1.5 text-center sm:text-left text-xs text-slate-400">
+          <div className="px-4 md:px-6 py-2.5 flex flex-col sm:flex-row items-center justify-between gap-1.5 text-center sm:text-left text-xs text-slate-400">
             <span className="font-bengali">
-              &copy; ২০২৬ বর্ণমালা আইডিয়াল স্কুল (Bornomala Ideal School). সর্বস্বত্ব সংরক্ষিত।
+              &copy; ২০২৬ {schoolNameBn} ({schoolNameEn}). সর্বস্বত্ব সংরক্ষিত।
             </span>
             <span className="text-[11px] text-slate-400/90">
               Developed by <span className="font-semibold text-slate-200">Sourav Roy</span> &bull;{' '}
@@ -1573,6 +1584,7 @@ export default function PublicHomePage() {
               </a>
             </span>
           </div>
+        </div>
         </div>
       </footer>
 

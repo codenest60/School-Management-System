@@ -22,6 +22,7 @@ import {
   INITIAL_FEE_STRUCTURES,
   INITIAL_SCHOOL_SETTINGS,
 } from '@/lib/api';
+import { useInstitutionBranding } from '@/lib/useInstitutionBranding';
 import {
   MONTHS_OF_YEAR,
   getClassPeriodicFees,
@@ -36,6 +37,7 @@ import {
 import FolkSideBorders from '@/components/shared/FolkSideBorders';
 
 export default function FeeStatusAndHistoryPage() {
+  const { bengaliName } = useInstitutionBranding();
   const { year: dhakaYear, monthIndex: runningMonthIndex } = useMemo(
     () => getDhakaCurrentDateParts(),
     []
@@ -289,7 +291,7 @@ export default function FeeStatusAndHistoryPage() {
                 বেতন ও ফি স্ট্যাটাস (Fee &amp; Payment History)
               </h1>
               <p className="text-[11px] sm:text-xs text-emerald-700/80 dark:text-emerald-400 truncate">
-                বর্ণমালা আইডিয়াল স্কুল • Academic Session {academicYear}
+                {bengaliName} • Academic Session {academicYear}
               </p>
             </div>
           </div>

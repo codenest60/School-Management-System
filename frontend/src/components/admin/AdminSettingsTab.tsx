@@ -90,23 +90,43 @@ export default function AdminSettingsTab({
         className="bg-[#f2f7fb] dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-[#bfd6e8] dark:border-slate-800 shadow-[0_2px_6px_rgba(12,74,110,0.06)] space-y-4"
       >
         <h3 className="font-bold text-[#0f2942] dark:text-slate-100 text-sm sm:text-base">
-          School Institutional Information
+          School &amp; Shomity Institutional Information
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-xs sm:text-sm">
           <div>
-            <label className="text-gray-500 text-xs block mb-1">School Name</label>
+            <label className="text-gray-500 text-xs block mb-1">School Name (English)</label>
             <input
               value={form.schoolName || ''}
               onChange={e => setForm({ ...form, schoolName: e.target.value })}
+              placeholder="Bornomala Ideal School"
               className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
             />
           </div>
           <div>
-            <label className="text-gray-500 text-xs block mb-1">Bengali Name</label>
+            <label className="text-gray-500 text-xs block mb-1 font-bengali">School Name (বাংলা)</label>
             <input
               value={form.bengaliName || ''}
               onChange={e => setForm({ ...form, bengaliName: e.target.value })}
-              className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none"
+              placeholder="বর্ণমালা আইডিয়াল স্কুল"
+              className="w-full border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl px-3 py-2 outline-none font-bengali"
+            />
+          </div>
+          <div>
+            <label className="text-[#3f627e] text-xs font-semibold block mb-1">Shomity Name (English)</label>
+            <input
+              value={form.shomityName ?? INITIAL_SCHOOL_SETTINGS.shomityName}
+              onChange={e => setForm({ ...form, shomityName: e.target.value })}
+              placeholder="Bornomala Bohumukhi Shomobay Shomity"
+              className="w-full border border-[#b9d3e7] dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-[#0284c7]/40"
+            />
+          </div>
+          <div>
+            <label className="text-[#3f627e] text-xs font-semibold block mb-1 font-bengali">Shomity Name (বাংলা)</label>
+            <input
+              value={form.shomityNameBn ?? INITIAL_SCHOOL_SETTINGS.shomityNameBn}
+              onChange={e => setForm({ ...form, shomityNameBn: e.target.value })}
+              placeholder="বর্ণমালা বহুমুখী সমবায় সমিতি"
+              className="w-full border border-[#b9d3e7] dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-[#0284c7]/40 font-bengali"
             />
           </div>
           <div>
@@ -217,7 +237,7 @@ export default function AdminSettingsTab({
           </div>
         </div>
         <p className="text-[11px] text-[#0c4a6e] dark:text-sky-300 bg-[#d8e8f4]/70 dark:bg-sky-950/30 border border-[#b2d2e9] dark:border-sky-900/60 px-3 py-2 rounded-xl">
-          Phone numbers, accounts helpline, campus address, office hours, email, EIIN, and school code saved here update the public Homepage Top Bar, Helpline Box, Contact Section, and Footer automatically.
+          School name, Shomity name, phone numbers, accounts helpline, campus address, office hours, email, EIIN, and school code saved here update the public Homepage, Shomity section, subpages, and Footer automatically.
         </p>
         <button
           type="submit"

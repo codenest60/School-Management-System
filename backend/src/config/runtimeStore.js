@@ -224,6 +224,8 @@ const seedSettings = {
   key: 'default',
   schoolName: 'Bornomala Ideal School',
   bengaliName: 'বর্ণমালা আইডিয়াল স্কুল',
+  shomityName: 'Bornomala Bohumukhi Shomobay Shomity',
+  shomityNameBn: 'বর্ণমালা বহুমুখী সমবায় সমিতি',
   eiin: '0',
   schoolCode: '0',
   academicYear: '2026',

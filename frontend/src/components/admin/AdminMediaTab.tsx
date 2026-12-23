@@ -18,10 +18,12 @@ import {
   Loader2,
   RefreshCw,
   Cloud,
+  Shield,
 } from 'lucide-react';
 import { api, MediaItem } from '@/lib/api';
 
-type MediaSection = 'banner' | 'gallery' | 'committee' | 'teacher';
+type MediaSection = 'banner' | 'gallery' | 'committee' | 'teacher' | 'logo';
+type LogoSlot = 'school' | 'shomity';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 const ALLOWED_MIME_TYPES = new Set([
@@ -72,6 +74,7 @@ export default function AdminMediaTab({
 
   const [uploading, setUploading] = useState(false);
   const [uploadingTeacherId, setUploadingTeacherId] = useState<string | null>(null);
+  const [uploadingLogoSlot, setUploadingLogoSlot] = useState<LogoSlot | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [localSuccess, setLocalSuccess] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -124,6 +127,7 @@ export default function AdminMediaTab({
 
     if (mediaRes.ok && Array.isArray(mediaRes.data)) {
       setItems(mediaRes.data);
+      syncMediaCache(mediaRes.data);
     } else if (!mediaRes.ok) {
       notifyError(mediaRes.message || 'মিডিয়া তালিকা লোড করা যায়নি।');
     }
@@ -145,6 +149,26 @@ export default function AdminMediaTab({
   const galleryItems = useMemo(() => sortByOrder(items.filter(i => i.category === 'gallery')), [items]);
   const committeeItems = useMemo(() => sortByOrder(items.filter(i => i.category === 'committee')), [items]);
   const teacherItems = useMemo(() => items.filter(i => i.category === 'teacher'), [items]);
+  const logoItems = useMemo(() => items.filter(i => i.category === 'logo'), [items]);
+
+  const schoolLogoItem = useMemo(
+    () => logoItems.find(i => String(i.subtitle || '').toLowerCase() === 'school') || null,
+    [logoItems]
+  );
+  const shomityLogoItem = useMemo(
+    () => logoItems.find(i => String(i.subtitle || '').toLowerCase() === 'shomity') || null,
+    [logoItems]
+  );
+
+  const syncMediaCache = (nextItems: MediaItem[]) => {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('bornomala_media', JSON.stringify(nextItems));
+      } catch {
+        // ignore storage error
+      }
+    }
+  };
 
   const teacherMediaMap = useMemo(() => {
     const map = new Map<string, MediaItem>();
@@ -265,7 +289,11 @@ export default function AdminMediaTab({
         uploadedCount++;
       }
 
-      setItems(prev => [...prev, ...newItems]);
+      setItems(prev => {
+        const next = [...prev, ...newItems];
+        syncMediaCache(next);
+        return next;
+      });
       if (section === 'banner') setBannerTitle('');
       if (section === 'gallery') setGalleryCaption('');
       if (section === 'committee') {
@@ -334,6 +362,50 @@ export default function AdminMediaTab({
     }
   };
 
+  const handleLogoUpload = async (slot: LogoSlot, file: File | null) => {
+    if (!file) return;
+    const err = validateImageFile(file);
+    if (err) {
+      notifyError(err);
+      return;
+    }
+
+    setUploadingLogoSlot(slot);
+    setLocalError(null);
+    try {
+      const uploaded = await uploadSingleToCloudinary(file, 'logo');
+      const saveRes = await api.createMediaSecure({
+        category: 'logo',
+        ...uploaded,
+        title: slot === 'school' ? 'School Logo' : 'Shomity Logo',
+        subtitle: slot,
+        order: slot === 'school' ? 1 : 2,
+      });
+
+      if (!saveRes.ok || !saveRes.data) {
+        throw new Error(saveRes.message || 'লোগো সেভ করা যায়নি।');
+      }
+
+      setItems(prev => {
+        const next = [
+          ...prev.filter(i => !(i.category === 'logo' && String(i.subtitle || '').toLowerCase() === slot)),
+          saveRes.data!,
+        ];
+        syncMediaCache(next);
+        return next;
+      });
+      notifySuccess(
+        slot === 'school'
+          ? 'স্কুলের লোগো সফলভাবে আপডেট হয়েছে।'
+          : 'সমিতির লোগো সফলভাবে আপডেট হয়েছে।'
+      );
+    } catch (e: any) {
+      notifyError(e?.message || 'লোগো আপলোড ব্যর্থ হয়েছে।');
+    } finally {
+      setUploadingLogoSlot(null);
+    }
+  };
+
   const handleReplacePhoto = async (item: MediaItem, file: File | null) => {
     if (!file) return;
     const err = validateImageFile(file);
@@ -349,7 +421,11 @@ export default function AdminMediaTab({
       if (!res.ok || !res.data) {
         throw new Error(res.message || 'ছবি পরিবর্তন করা যায়নি।');
       }
-      setItems(prev => prev.map(i => (i.id === item.id ? res.data! : i)));
+      setItems(prev => {
+        const next = prev.map(i => (i.id === item.id ? res.data! : i));
+        syncMediaCache(next);
+        return next;
+      });
       notifySuccess('ছবি সফলভাবে পরিবর্তন করা হয়েছে।');
     } catch (e: any) {
       notifyError(e?.message || 'ছবি পরিবর্তন ব্যর্থ হয়েছে।');
@@ -366,7 +442,11 @@ export default function AdminMediaTab({
       notifyError(res.message || 'ছবি ডিলিট করা যায়নি।');
       return;
     }
-    setItems(prev => prev.filter(i => i.id !== item.id));
+    setItems(prev => {
+      const next = prev.filter(i => i.id !== item.id);
+      syncMediaCache(next);
+      return next;
+    });
     if (item.category === 'teacher' && item.teacherId) {
       setTeachers(prev => {
         const updated = prev.map(t =>
@@ -430,7 +510,11 @@ export default function AdminMediaTab({
       notifyError(res.message || 'তথ্য আপডেট করা যায়নি।');
       return;
     }
-    setItems(prev => prev.map(i => (i.id === editingItem.id ? res.data! : i)));
+    setItems(prev => {
+      const next = prev.map(i => (i.id === editingItem.id ? res.data! : i));
+      syncMediaCache(next);
+      return next;
+    });
     setEditingItem(null);
     notifySuccess('তথ্য আপডেট করা হয়েছে।');
   };
@@ -438,6 +522,7 @@ export default function AdminMediaTab({
   const [pendingReplaceItem, setPendingReplaceItem] = useState<MediaItem | null>(null);
 
   const sectionTabs: { key: MediaSection; label: string; count: number; icon: any }[] = [
+    { key: 'logo', label: 'Logos', count: logoItems.length, icon: Shield },
     { key: 'banner', label: 'Banner', count: bannerItems.length, icon: ImageIcon },
     { key: 'gallery', label: 'Gallery', count: galleryItems.length, icon: Images },
     { key: 'committee', label: 'Shomiti', count: committeeItems.length, icon: Users },
@@ -537,8 +622,8 @@ export default function AdminMediaTab({
         </div>
       )}
 
-      {/* 4 Sub-Section Tabs */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-[#e8f2fa] dark:bg-slate-900 p-2 rounded-2xl border border-[#b9d3e7] dark:border-slate-800 shadow-sm">
+      {/* 5 Sub-Section Tabs */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 bg-[#e8f2fa] dark:bg-slate-900 p-2 rounded-2xl border border-[#b9d3e7] dark:border-slate-800 shadow-sm">
         {sectionTabs.map(t => {
           const Icon = t.icon;
           const active = section === t.key;
@@ -570,8 +655,167 @@ export default function AdminMediaTab({
         })}
       </div>
 
+      {/* School & Shomity Logos Section */}
+      {section === 'logo' && (
+        <div className="bg-[#f2f7fb] dark:bg-slate-900 rounded-3xl p-5 border border-[#bfd6e8] dark:border-slate-800 shadow-[0_2px_6px_rgba(12,74,110,0.06)] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-extrabold text-slate-800 dark:text-white">
+                স্কুল ও সমিতির লোগো (School &amp; Shomity Logos)
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bengali mt-0.5">
+                এখান থেকে স্কুল ও পরিচালনা পর্ষদ (সমিতি)-এর লোগো Cloudinary-তে আপলোড বা পরিবর্তন করলে হোমপেজসহ সব জায়গায় স্বয়ংক্রিয়ভাবে আপডেট হবে।
+              </p>
+            </div>
+            <span className="text-[10px] font-mono px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500">
+              bornomala/logos
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {([
+              {
+                slot: 'school' as LogoSlot,
+                title: 'স্কুলের লোগো (School Logo)',
+                desc: 'হোমপেজ হেডার, ফুটার, লগইন, ফলাফল ও রুটিন পেজে দেখাবে।',
+                fallbackUrl: '/school_logo.jpeg',
+                media: schoolLogoItem,
+              },
+              {
+                slot: 'shomity' as LogoSlot,
+                title: 'সমিতির লোগো (Shomity Logo)',
+                desc: 'হোমপেজের পরিচালনা পর্ষদ (Shomity) সেকশনে দেখাবে।',
+                fallbackUrl: '/committee_logo.jpeg',
+                media: shomityLogoItem,
+              },
+            ]).map(({ slot, title, desc, fallbackUrl, media }) => {
+              const displayUrl = media?.url || fallbackUrl;
+              const isBusy = uploadingLogoSlot === slot;
+              const isConfirming = media && confirmDeleteId === media.id;
+
+              return (
+                <div
+                  key={slot}
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/40 p-5 flex flex-col gap-4 shadow-sm"
+                >
+                  <div className="flex items-start gap-4">
+                    <div className="w-24 h-24 rounded-full overflow-hidden bg-white border-2 border-[#bfd6e8] dark:border-slate-700 p-1.5 shadow-sm shrink-0 flex items-center justify-center relative">
+                      <img
+                        src={displayUrl}
+                        alt={title}
+                        className="w-full h-full object-contain rounded-full"
+                      />
+                      {isBusy && (
+                        <div className="absolute inset-0 bg-black/45 rounded-full flex items-center justify-center text-white">
+                          <Loader2 size={22} className="animate-spin" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h4 className="text-sm font-extrabold text-slate-900 dark:text-white font-bengali">
+                          {title}
+                        </h4>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            media
+                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                          }`}
+                        >
+                          {media ? 'Cloudinary Live' : 'Default Local'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bengali leading-relaxed">
+                        {desc}
+                      </p>
+                      {media && (
+                        <p className="text-[10px] text-slate-400 font-mono">
+                          {media.width && media.height ? `${media.width}×${media.height}` : ''}{' '}
+                          {media.bytes ? `• ${formatBytes(media.bytes)}` : ''}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {isConfirming && media ? (
+                    <div className="flex items-center justify-between gap-2 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 px-3 py-2 rounded-xl">
+                      <span className="text-[11px] font-bold text-red-700 dark:text-red-300 font-bengali">
+                        কাস্টম লোগো মুছে ডিফল্টে ফিরবেন?
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(media)}
+                          className="px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-bold hover:bg-red-700"
+                        >
+                          হ্যাঁ
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold"
+                        >
+                          না
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 pt-3 border-t border-slate-200/70 dark:border-slate-700/70">
+                      <label
+                        className={`flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
+                          !status.configured || isBusy
+                            ? 'bg-slate-200 dark:bg-slate-700 text-slate-400 cursor-not-allowed'
+                            : 'bg-[#0369a1] hover:bg-[#075985] text-white cursor-pointer shadow-sm'
+                        }`}
+                      >
+                        {isBusy ? (
+                          <>
+                            <Loader2 size={15} className="animate-spin" />
+                            <span>Uploading...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Upload size={15} />
+                            <span>{media ? 'লোগো পরিবর্তন করুন' : 'নতুন লোগো আপলোড করুন'}</span>
+                          </>
+                        )}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,image/gif"
+                          disabled={!status.configured || isBusy}
+                          className="hidden"
+                          onChange={e => {
+                            const file = e.target.files?.[0] || null;
+                            handleLogoUpload(slot, file);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                      {media && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(media.id)}
+                          title="Revert to default logo"
+                          className="p-2.5 rounded-xl border border-red-200 dark:border-red-900 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 transition"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-[11px] text-[#0c4a6e] dark:text-sky-300 bg-[#d8e8f4]/70 dark:bg-sky-950/30 border border-[#b2d2e9] dark:border-sky-900/60 px-3 py-2 rounded-xl font-bengali">
+            পরামর্শ: গোলাকার ফ্রেমে সুন্দর দেখাতে স্কয়ার (১:১ অনুপাত, যেমন 512×512 px) PNG বা JPG লোগো আপলোড করুন।
+          </p>
+        </div>
+      )}
+
       {/* Upload Box for Banner / Gallery / Shomiti */}
-      {section !== 'teacher' && (
+      {section !== 'teacher' && section !== 'logo' && (
         <div className="bg-[#f2f7fb] dark:bg-slate-900 rounded-3xl p-5 border border-[#bfd6e8] dark:border-slate-800 shadow-[0_2px_6px_rgba(12,74,110,0.06)] space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -701,7 +945,7 @@ export default function AdminMediaTab({
       )}
 
       {/* Content Grid for Banner / Gallery / Shomiti */}
-      {section !== 'teacher' && (
+      {section !== 'teacher' && section !== 'logo' && (
         <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
           {loading ? (
             <div className="py-12 flex flex-col items-center justify-center text-slate-400 gap-2">

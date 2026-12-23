@@ -1236,6 +1236,7 @@ exports.createUser = async (req, res) => {
       id,
       userId,
       teacherId,
+      staffId,
       name,
       email,
       password,
@@ -1293,6 +1294,18 @@ exports.createUser = async (req, res) => {
       }
     }
 
+    if (staffId) {
+      const existingStaffUser = dbOk
+        ? await User.findOne({ staffId, role: 'Accountant' }).lean()
+        : runtimeStore.users.find(u => u.staffId === staffId && u.role === 'Accountant');
+      if (existingStaffUser) {
+        return res.status(409).json({
+          success: false,
+          message: 'This account assistant already has Accountant login credentials assigned'
+        });
+      }
+    }
+
     if (dbOk) {
       const createDoc = {
         id: finalId,
@@ -1303,6 +1316,7 @@ exports.createUser = async (req, res) => {
         avatar: avatar || name.trim().slice(0, 2).toUpperCase(),
         status: status || 'Active',
         ...(teacherId ? { teacherId } : {}),
+        ...(staffId ? { staffId } : {}),
         ...(cleanEmail ? { email: cleanEmail } : {}),
         ...(cleanPhone ? { phone: cleanPhone } : {}),
         ...(department ? { department } : {}),
@@ -1334,7 +1348,7 @@ exports.createUser = async (req, res) => {
       avatar: avatar || name.trim().slice(0, 2).toUpperCase(),
       status: status || 'Active',
       ...(teacherId ? { teacherId } : {}),
-      ...(cleanEmail ? { email: cleanEmail } : {}),
+      ...(staffId ? { staffId } : {}),
       ...(cleanPhone ? { phone: cleanPhone } : {}),
       ...(department ? { department } : {}),
       ...(studentId ? { studentId } : {})

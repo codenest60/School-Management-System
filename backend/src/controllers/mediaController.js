@@ -46,7 +46,7 @@ exports.getSignature = (req, res) => {
     if (!VALID_CATEGORIES.includes(category)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid category. Allowed: banner, gallery, committee, teacher.'
+        message: 'Invalid category. Allowed: banner, gallery, committee, teacher, logo.'
       });
     }
 
@@ -125,9 +125,17 @@ exports.createMedia = async (req, res) => {
 
     const optimizedUrl = optimizeCloudinaryUrl(rawUrl);
     const title = String(req.body?.title || '').trim();
-    const subtitle = String(req.body?.subtitle || '').trim();
+    const rawSubtitle = String(req.body?.subtitle || '').trim();
+    const subtitle = category === 'logo' ? rawSubtitle.toLowerCase() : rawSubtitle;
     const teacherId = category === 'teacher' ? String(req.body?.teacherId || '').trim() : '';
     const order = Number.isFinite(Number(req.body?.order)) ? Number(req.body.order) : 0;
+
+    if (category === 'logo' && !['school', 'shomity'].includes(subtitle)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Logo subtitle must be "school" or "shomity".'
+      });
+    }
 
     const payload = {
       id: makeMediaId(category),
@@ -161,10 +169,23 @@ exports.createMedia = async (req, res) => {
         );
       }
 
+      // If replacing an existing school/shomity logo, remove old logo & Cloudinary asset cleanly
+      if (category === 'logo' && subtitle) {
+        const existingLogoMedia = await MediaItem.find({ category: 'logo', subtitle }).lean();
+        for (const old of existingLogoMedia) {
+          await deleteCloudinaryImage(old.publicId).catch(err =>
+            console.warn('[Cloudinary] Old logo delete warning:', err.message)
+          );
+          await MediaItem.deleteOne({ id: old.id });
+        }
+      }
+
       const created = await MediaItem.create(payload);
       if (!runtimeStore.media) runtimeStore.media = [];
       runtimeStore.media = runtimeStore.media.filter(
-        item => !(category === 'teacher' && teacherId && item.category === 'teacher' && item.teacherId === teacherId)
+        item =>
+          !(category === 'teacher' && teacherId && item.category === 'teacher' && item.teacherId === teacherId) &&
+          !(category === 'logo' && subtitle && item.category === 'logo' && item.subtitle === subtitle)
       );
       runtimeStore.media.push(created.toObject());
       return res.status(201).json({ success: true, data: created });
@@ -183,6 +204,11 @@ exports.createMedia = async (req, res) => {
           photoPublicId: publicId
         };
       }
+    }
+    if (category === 'logo' && subtitle) {
+      runtimeStore.media = runtimeStore.media.filter(
+        item => !(item.category === 'logo' && item.subtitle === subtitle)
+      );
     }
     runtimeStore.media.push(payload);
     return res.status(201).json({ success: true, data: payload });

@@ -4,6 +4,8 @@ const schoolSettingsSchema = new mongoose.Schema({
   key: { type: String, default: 'default', unique: true },
   schoolName: { type: String, default: 'Bornomala Ideal School' },
   bengaliName: { type: String, default: 'বর্ণমালা আইডিয়াল স্কুল' },
+  shomityName: { type: String, default: 'Bornomala Bohumukhi Shomobay Shomity' },
+  shomityNameBn: { type: String, default: 'বর্ণমালা বহুমুখী সমবায় সমিতি' },
   eiin: { type: String, default: '0' },
   schoolCode: { type: String, default: '0' },
   academicYear: { type: String, default: '2026' },

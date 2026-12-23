@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, ArrowLeft, CheckCircle2, Lock, Mail, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { api } from '@/lib/api';
+import { useInstitutionBranding } from '@/lib/useInstitutionBranding';
 import AutoLogoutBanner, { getPortalPathForRole } from '@/components/shared/AutoLogoutBanner';
 import { clearStoredSession, setAuthSession, setAuthToken } from '@/lib/authSession';
 import CuteLoginCharacters, { LoginFocusField } from '@/components/login/CuteLoginCharacters';
@@ -14,6 +15,7 @@ type UserRole = 'Admin' | 'Accountant' | 'Teacher' | 'SuperAdmin';
 
 export default function LoginPage() {
   const router = useRouter();
+  const { schoolName, bengaliName, schoolLogoUrl } = useInstitutionBranding();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -158,16 +160,16 @@ export default function LoginPage() {
 
             <div className="flex items-center gap-2 bg-white/90 dark:bg-slate-900/80 backdrop-blur-xs px-2.5 py-1.5 rounded-xl border border-white/80 dark:border-slate-700 shadow-xs">
               <img
-                src="/school_logo.jpeg"
-                alt="Bornomala Ideal School Logo"
+                src={schoolLogoUrl}
+                alt={`${schoolName} Logo`}
                 className="w-7 h-7 rounded-full object-contain bg-white p-0.5 shrink-0"
               />
               <div className="leading-tight min-w-0">
                 <p className="text-[11px] font-extrabold text-slate-800 dark:text-slate-100 truncate">
-                  Bornomala Ideal School
+                  {schoolName}
                 </p>
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bengali truncate">
-                  বর্ণমালা আইডিয়াল স্কুল
+                  {bengaliName}
                 </p>
               </div>
             </div>
@@ -209,7 +211,7 @@ export default function LoginPage() {
             {/* Header */}
             <div className="text-center md:text-left mb-5 sm:mb-6">
               <div className="hidden md:inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 mb-3 overflow-hidden">
-                <img src="/school_logo.jpeg" alt="School emblem" className="w-8 h-8 object-contain rounded-full" />
+                <img src={schoolLogoUrl} alt={`${schoolName} emblem`} className="w-8 h-8 object-contain rounded-full" />
               </div>
               <h1 className="text-2xl sm:text-[26px] font-black tracking-tight text-slate-900 dark:text-slate-100">
                 Welcome back!

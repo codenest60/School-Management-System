@@ -89,6 +89,7 @@ interface AdminSidebarContentProps {
   onCloseMobile: () => void;
   pendingAdmissionsCount: number;
   messagesCount: number;
+  schoolNameBn?: string;
 }
 
 function AdminSidebarContent({
@@ -99,6 +100,7 @@ function AdminSidebarContent({
   onCloseMobile,
   pendingAdmissionsCount,
   messagesCount,
+  schoolNameBn,
 }: AdminSidebarContentProps) {
   return (
     <>
@@ -110,7 +112,7 @@ function AdminSidebarContent({
           {(isMobile || sidebarOpen) && (
             <div className="min-w-0">
               <p className="font-bold text-sm text-[#0f2942] dark:text-white truncate font-bengali">
-                বর্ণমালা আইডিয়াল স্কুল
+                {schoolNameBn || 'বর্ণমালা আইডিয়াল স্কুল'}
               </p>
               <p className="text-[11px] text-[#3f627e] dark:text-slate-400 truncate">
                 Admin Operations Space
@@ -1069,6 +1071,7 @@ export default function AdminPortalPage() {
           tab={tab}
           pendingAdmissionsCount={pendingAdmissionsCount}
           messagesCount={messages.length}
+          schoolNameBn={schoolSettings?.bengaliName}
           onCloseMobile={() => setMobileSidebarOpen(false)}
           onSelectTab={(next, closeMobile) => {
             setTab(next);
@@ -1088,6 +1091,7 @@ export default function AdminPortalPage() {
           tab={tab}
           pendingAdmissionsCount={pendingAdmissionsCount}
           messagesCount={messages.length}
+          schoolNameBn={schoolSettings?.bengaliName}
           onCloseMobile={() => setMobileSidebarOpen(false)}
           onSelectTab={next => setTab(next)}
         />

@@ -49,7 +49,7 @@ router.put('/teachers/:id', protect, authorize('Admin'), teacherController.updat
 router.delete('/teachers/:id', protect, authorize('Admin'), teacherController.deleteTeacher);
 
 // ─── Staff CRUD (Protected RBAC) ────────────────────────────────────────────
-router.get('/staff', protect, authorize('Admin', 'Accountant'), teacherController.getStaff);
+router.get('/staff', protect, authorize('Admin', 'Accountant', 'SuperAdmin'), teacherController.getStaff);
 router.post('/staff', protect, authorize('Admin'), teacherController.createStaff);
 router.put('/staff/:id', protect, authorize('Admin'), teacherController.updateStaff);
 router.delete('/staff/:id', protect, authorize('Admin'), teacherController.deleteStaff);
